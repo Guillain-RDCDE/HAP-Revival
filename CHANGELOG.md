@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-11-29, your Spotify likes as favourites on the HAP)
+
+- **New tool [`tools/spotify_to_favorites.py`](tools/spotify_to_favorites.py)**: reads a Spotify
+  list (Liked Songs or any playlist, as Exportify CSV, JSON or text), finds each song in the
+  player's catalogue despite differences in spelling, versions and tags, and marks what it finds
+  as favourites on the player. Dry run by default with a CSV report; `--apply` writes, saving an
+  undo journal after every track (the player takes about 30 seconds per favourite); `--undo`
+  removes exactly what it added. `--catalog` reads a copy of `hdd_browse.db` instead of a
+  90-minute harvest: its track ids are still the ones the player uses. First real run: 870 liked
+  songs, 353 tracks found and marked, all read back from the player. Written up in
+  [`docs/20-spotify-to-favourites.md`](docs/20-spotify-to-favourites.md), with the false friends
+  that shaped the matching rules (now tests in `tests/test_spotify_to_favorites.py`).
+
 ### Added (2026-11-24, a third HAP-S1 report)
 
 - **Issue #8 from @thomasmomot, a third HAP-S1 on `0019404R`**, folded into

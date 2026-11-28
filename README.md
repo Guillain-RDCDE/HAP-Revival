@@ -12,7 +12,7 @@ The hardware still sings. This is the rest of the story.
 
 <br>
 
-**Already working:** get music onto it · [a phone remote](docs/13-control-app.md) · internet radio · browse, search and audit your library · repair its tags and artwork.
+**Already working:** get music onto it · [a phone remote](docs/13-control-app.md) · internet radio · browse, search and audit your library · repair its tags and artwork · [your Spotify likes as favourites](docs/20-spotify-to-favourites.md).
 
 <br>
 
@@ -43,7 +43,8 @@ The hardware still sings. This is the rest of the story.
 >
 > We think this is a shameful way to treat the people who bought these players. It only makes us
 > more determined to open the player up and put Spotify back on it ourselves. What we measured,
-> what you can do today, and what we are doing about it:
+> what you can do today (including [finding your Spotify likes on the player's disk](docs/20-spotify-to-favourites.md)),
+> and what we are doing about it:
 > [Spotify, switched off by Sony](docs/REFERENCE.md#spotify-switched-off-by-sony-on-17-november-2026).
 
 <br>
