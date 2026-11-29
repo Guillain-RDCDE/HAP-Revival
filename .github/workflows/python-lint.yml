@@ -100,6 +100,31 @@ jobs:
       - name: Run the test suite
         run: python -m pytest tests/
 
+  build-exes:
+    name: build HapSync.exe and HapList.exe
+    # The release builds both from tools/build_gui.ps1; building them on every
+    # push means a broken build shows up here, not on release day.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Build
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tools/build_gui.ps1
+      - name: Both exes are there and not empty shells
+        shell: pwsh
+        run: |
+          foreach ($name in "HapSync.exe", "HapList.exe") {
+            $size = (Get-Item "dist\$name").Length
+            Write-Host "${name}: $size bytes"
+            if ($size -lt 5MB) { throw "$name is suspiciously small ($size bytes)" }
+          }
+
   gui-tests:
     name: pytest (tkinter GUI under Xvfb)
     runs-on: ubuntu-latest
@@ -116,6 +141,6 @@ jobs:
           pip install pytest==9.1.1
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb
-      - name: Drive HAP Sync's window headlessly
+      - name: Drive HAP Sync's and HAP List's windows headlessly
         # Builds the real App, hides it, and calls every handler with the engine faked.
-        run: xvfb-run -a python -m pytest tests/test_hap_gui_fix.py tests/test_hap_gui_app.py
+        run: xvfb-run -a python -m pytest tests/test_hap_gui_fix.py tests/test_hap_gui_app.py tests/test_hap_list_gui.py

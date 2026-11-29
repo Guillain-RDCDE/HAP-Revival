@@ -78,16 +78,20 @@ jobs:
         shell: pwsh
         run: |
           $hash = (Get-FileHash dist\HapSync.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  HapSync.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          $listHash = (Get-FileHash dist\HapList.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  HapSync.exe", "$listHash  HapList.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
           Get-Content dist\SHA256SUMS.txt
           "SHA256=$hash" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+          "SHA256_LIST=$listHash" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
 
       - name: The exe reports the tagged version
         shell: pwsh
         run: |
-          $size = (Get-Item dist\HapSync.exe).Length
-          Write-Host "HapSync.exe: $size bytes"
-          if ($size -lt 5MB) { throw "HapSync.exe is suspiciously small ($size bytes)" }
+          foreach ($name in "HapSync.exe", "HapList.exe") {
+            $size = (Get-Item "dist\$name").Length
+            Write-Host "${name}: $size bytes"
+            if ($size -lt 5MB) { throw "$name is suspiciously small ($size bytes)" }
+          }
 
       - name: Draft the release
         uses: softprops/action-gh-release@v3
@@ -101,13 +105,24 @@ jobs:
             Copies already installed offer this version themselves: HAP Sync in its footer, the web
             remote in a banner, the command-line tools at the end of a run.
 
+            **New: `HapList.exe`**, a separate app that rebuilds your streaming playlists and liked
+            songs on the player from the music on its disk. Keep it next to `HapSync.exe`: HAP
+            Sync's Help menu opens it.
+
             **Verify your download** — SHA-256 of `HapSync.exe`:
 
             ```text
             ${{ env.SHA256 }}
             ```
 
+            SHA-256 of `HapList.exe`:
+
+            ```text
+            ${{ env.SHA256_LIST }}
+            ```
+
             Windows x64 · built by CI from the sources at this tag · nothing here can damage your device.
           files: |
             dist/HapSync.exe
+            dist/HapList.exe
             dist/SHA256SUMS.txt

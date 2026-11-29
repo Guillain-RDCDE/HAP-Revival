@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-11-29, HAP List gets a window)
+
+- **[`tools/hap_list_gui.py`](tools/hap_list_gui.py), built as `HapList.exe`** next to
+  `HapSync.exe` by `tools/build_gui.ps1` and the release: pick the list, choose Favourites or a
+  playlist name, choose the catalogue (last reading of the player, or a copy of `hdd_browse.db`),
+  Analyse (writes nothing; every song in a sortable, coloured table), then Apply with a progress
+  bar. Six languages, like HAP Sync. HAP Sync's Help menu opens it; it runs without HAP Sync.
+- `hap_list.py` split into an engine (`load_tracks`, `analyse`, `apply_playlist`,
+  `apply_favorites`) shared by the command line and the window.
+- CI builds both exes on Windows at every push, so a broken build shows before a release; the
+  window's tests run under Xvfb and on Windows.
+
 ### Added (2026-11-29, playlists on the player, and HAP List)
 
 - **Playlists can be created on the player again.** `createPlaylist`, `updatePlaylist` and

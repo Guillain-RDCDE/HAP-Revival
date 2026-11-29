@@ -41,6 +41,7 @@ from __future__ import annotations
 import contextlib
 import os
 import queue
+import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -87,6 +88,26 @@ _APP_DIR = (
 )
 CONFIG_PATH = _APP_DIR / "hap_sync.json"
 POLL_MS = 80  # how often the UI drains the worker->UI queue
+HAP_LIST_URL = (
+    "https://github.com/Guillain-RDCDE/HAP-Revival/blob/main/docs/21-playlists-and-hap-list.md"
+)
+
+
+def hap_list_command(app_dir: Path | None = None, frozen: bool | None = None) -> list[str] | None:
+    """How to start HAP List from here, or None to send the owner to its page.
+
+    HAP List is its own program: `HapList.exe` next to `HapSync.exe` when both
+    were downloaded, or `hap_list_gui.py` next to this script in a source tree.
+    """
+    app_dir = app_dir or _APP_DIR
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    if frozen:
+        exe = app_dir / "HapList.exe"
+        return [str(exe)] if exe.is_file() else None
+    script = app_dir / "hap_list_gui.py"
+    return [sys.executable, str(script)] if script.is_file() else None
+
+
 GITHUB_URL = "https://github.com/Guillain-RDCDE/HAP-Revival"
 
 
@@ -214,6 +235,9 @@ class App:
             (lambda s: help_menu.entryconfigure(0, label=s), "gui.menu.check_updates")
         )
         self._i18n.append((lambda s: help_menu.entryconfigure(1, label=s), "gui.menu.about"))
+        help_menu.add_separator()
+        help_menu.add_command(label=self._T("gui.menu.hap_list"), command=self.on_hap_list)
+        self._i18n.append((lambda s: help_menu.entryconfigure(3, label=s), "gui.menu.hap_list"))
         self.help_menu = help_menu
         self.root.configure(menu=menubar)
 
@@ -1143,6 +1167,17 @@ class App:
         if not self.busy:
             self.status_var.set(self._T("gui.update.checking"))
         self._start_update_check(interactive=True)
+
+    def on_hap_list(self) -> None:
+        """Open HAP List, the separate app that rebuilds streaming lists on the player."""
+        cmd = hap_list_command()
+        if cmd is None:
+            webbrowser.open(HAP_LIST_URL)
+            return
+        try:
+            subprocess.Popen(cmd, cwd=str(_APP_DIR))  # noqa: S603 - our own program
+        except OSError:
+            webbrowser.open(HAP_LIST_URL)
 
     def on_about(self) -> None:
         self._info("gui.about.text", version=hap_update.VERSION, url=GITHUB_URL)

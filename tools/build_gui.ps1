@@ -1,4 +1,4 @@
-# Build HapSync.exe — a standalone, double-click Windows GUI for the HAP-Z1ES / HAP-S1.
+# Build HapSync.exe and HapList.exe — standalone, double-click Windows GUI for the HAP-Z1ES / HAP-S1.
 #
 # Produces dist\HapSync.exe with no Python or dependency install needed on the target machine.
 # Run from the repo root or from tools\ :  powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
@@ -28,10 +28,19 @@ python -m PyInstaller --noconfirm --onefile --windowed --name HapSync `
     (Join-Path $here "hap_gui.py")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
 
-$exe = Join-Path (Get-Location) "dist\HapSync.exe"
-if (Test-Path $exe) {
-    Write-Host "`nDone -> $exe" -ForegroundColor Green
-    Write-Host "Double-click it, or keep it next to a hap_sync.json for shared settings."
-} else {
-    throw "Build reported success but dist\HapSync.exe is missing"
+# HAP List: its own program (it does not need HAP Sync), built the same way.
+# No pysmb: it only talks to the player's HTTP API.
+Write-Host "Building HapList.exe..." -ForegroundColor Cyan
+python -m PyInstaller --noconfirm --onefile --windowed --name HapList `
+    --icon $icon `
+    --add-data "$icon;." `
+    --add-data "$locales;locales" `
+    (Join-Path $here "hap_list_gui.py")
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of HapList failed" }
+
+foreach ($name in "HapSync.exe", "HapList.exe") {
+    $exe = Join-Path (Get-Location) "dist\$name"
+    if (-not (Test-Path $exe)) { throw "Build reported success but dist\$name is missing" }
+    Write-Host "Done -> $exe" -ForegroundColor Green
 }
+Write-Host "Keep them side by side: HAP Sync's Help menu opens HAP List."

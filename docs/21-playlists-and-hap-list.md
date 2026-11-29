@@ -80,7 +80,27 @@ python tools/hap_list.py <ip> favorites liked.csv --catalog hdd_browse.db --appl
 First real run, 29 November 2026: a 102-song Spotify playlist, *2024*, became a 45-track playlist
 on the player, read back in the same order. The 57 others are not on the disk.
 
+## The window
+
+`HapList.exe` (built next to `HapSync.exe`), or `python tools/hap_list_gui.py` from the sources.
+HAP Sync opens it from its **Help** menu; it does not need HAP Sync to run.
+
+One window, top to bottom:
+
+1. **Player**: its address, taken from HAP Sync's settings when there are some, or *Find the player*.
+2. **Your list**: the file exported from your streaming service (the hint links to Exportify).
+3. **Rebuild it as**: *Favourites*, or *Playlist named …* (the file name by default), with the
+   choice to replace a playlist of yours that has the same name.
+4. **The player's catalogue**: the last reading of the player (its age is shown; *Read it now*
+   takes about an hour and a half), or a copy of `hdd_browse.db`, instant.
+5. **Analyse** writes nothing to the player: every song of the list appears in the table, green
+   when found, amber when likely, red when missing, sortable by any column. **Missing songs…**
+   opens the checklist.
+6. **Apply to the player** asks for confirmation, then writes, with a progress bar.
+
+The window speaks the same six languages as HAP Sync. Its settings are kept in `hap_list.json`
+next to the program.
+
 ## Not done yet
 
-- A window, so that nobody needs a command line. HAP Sync will link to it.
 - Albums: a liked album found on the disk as a whole.

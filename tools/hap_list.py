@@ -34,6 +34,7 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import spotify_to_favorites as engine
@@ -96,81 +97,150 @@ def _safe_file_name(name: str) -> str:
     return "".join(c if c.isalnum() or c in " -_." else "_" for c in name).strip() or "playlist"
 
 
-def _load_catalogue(args: argparse.Namespace) -> list[dict]:
-    lib = Library(args.host, port=args.port, timeout=args.timeout)
-    return engine._load_tracks(lib, args)
+# ---------- the engine, shared by the command line and the window ----------
 
 
-def cmd_playlist(args: argparse.Namespace) -> int:
-    name = args.name or Path(args.list).stem
-    tracks = _load_catalogue(args)
+class HapListError(Exception):
+    """Something the owner must decide or fix; the message says what."""
+
+
+class ForeignPlaylist(HapListError):
+    """The player has a same-named playlist that HAP List did not make."""
+
+
+@dataclass
+class Analysis:
+    name: str
+    results: list[tuple]
+    ids: list[int]
+    counts: dict[str, int]
+    report: Path
+    missing: Path
+
+
+def load_tracks(host: str, port: int, timeout: float, catalog: str | None = None) -> list[dict]:
+    """The player's catalogue: a copy of hdd_browse.db, or the last harvest."""
+    lib = Library(host, port=port, timeout=timeout)
+    tracks = engine._load_tracks(lib, argparse.Namespace(host=host, catalog=catalog))
     if not tracks:
-        print(
-            f"No catalogue: run  python tools/hap_library.py {args.host} harvest, or use --catalog",
-            file=sys.stderr,
+        raise HapListError(
+            f"No catalogue: read the player's catalogue first "
+            f"(python tools/hap_library.py {host} harvest), or use a copy of hdd_browse.db"
         )
-        return 2
-    results = match_songs(engine.read_spotify(Path(args.list)), tracks)
-    ids = playlist_tracks(results, args.strict)
-    counts = {v: sum(1 for r in results if r[1] == v) for v in ("sure", "likely", "missing")}
-    print(
-        f"{name!r}: {len(results)} songs, {counts['sure']} sure, {counts['likely']} likely, "
-        f"{counts['missing']} not on the disk -> {len(ids)} tracks."
-    )
+    return tracks
 
+
+def analyse(list_path: Path, tracks: list[dict], name: str = "", strict: bool = False) -> Analysis:
+    """Match a list against the catalogue and write the two reports. Nothing goes to the player."""
+    name = name or Path(list_path).stem
+    results = match_songs(engine.read_spotify(Path(list_path)), tracks)
+    counts = {v: sum(1 for r in results if r[1] == v) for v in ("sure", "likely", "missing")}
     USER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    engine._write_report(USER_CACHE_DIR / f"hap-list-{_safe_file_name(name)}-{stamp}.csv", results)
-    missing_md = USER_CACHE_DIR / f"hap-list-{_safe_file_name(name)}-missing.md"
-    missing_md.write_bytes(missing_markdown(name, results).encode("utf-8"))
-    print(f"Missing songs: {missing_md}")
+    report = USER_CACHE_DIR / f"hap-list-{_safe_file_name(name)}-{stamp}.csv"
+    engine._write_report(report, results)
+    missing = USER_CACHE_DIR / f"hap-list-{_safe_file_name(name)}-missing.md"
+    missing.write_bytes(missing_markdown(name, results).encode("utf-8"))
+    return Analysis(name, results, playlist_tracks(results, strict), counts, report, missing)
 
-    pl = Playlists(args.host, port=args.port, timeout=args.timeout)
-    registry = load_registry()
-    ours = registry.get(args.host, {})
+
+def same_named(pl: Playlists, host: str, name: str, replace: bool) -> list:
+    """The player's playlists called `name`; raises if one is not ours and `replace` is off."""
     try:
-        same_name = pl.find(name)
+        found = pl.find(name)
     except PlaylistError as e:
-        print(f"Could not list the player's playlists: {e}", file=sys.stderr)
-        return 1
-    foreign = [p for p in same_name if ours.get(name) != p.playlist_id]
-    if foreign and not args.replace:
-        print(
+        raise HapListError(f"Could not list the player's playlists: {e}") from e
+    ours = load_registry().get(host, {}).get(name)
+    if any(p.playlist_id != ours for p in found) and not replace:
+        raise ForeignPlaylist(
             f"The player already has a playlist {name!r} that HAP List did not make. "
-            "Rename the list (--name), or pass --replace to overwrite it.",
-            file=sys.stderr,
+            "Choose another name, or allow replacing it."
         )
-        return 3
-    if not args.apply:
-        verb = "replace" if same_name else "create"
-        print(f"Dry run: would {verb} {name!r} with {len(ids)} tracks. Add --apply to write it.")
-        return 0
+    return found
+
+
+def apply_playlist(
+    host: str,
+    port: int,
+    timeout: float,
+    name: str,
+    ids: list[int],
+    replace: bool = False,
+    progress=None,
+) -> int:
+    """(Re)build playlist `name` on the player. Returns the number of tracks read back."""
+    pl = Playlists(host, port=port, timeout=timeout)
+    found = same_named(pl, host, name, replace)
 
     def created(pid: int) -> None:
         # Recorded before the first track goes in: a run that fails halfway
         # leaves a playlist that the next run knows it may replace.
-        registry.setdefault(args.host, {})[name] = pid
+        registry = load_registry()
+        registry.setdefault(host, {})[name] = pid
         save_registry(registry)
 
-    def progress(done: int, total: int) -> None:
-        if done % 25 == 0 or done == total:
-            print(f"  {done}/{total}", flush=True)
-
     try:
-        for p in same_name:
+        for p in found:
             pl.delete(p.playlist_id)
         pid = pl.write(name, ids, progress=progress, created=created)
         written = pl.track_ids(pid)
     except PlaylistError as e:
-        print(f"The player refused: {e}", file=sys.stderr)
-        return 1
+        raise HapListError(f"The player refused: {e}") from e
     if written != ids:
-        print(
-            f"Written, but the player reads back {len(written)} of {len(ids)} tracks.",
-            file=sys.stderr,
+        raise HapListError(
+            f"Written, but the player reads back {len(written)} of {len(ids)} tracks."
         )
-        return 1
-    print(f"Playlist {name!r} on the player: {len(written)} tracks, read back in order.")
+    return len(written)
+
+
+def apply_favorites(
+    host: str, port: int, timeout: float, results: list[tuple], strict: bool = False, progress=None
+) -> tuple[int, Path]:
+    """Mark the found songs as favourites. Returns (exit code, undo journal)."""
+    wanted = {"sure"} | (set() if strict else {"likely"})
+    todo = [t for _, v, t, _ in results if v in wanted and t]
+    USER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    journal = USER_CACHE_DIR / f"spotify-favorites-journal-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    lib = Library(host, port=port, timeout=timeout)
+    return engine._apply(lib, host, todo, journal, progress=progress), journal
+
+
+# ---------- the command line ----------
+
+
+def cmd_playlist(args: argparse.Namespace) -> int:
+    try:
+        tracks = load_tracks(args.host, args.port, args.timeout, args.catalog)
+        a = analyse(Path(args.list), tracks, args.name or "", args.strict)
+        print(
+            f"{a.name!r}: {len(a.results)} songs, {a.counts['sure']} sure, "
+            f"{a.counts['likely']} likely, {a.counts['missing']} not on the disk "
+            f"-> {len(a.ids)} tracks."
+        )
+        print(f"Missing songs: {a.missing}")
+        if not args.apply:
+            pl = Playlists(args.host, port=args.port, timeout=args.timeout)
+            verb = "replace" if same_named(pl, args.host, a.name, args.replace) else "create"
+            print(
+                f"Dry run: would {verb} {a.name!r} with {len(a.ids)} tracks. "
+                "Add --apply to write it."
+            )
+            return 0
+
+        def progress(done: int, total: int) -> None:
+            if done % 25 == 0 or done == total:
+                print(f"  {done}/{total}", flush=True)
+
+        n = apply_playlist(
+            args.host, args.port, args.timeout, a.name, a.ids, args.replace, progress
+        )
+    except ForeignPlaylist as e:
+        print(f"{e} (--name, or --replace)", file=sys.stderr)
+        return 3
+    except HapListError as e:
+        print(str(e), file=sys.stderr)
+        return 2 if str(e).startswith("No catalogue") else 1
+    print(f"Playlist {a.name!r} on the player: {n} tracks, read back in order.")
     return 0
 
 

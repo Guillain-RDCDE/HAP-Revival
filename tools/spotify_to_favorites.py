@@ -430,7 +430,7 @@ def _write_report(path: Path, results: list[tuple]) -> None:
             )
 
 
-def _apply(lib: Library, host: str, todo: list[dict], journal: Path) -> int:
+def _apply(lib: Library, host: str, todo: list[dict], journal: Path, progress=None) -> int:
     marked: list[int] = []
     failed: list[tuple[int, str]] = []
     already = 0
@@ -456,6 +456,8 @@ def _apply(lib: Library, host: str, todo: list[dict], journal: Path) -> int:
         # cut short must still be undoable, and a rerun skips what is done.
         save()
         print(f"{len(seen)}/{len(todo)} {_track_label(t)}", flush=True)
+        if progress:
+            progress(len(seen), len(todo))
     save()
     print(
         f"{len(marked)} favourites added, {already} were already favourites, {len(failed)} failed."

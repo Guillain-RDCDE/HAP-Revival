@@ -464,7 +464,7 @@ Stdlib-only Python, no accounts, no telemetry.
 - [**Fix it**](../tools/hap_fixit.py) — every finding with the real folder it is in, ready to open.
 - [**Library browser**](../tools/library_browser.py) — reads the on-disk catalogue offline.
 - [**Spotify to favourites**](../tools/spotify_to_favorites.py) — your Spotify likes, found on the disk and marked as favourites.
-- [**HAP List**](../tools/hap_list.py) — your streaming playlists, rebuilt as real playlists on the player.
+- [**HAP List**](../tools/hap_list_gui.py) — your streaming playlists and likes, rebuilt on the player. A window (`HapList.exe`), and [a command line](../tools/hap_list.py).
 - [**Playlists**](../tools/hap_playlists.py) — create, fill, read and delete the player's playlists.
 
 ### Research and quality
