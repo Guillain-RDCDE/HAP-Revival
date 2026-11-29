@@ -235,3 +235,47 @@ def test_apply_marks_skips_existing_and_journals(fake_player):
     state["writes"].clear()
     assert s2f.main(["10.0.0.9", "--undo", str(journal)]) == 0
     assert state["writes"] == [(1, "normal")]
+
+
+# ---------- cases found by a song-by-song review of a real run (2026-11-29) ----------
+
+
+def test_slash_version_suffix_is_noise():
+    tracks = [track(30, "Valley of the jehosaphat / version", "Max Romeo", duration=302)]
+    assert verdict(song("Valley Of Jehosaphat - Version", ["Max Romeo"], 302), tracks) == (
+        "likely",
+        30,
+    )
+
+
+def test_compilation_title_with_the_artist_in_front():
+    tracks = [
+        track(31, "Piero Umiliani - Cinque Bambole (Vers.Coro)", "Nouvelle Vague", duration=208)
+    ]
+    # The artist is only in the title here: "likely" (same title, same length).
+    assert verdict(song("Cinque bambole - Versione coro", ["Piero Umiliani"], 210), tracks) == (
+        "likely",
+        31,
+    )
+
+
+def test_the_name_in_brackets_is_the_track():
+    tracks = [track(32, "Ballade", "Philippe Sarde", duration=72)]
+    assert verdict(song("Hellé (Ballade)", ["Philippe Sarde"], 72), tracks) == ("likely", 32)
+
+
+def test_one_word_title_that_starts_the_other_same_artist_close_length():
+    tracks = [track(33, "Kaira", "Balla et ses Balladins", duration=290)]
+    assert verdict(song("Kaira 1970", ["Balla Et Ses Balladins"], 271), tracks) == ("likely", 33)
+
+
+def test_one_word_prefix_at_another_length_is_another_track():
+    tracks = [track(34, "Nostalgia dell'isola", "Piero Umiliani", duration=95)]
+    assert (
+        verdict(song("Nostalgia - Rhythm Version", ["Piero Umiliani"], 208), tracks)[0] == "missing"
+    )
+
+
+def test_prefix_that_only_drops_a_part_number_is_another_track():
+    tracks = [track(35, "Hermit", "Robohands", duration=250)]
+    assert verdict(song("Hermit Part III", ["Robohands"], 245), tracks)[0] == "missing"

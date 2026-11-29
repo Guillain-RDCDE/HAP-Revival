@@ -61,7 +61,7 @@ from hap_library import Library, LibraryError, _fold, load_harvest
 NOISE = re.compile(
     r"\b(remaster\w*|\d{4} remaster\w*|remasteris\w*|live|version|edit|mono|stereo|mix|deluxe|"
     r"bonus|single|radio|album|original|acoustic|demo|feat\.?|ft\.?|featuring|with|"
-    r"bande originale|from|soundtrack|explicit)\b"
+    r"bande originale|from|soundtrack|explicit|versione|vers)\b"
 )
 
 
@@ -108,6 +108,8 @@ NUMERALS = {
     "9",
     "10",
 }
+#: A looser title is accepted with the same artist AND the same length (+-2 s).
+TITLE_WITH_DURATION = 0.55
 #: Near-title threshold (0..1) for the "likely" verdict.
 TITLE_NEAR = 0.8
 
@@ -117,8 +119,8 @@ def clean_title(title: str) -> str:
     t = _fold(title)
     # "(Remastered 2011)", "[Live]", "(feat. X)" -> dropped if they look like noise.
     t = re.sub(r"[(\[][^)\]]*[)\]]", lambda m: "" if NOISE.search(m.group(0)) else m.group(0), t)
-    # "Song - 2011 Remaster", "Song - Live at ..." -> dropped.
-    t = re.sub(r"\s[-–]\s.*$", lambda m: "" if NOISE.search(m.group(0)) else m.group(0), t)
+    # "Song - 2011 Remaster", "Song - Live at ...", "Song / version" -> dropped.
+    t = re.sub(r"\s[-–/]\s.*$", lambda m: "" if NOISE.search(m.group(0)) else m.group(0), t)
     t = re.sub(r"\b(feat\.?|ft\.?|featuring)\s.*$", "", t)
     t = t.replace("&", " and ")
     t = re.sub(r"[^a-z0-9]+", " ", t)
@@ -261,13 +263,38 @@ def _rank(song: dict, track: dict) -> tuple:
     )
 
 
+def title_keys(name: str) -> list[str]:
+    """The cleaned title, plus the part after a leading "Something - " if any.
+
+    Compilations often tag the title as "Piero Umiliani - Cinque Bambole" or
+    "Diva - Promenade sentimentale"; the second key is what the song is called.
+    """
+    keys = [clean_title(name)]
+    if " - " in name:
+        rest = clean_title(name.split(" - ", 1)[1])
+        if rest and rest not in keys:
+            keys.append(rest)
+    return [k for k in keys if k]
+
+
 def build_index(tracks: list[dict]) -> dict[str, list[dict]]:
     idx: dict[str, list[dict]] = {}
     for t in tracks:
-        key = clean_title(t.get("name", ""))
-        if key:
+        for key in title_keys(t.get("name", "")):
             idx.setdefault(key, []).append(t)
     return idx
+
+
+def _inner_titles(title: str) -> list[str]:
+    """What a title holds in brackets, when that is a name, not noise:
+    "Hellé (Ballade)" is the track called "Ballade" of the film Hellé."""
+    out = []
+    for m in re.finditer(r"[(\[]([^)\]]+)[)\]]", _fold(title)):
+        if not NOISE.search(m.group(0)):
+            k = clean_title(m.group(1))
+            if k:
+                out.append(k)
+    return out
 
 
 def word_index(idx: dict[str, list[dict]]) -> dict[str, list[str]]:
@@ -297,6 +324,46 @@ def title_score(a: str, b: str) -> float:
     return r
 
 
+def _is_prefix(a: str, b: str) -> bool:
+    """One cleaned title starts the other, word for word."""
+    short, long_ = sorted((a, b), key=len)
+    if not short or short == long_ or not f"{long_} ".startswith(f"{short} "):
+        return False
+    # "hermit" / "hermit part iii": what is left is a part number, another track.
+    return not set(long_[len(short) :].split()) <= NUMERALS | {"part", "pt"}
+
+
+def _near(song: dict, key: str, idx: dict, keys_by_word: dict) -> tuple | None:
+    """Best (score, rank, track) among near titles, or None."""
+    # Near titles: among titles sharing a word, plus every title by the same artist.
+    pool = {k for w in key.split() if len(w) > 2 for k in keys_by_word.get(w, [])}
+    for a in song["artists"]:
+        pool.update(keys_by_word.get("@" + clean_artist(a), []))
+    scored = []
+    for k in pool:
+        r = title_score(key, k)
+        prefix = _is_prefix(key, k)
+        if r < TITLE_NEAR and not prefix and r < TITLE_WITH_DURATION:
+            continue
+        for t in idx[k]:
+            a = artist_score(song, t)
+            if a < ARTIST_OK:
+                continue
+            if r >= TITLE_NEAR:
+                scored.append((r, _rank(song, t), t))
+            elif prefix and a == 1.0 and _dur_ok(song, t, 25):
+                # "Kaira 1970" / "Kaira", "Niamos - S2 Club Mix" / "Niamos ! Season 2
+                # club mix": a one-word title, only from the very same artist, and
+                # at a similar length ("Nostalgia" 3:28 is not "Nostalgia dell'isola"
+                # 1:35, "Hermit Part III" 4:05 is not "Hermit" 4:47).
+                scored.append((0.85, _rank(song, t), t))
+            elif r >= TITLE_WITH_DURATION and _dur_ok(song, t, 2):
+                # "Solos de guitare" / "Solos de guitares avec Papa et Sekou
+                # Diabate": close title, same artist, same length to the second.
+                scored.append((0.8, _rank(song, t), t))
+    return max(scored, key=lambda s: (s[0], s[1])) if scored else None
+
+
 def match(song: dict, idx: dict[str, list[dict]], keys_by_word: dict[str, list[str]]) -> tuple:
     key = clean_title(song["title"])
     exact = idx.get(key, [])
@@ -308,21 +375,14 @@ def match(song: dict, idx: dict[str, list[dict]], keys_by_word: dict[str, list[s
         # title is not a generic one-worder ("Intro", "home", "Sunny").
         if len(key.split()) >= 2 and _dur_ok(song, best, 2):
             return "likely", best, 1.0
-    # Near titles: among titles sharing a word, plus every title by the same artist.
-    pool = {k for w in key.split() if len(w) > 2 for k in keys_by_word.get(w, [])}
-    for a in song["artists"]:
-        pool.update(keys_by_word.get("@" + clean_artist(a), []))
-    scored = []
-    for k in pool:
-        r = title_score(key, k)
-        if r < TITLE_NEAR:
-            continue
-        for t in idx[k]:
-            if _artist_found(song, t):
-                scored.append((r, _rank(song, t), t))
-    if scored:
-        r, _, t = max(scored, key=lambda s: (s[0], s[1]))
-        return "likely", t, r
+    # The name in brackets ("Hellé (Ballade)"), with the artist.
+    for inner in _inner_titles(song["title"]):
+        found = [t for t in idx.get(inner, []) if _artist_found(song, t)]
+        if found:
+            return "likely", max(found, key=lambda t: _rank(song, t)), 0.9
+    near = _near(song, key, idx, keys_by_word)
+    if near:
+        return "likely", near[2], near[0]
     return "missing", None, 0.0
 
 

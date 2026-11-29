@@ -91,6 +91,40 @@ The tolerance was tightened on false friends found in the real run. They are now
 The price is a few real songs left aside: `Kaira 1970` (the player has `Kaira`), the Philip Glass
 `Mishima / Closing` (the player has `Closing`). They are in the report as missing.
 
+## A song-by-song review of the result
+
+On 29 November 2026 the whole run (870 liked songs against the full catalogue, 79 894 tracks) was
+reviewed by hand, song by song, to see what an attentive human would do differently:
+
+- **Of the 468 songs left as missing, 229 are by artists who have no track at all on the disk.**
+  Nothing to find there.
+- For the 239 others, every track by the same artist was looked at, and every track of the same
+  length to the second. **Five were really on the disk**, each missed for a reason now handled:
+  - `Valley Of Jehosaphat - Version` was tagged `Valley of the jehosaphat / version`: a ` / ` now
+    separates noise the way ` - ` does;
+  - `Cinque bambole - Versione coro` sat on a compilation as
+    `Piero Umiliani - Cinque Bambole (Vers.Coro)`: a title of the form `Something - Title` is now
+    also indexed under `Title`, and `versione` / `vers.` are noise;
+  - `Hellé (Ballade)` is the track called `Ballade` of the film *Hellé*: a name in brackets is now
+    tried as the title, with the artist;
+  - `Kaira 1970` was tagged `Kaira`, and `Niamos - S2 Club Mix` was
+    `Niamos ! Sezason 2 club mix - Andor OST cover…`: a one-word title that starts the other is
+    accepted from the very same artist **at a similar length** (25 s). Without that length check
+    the same rule took `Hermit Part III` for `Hermit` and a 3:28 `Nostalgia` for the 1:35
+    `Nostalgia dell'isola`; both are now tests.
+- **No wrong match was found among the 402 found songs.** Twenty-one differ in length from
+  Spotify by more than 15 s; each is the same song in another version (a single edit, an album
+  take, an instrumental). One is a real problem, on the disk and not in the matching: the file of
+  `Vita segreta di una diciottenne 2` lasts 11 seconds.
+- Still missed, knowingly: `Solos de guitare` by Sekou and Papa Diabaté is on the disk as
+  `Solos de guitares avec Papa et Sekou Diabaté` by *Les Frères Diabaté*, same length to the
+  second; the artists are only in the title. And another recording of the same piece (a Diego
+  Ortiz *recercada* played by Jordi Savall instead of Piffaro) is not the same track, so it is
+  left for you to decide.
+
+In short: the matching was already close to what a careful reading gives (5 songs out of 468,
+about 1 %), and it now finds those too.
+
 ## Traps
 
 - **On a Mac, Homebrew's Python cannot reach the player** (`No route to host`) while `ping` and
