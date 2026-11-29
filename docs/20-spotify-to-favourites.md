@@ -100,8 +100,8 @@ reviewed by hand, song by song, to see what an attentive human would do differen
   Nothing to find there.
 - For the 239 others, every track by the same artist was looked at, and every track of the same
   length to the second. **Five were really on the disk**, each missed for a reason now handled:
-  - `Valley Of Jehosaphat - Version` was tagged `Valley of the jehosaphat / version`: a ` / ` now
-    separates noise the way ` - ` does;
+  - `Valley Of Jehosaphat - Version` was tagged `Valley of the jehosaphat / version`: a slash now
+    separates noise the way a dash does;
   - `Cinque bambole - Versione coro` sat on a compilation as
     `Piero Umiliani - Cinque Bambole (Vers.Coro)`: a title of the form `Something - Title` is now
     also indexed under `Title`, and `versione` / `vers.` are noise;

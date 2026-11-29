@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed (2026-11-29, matching reviewed song by song)
 
 - **The Spotify matching finds five more songs** after a song-by-song review of a real run
-  (870 liked songs, full catalogue): a ` / version` suffix is noise, a `Something - Title`
+  (870 liked songs, full catalogue): a `/version` suffix is noise, a `Something - Title`
   compilation tag is also indexed under `Title`, `versione` / `vers.` are noise, a name in
   brackets is tried as the title, and a one-word title that starts the other is accepted from the
   same artist at a similar length. The review found no wrong match among the 402 songs found.
