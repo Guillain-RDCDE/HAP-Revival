@@ -2,7 +2,8 @@ name: Publish release
 
 # Turns the draft that "Release HAP Sync" left into a published release:
 # sets the title, replaces the notes with .github/release-notes/<tag>.md when
-# that file exists ({{SHA256}} in it becomes the exe's digest), and clears the
+# that file exists ({{SHA256}} and {{SHA256_LIST}} in it become the digests of
+# HapSync.exe and HapList.exe), and clears the
 # draft flag. From that moment the release is what every installed copy
 # compares itself against. Run it from the Actions tab with the tag.
 
@@ -53,9 +54,11 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" \
                   --jq '.assets[] | select(.name == "HapSync.exe") | .digest' | sed 's/^sha256://')
           echo "release $id, tag $TAG, title '$title', HapSync.exe sha256 ${sha:-<none>}"
+          sha_list=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" \
+                  --jq '.assets[] | select(.name == "HapList.exe") | .digest' | sed 's/^sha256://')
           notes=".github/release-notes/$TAG.md"
           if [ -f "$notes" ]; then
-            body=$(sed "s/{{SHA256}}/${sha:-unknown}/g" "$notes")
+            body=$(sed -e "s/{{SHA256}}/${sha:-unknown}/g" -e "s/{{SHA256_LIST}}/${sha_list:-unknown}/g" "$notes")
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" \
               -f name="$title" -f body="$body" -F draft=false -F prerelease=false > /dev/null
           else

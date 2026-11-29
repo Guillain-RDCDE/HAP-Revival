@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [hap-sync-v0.6.0] — 2026-11-29
+
+Everything since `hap-sync-v0.5.0` (2026-10-26). The release now carries a second program,
+**`HapList.exe`**: it rebuilds a streaming service's liked songs and playlists on the player from
+the music on its disk. HAP Sync opens it from its Help menu.
+
 ### Added (2026-11-29, HAP List gets a window)
 
 - **[`tools/hap_list_gui.py`](tools/hap_list_gui.py), built as `HapList.exe`** next to
