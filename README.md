@@ -12,7 +12,7 @@ The hardware still sings. This is the rest of the story.
 
 <br>
 
-**Already working:** get music onto it · [a phone remote](docs/13-control-app.md) · internet radio · browse, search and audit your library · repair its tags and artwork · [your Spotify likes as favourites](docs/20-spotify-to-favourites.md).
+**Already working:** get music onto it · [a phone remote](docs/13-control-app.md) · internet radio · browse, search and audit your library · repair its tags and artwork · [your Spotify likes as favourites](docs/20-spotify-to-favourites.md) · [your playlists rebuilt on the player](docs/21-playlists-and-hap-list.md).
 
 <br>
 

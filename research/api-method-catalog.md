@@ -379,6 +379,9 @@ Master record of methods validated live against the HAP-Z1ES on firmware 19404R,
 | `avContent` | `getShuffleType` | 1.0 | `[{target:"track"}]` for HDD or `[{target:""}]` for Spotify | Same per-source pattern. Canonical Sony value: `"track"`. |
 | `avContent` | `setShuffleType` | 1.0 | `[{target:"track"\|"", type:"off"\|"track"\|"album"\|"folder"}]` | `{result:[]}` — accepted no-change live |
 | `avContent` | `editContentInfo` | 1.0 | `[{method:"editTrackInfo", target:[{uri,tagUri:"meta:favorite",value:"favorite"\|"dislike"\|"normal"}]}]` | `{result:[]}` — **THIS is how favorites are toggled** (no separate setFavorite method exists). Live-tested with `value:"normal"` (clear). |
+| `avContent` | `createPlaylist` | 1.0 | `[{name:"<name>"}]` + top-level `data:""` | `{uri:"database:list?id=N&originalVersion=0"}` — live 2026-11-29, user playlists numbered from 1 ([`../docs/21-playlists-and-hap-list.md`](../docs/21-playlists-and-hap-list.md)) |
+| `avContent` | `updatePlaylist` | 1.0 | `[{uri:"database:list?id=N&originalVersion=V"}]` + top-level `data:"types=4&ids=<track>&positions=<n>"` | `{uri:"…&originalVersion=V+1"}` — live 2026-11-29. ONE track per call: several are accepted and add nothing. Pace the calls (~0.5 s) or the player restarts its services |
+| `avContent` | `deletePlaylist` | 1.0 | `[{uri:"database:list?id=N&originalVersion=0"}]` | `{result:[]}` — live 2026-11-29 |
 | `avContent` | `getPlaylistInfo` | 1.0 | `[{uri:"audio:list?id=N&originalVersion=M"}]` | `{type:"all", location:"http://<ip>:60200/sony/avContent/recfile/requestN.data"}` |
 | `avContent` | `getContentInfo` | 1.1 | `[{uri:"audio:track?id=N"}]` | `{title, coverArtUrl, backgroundColorR/G/B/A}` (subset of getPlayingContentInfo — track URIs only) |
 | `avContent` | `setPlayContent` | 1.1 | `[{positionSec:N}]` | `{result:[]}` — seeks to N seconds in current track |

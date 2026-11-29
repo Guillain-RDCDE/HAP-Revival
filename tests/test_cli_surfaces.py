@@ -277,7 +277,9 @@ def test_library_cli_listings(lib_cli, capsys):
     assert hap_library.main([host, "artist-albums", "1"]) == 0
     assert hap_library.main([host, "playlists"]) == 0
     assert hap_library.main([host, "favorites"]) == 0
-    assert hap_library.main([host, "playlist-tracks", "1"]) == 1, "the mock has no playlists"
+    # An unknown playlist is `200 {}` on a real player (checked 2026-11-29), so
+    # the listing is simply empty rather than an error.
+    assert hap_library.main([host, "playlist-tracks", "99"]) == 0
 
 
 def test_library_cli_track_lookup(lib_cli, capsys):

@@ -66,6 +66,12 @@ it.
 between steps. This nearly cost us the entire push-notification discovery: the first attempt at the
 subscription endpoint reported a timeout that was pure collateral damage.
 
+**Writes need a pause too, not only sequencing.** On 2026-11-29, `updatePlaylist` calls sent one
+after the other, each waiting for the previous answer, still knocked the player over after four
+tracks: connection dropped, then about a minute of refused ports while its services restarted.
+Sony's own page waits 400 ms between two writes; with a pause it took dozens in a row
+([`21-playlists-and-hap-list.md`](21-playlists-and-hap-list.md)).
+
 ---
 
 ## 4. Never assume a uniform API version
@@ -91,6 +97,8 @@ subscription endpoint reported a timeout that was pure collateral damage.
   ignored.
 - `createPlayingListAndQuickPlay` returns a plausible playlist URI while creating an **empty queue**
   that plays nothing.
+- `updatePlaylist` with several tracks in one call answers a new version number, exactly like a
+  call that worked, and adds nothing. One track per call is the only shape that writes.
 - `…/playinginfo` returns `500` when the queue is merely empty, and `…/volumelevel` returns `500`
   permanently on a Z1ES. Reading either as "device is asleep" — which the Crestron module does —
   reports a live player as offline.

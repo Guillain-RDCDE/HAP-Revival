@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-11-29, playlists on the player, and HAP List)
+
+- **Playlists can be created on the player again.** `createPlaylist`, `updatePlaylist` and
+  `deletePlaylist` (from Sony's app, payloads read in the player's own `HAP_app.html`) were tested
+  live on a HAP-Z1ES: create, fill, read back, delete. Two traps measured and written up: several
+  tracks in one `updatePlaylist` are accepted and add nothing, and writes sent without a pause make
+  the player restart its services after a few tracks. New client
+  [`tools/hap_playlists.py`](tools/hap_playlists.py) (paced, resumes after a drop-out); the mock
+  player now has playlists with the same behaviour.
+- **New tool HAP List, [`tools/hap_list.py`](tools/hap_list.py)**: a playlist exported from a
+  streaming service becomes a real playlist on the player, same name and order, from the music on
+  its disk, with a checklist of the missing songs. Replaces its own playlists on the next run,
+  never one of yours without `--replace`. First real run: a 102-song Spotify playlist became 45
+  tracks on the player, read back in order. Written up in
+  [`docs/21-playlists-and-hap-list.md`](docs/21-playlists-and-hap-list.md).
+
 ### Added (2026-11-29, your Spotify likes as favourites on the HAP)
 
 - **New tool [`tools/spotify_to_favorites.py`](tools/spotify_to_favorites.py)**: reads a Spotify

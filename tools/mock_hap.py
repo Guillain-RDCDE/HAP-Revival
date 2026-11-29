@@ -329,6 +329,58 @@ def _page(items: list[dict], key: str, query: dict, host: str, path: str) -> dic
     }
 
 
+#: The player's four automatic playlists, ids -1..-4, as listed by a real Z1ES.
+AUTO_PLAYLISTS = ("Newly Added", "Most Played", "Least Played", "Recently Played")
+
+
+def _playlist_json(pid: int, name: str, count: int, version: int, host: str) -> dict:
+    base = f"http://{host}{CONTENTDB_BASE}/audio/playlists/{pid}"
+    return {
+        "name": name,
+        "url": base,
+        "playlistid": pid,
+        "number_of_tracks": count,
+        "version": version,
+        "tracks_url": f"{base}/tracks",
+        "type": "playlist",
+    }
+
+
+def _playlists_json(host: str) -> list[dict]:
+    out = [_playlist_json(-i, n, 0, 0, host) for i, n in enumerate(AUTO_PLAYLISTS, 1)]
+    with STATE.lock:
+        for pid, pl in sorted(STATE.playlists.items()):
+            out.append(_playlist_json(pid, pl["name"], len(pl["tracks"]), pl["version"], host))
+    return out
+
+
+def _list_id(uri: str) -> tuple[int, int]:
+    """`database:list?id=N&originalVersion=M` -> (N, M)."""
+    q = urllib.parse.parse_qs(uri.split("?", 1)[1] if "?" in uri else "")
+    return int(q.get("id", ["0"])[0]), int(q.get("originalVersion", ["0"])[0])
+
+
+def update_playlist(uri: str, data: str) -> dict:
+    """`updatePlaylist`, as measured on a real Z1ES (2026-11-29).
+
+    One entry per call (`types=4&ids=<track>&positions=<n>`) inserts the track.
+    Several entries in one call are ACCEPTED and bump the version, but add
+    nothing: the real player does exactly that, so the mock does too.
+    """
+    pid, _version = _list_id(uri)
+    pl = STATE.playlists.get(pid)
+    if pl is None:
+        raise ValueError(f"no playlist {pid}")
+    form = urllib.parse.parse_qs(data or "")
+    types = (form.get("types") or [""])[0].split(",")
+    ids = (form.get("ids") or [""])[0].split(",")
+    positions = (form.get("positions") or [""])[0].split(",")
+    if len(types) == 1 and types[0] == "4" and ids[0] and positions[0]:
+        pl["tracks"].insert(int(positions[0]), int(ids[0]))
+    pl["version"] += 1
+    return {"uri": f"database:list?id={pid}&originalVersion={pl['version']}"}
+
+
 def contentdb_get(path: str, query: dict, host: str) -> dict | None:  # noqa: C901 - one branch per REST route
     """Route one GET under /sony/contentdb/v100. None means 404."""
     parts = [p for p in path.split("/") if p]
@@ -365,7 +417,20 @@ def contentdb_get(path: str, query: dict, host: str) -> dict | None:  # noqa: C9
         }
         return _page([genre], "genres", query, host, path)
     if parts == ["audio", "playlists"]:
-        return _page([], "playlists", query, host, path)
+        return _page(_playlists_json(host), "playlists", query, host, path)
+    if len(parts) == 4 and parts[:2] == ["audio", "playlists"] and parts[3] == "tracks":
+        try:
+            pid = int(parts[2])
+        except ValueError:
+            return None
+        with STATE.lock:
+            pl = STATE.playlists.get(pid)
+            ids = list(pl["tracks"]) if pl else None
+        if ids is None:
+            return {}  # an unknown id is `200 {}` on the real player, not a 404
+        by_id = {t.id: t for t in tracks}
+        items = [_track_json(by_id[i], host) for i in ids if i in by_id]
+        return _page(items, "tracks", query, host, path)
     if parts in (["services", "favorite"], ["services", "favorite", "tracks"]):
         favs = [t for t in tracks if t.favorite_type == "favorite"]
         return _page([_track_json(t, host) for t in favs], "tracks", query, host, path)
@@ -449,6 +514,10 @@ class DeviceState:
         self.seq = 0
         # TuneIn account link. Stations play either way; this only ever synced favourites.
         self.radio_registered = False
+        # User playlists: id -> {"name", "tracks": [track ids], "version"}. The
+        # real player numbers them from 1; its four automatic lists are < 0.
+        self.playlists: dict[int, dict] = {}
+        self.next_playlist_id = 1
 
     # ---- playback clock ----
 
@@ -794,9 +863,14 @@ def radio_browse(uri: str) -> list[list[dict]]:
     return [RADIO_TREE.get(path, [])]
 
 
-def dispatch(service: str, method: str, version: str, params: list, host: str) -> Any:  # noqa: C901 - one branch per API method
+def dispatch(  # noqa: C901 - one branch per API method
+    service: str, method: str, version: str, params: list, host: str, data: str = ""
+) -> Any:
     """Map (service, method) → the *unwrapped* result value. The handler wraps
-    it back into `{"id":…, "result":[value]}` (or `result: []` for EMPTY)."""
+    it back into `{"id":…, "result":[value]}` (or `result: []` for EMPTY).
+
+    `data` is the envelope's top-level `data` string, used by the playlist
+    methods only (a form-encoded payload next to `params`, as Sony sends it)."""
     p0 = params[0] if params and isinstance(params[0], dict) else {}
     with STATE.lock:
         # ---- system ----
@@ -894,6 +968,16 @@ def dispatch(service: str, method: str, version: str, params: list, host: str) -
             if not uri.startswith("netService:"):
                 raise KeyError("getContentList is netService-only on this player")
             return radio_browse(uri)
+        if service == "avContent" and method == "createPlaylist":
+            pid = STATE.next_playlist_id
+            STATE.next_playlist_id += 1
+            STATE.playlists[pid] = {"name": str(p0.get("name", "")), "tracks": [], "version": 0}
+            return {"uri": f"database:list?id={pid}&originalVersion=0"}
+        if service == "avContent" and method == "updatePlaylist":
+            return update_playlist(p0.get("uri", ""), data)
+        if service == "avContent" and method == "deletePlaylist":
+            STATE.playlists.pop(_list_id(p0.get("uri", ""))[0], None)
+            return EMPTY
         if service == "avContent" and method == "editContentInfo":
             for target in p0.get("target", []):
                 uri = target.get("uri", "")
@@ -1065,7 +1149,9 @@ class MockHandler(BaseHTTPRequestHandler):
         params = req.get("params", []) or []
 
         try:
-            value = dispatch(service, method, version, params, self._host())
+            value = dispatch(
+                service, method, version, params, self._host(), str(req.get("data") or "")
+            )
         except KeyError:
             # Sony's "unsupported method/version" shape.
             body = json.dumps({"id": rid, "error": [12, "No Such Method"]}).encode("utf-8")

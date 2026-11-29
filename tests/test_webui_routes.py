@@ -248,7 +248,9 @@ def test_library_listings_and_drill_down(ui):
     assert albums and albums[0]["name"]
     _, _, body = get(ui, f"/api/library/albums/{albums[0]['albumid']}/tracks")
     assert json.loads(body)["items"][0]["trackid"]
-    assert json.loads(get(ui, "/api/library/playlists")[2])["items"] == []
+    # A real player always lists its four automatic playlists (ids -1..-4).
+    items = json.loads(get(ui, "/api/library/playlists")[2])["items"]
+    assert [p["name"] for p in items] == list(mock_hap.AUTO_PLAYLISTS)
     assert json.loads(get(ui, "/api/library/favorites")[2])["items"] == []
     assert json.loads(get(ui, "/api/library/genres")[2])["items"][0]["name"] == "Demo"
     assert json.loads(get(ui, "/api/library/tracks?offset=abc&limit=zzz")[2])["offset"] == 0

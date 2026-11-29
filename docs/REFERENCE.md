@@ -207,6 +207,8 @@ fine. Only a switch was flipped, and nobody was asked.
   [`spotify_to_favorites.py`](../tools/spotify_to_favorites.py) finds it and marks it as favourites
   in one pass: 353 tracks out of 870 likes on our player. How, and how it decides:
   [Your Spotify likes, as favourites](20-spotify-to-favourites.md).
+- **Rebuild your Spotify playlists on the HAP** with [HAP List](21-playlists-and-hap-list.md):
+  same name, same order, from the music on its disk, plus a checklist of what is missing.
 
 **What we are doing about it.** This makes getting inside the player the project's first priority.
 There are two routes, and we will document both, failures included:
@@ -462,6 +464,8 @@ Stdlib-only Python, no accounts, no telemetry.
 - [**Fix it**](../tools/hap_fixit.py) — every finding with the real folder it is in, ready to open.
 - [**Library browser**](../tools/library_browser.py) — reads the on-disk catalogue offline.
 - [**Spotify to favourites**](../tools/spotify_to_favorites.py) — your Spotify likes, found on the disk and marked as favourites.
+- [**HAP List**](../tools/hap_list.py) — your streaming playlists, rebuilt as real playlists on the player.
+- [**Playlists**](../tools/hap_playlists.py) — create, fill, read and delete the player's playlists.
 
 ### Research and quality
 
@@ -501,6 +505,7 @@ New here? [**Start Here**](../docs/START-HERE.md). The project in one page:
 | [Disk layout](../docs/09-disk-layout.md) | [UART console](../docs/10-uart-console.md) | [Audio path](../docs/11-audio-path.md) | [Music sync](../docs/12-music-sync.md) |
 | [Control app](../docs/13-control-app.md) | [NAND extraction](../docs/14-nand-extract.md) | [Forza ioctl](../docs/15-forza-ioctl.md) | [**Gotchas**](../docs/16-gotchas.md) |
 | [Amp control](../docs/17-amp-control.md) | [Community findings](../docs/18-community-findings.md) | [i.MX6 serial download](../docs/19-imx6-serial-download.md) | [Spotify likes as favourites](../docs/20-spotify-to-favourites.md) |
+| [Playlists and HAP List](../docs/21-playlists-and-hap-list.md) | | | |
 
 Reconnaissance notes live in [`research/`](../research/), the tools in [`tools/`](../tools/), the API
 specification in [`api-spec/`](../api-spec/).
