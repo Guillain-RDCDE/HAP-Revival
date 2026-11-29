@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-11-29, a fourth HAP-S1 report)
+
+- **Issue #9 from @PawelKorzec2008, a fourth HAP-S1 on `0019404R`**, folded into
+  [`docs/18-community-findings.md`](docs/18-community-findings.md). It fills the three DIAG
+  screens we had asked for: *Audio → Select Input* on an S1 (`LINE1`, `LINE2`, `OPT`, `COAX`),
+  *Ether* (*Network Info* with a `1Gbps` link speed, and *Ping*), and *IR Learning*, greyed out on
+  the S1 — a Z1ES-only feature, as both service manuals say. A fourth S1 reads volume `0` and
+  `74`, so that range is now treated as the rule. The `sound/` segment in
+  `…/settings/sound/<setting>` turns out to be optional (checked on our Z1ES). Updated
+  [`05-diag-modes.md`](docs/05-diag-modes.md), [`HELP-IN-5-MINUTES.md`](docs/HELP-IN-5-MINUTES.md)
+  and [`01-hardware.md`](docs/01-hardware.md). Corrected: we had written that the *Ether* page was
+  missing from our copy of the service manual; it was there.
+
 ### Changed (2026-11-29, matching reviewed song by song)
 
 - **The Spotify matching finds five more songs** after a song-by-song review of a real run

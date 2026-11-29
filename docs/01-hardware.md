@@ -57,7 +57,7 @@ This is the part Sony invested in. The Linux SoC does not touch the audio sample
 
 ## Ethernet
 
-- PHY: **Atheros AR8035** (10/100/1000 Mbps).
+- PHY: **Atheros AR8035** (10/100/1000 Mbps). A wired S1 shows *Linkup Speed* `1Gbps` in DIAG → Ether (2026-11-29), so gigabit is really negotiated.
 - Two MAC addresses on the device: one for Ethernet, one for Wi-Fi. The UPnP UUID is derived from the Wi-Fi MAC.
 
 ## Storage

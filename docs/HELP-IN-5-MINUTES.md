@@ -84,9 +84,9 @@ Info* shows your Wi-Fi password on screen: hide it before posting that photo.
 
 **Why we want it:** we documented Special Mode as having two entries for months. A contributor
 photographed it in August 2026 and it has **five**. Our DIAG menu was wrong too, until an S1
-owner photographed every page in November 2026. What we still lack is the *Ether* output screen, *IR Learning*,
-and on an S1 the list behind *Audio → Select Input* — see
-[`05-diag-modes.md`](05-diag-modes.md).
+owner photographed every page in November 2026, and a second one sent the last three screens we
+lacked (*Ether*, *IR Learning*, *Select Input*). On a **Z1ES**, a photo of *IR Learning →
+Learning Check* would still be new — see [`05-diag-modes.md`](05-diag-modes.md).
 
 ---
 
@@ -102,8 +102,8 @@ curl.exe http://192.168.1.28:60200/sony/contentplayer/v100/settings/sound/toneco
 ```
 
 If `volumelevel` answers, also send us a reading at **minimum** and at **maximum** volume — the
-range is not discoverable from the API. Two S1 units have now reported `0` and `74`; a third
-would make it a rule.
+range is not discoverable from the API. Four S1 units have now reported `0` and `74`, so we treat
+that as the range; a unit that disagrees would be big news.
 
 **Why we want it:** on a Z1ES `volumelevel` returns a 500, because it has no volume stage. Tone
 control is S1-only and appears in no documentation but ours. You are the only people who can

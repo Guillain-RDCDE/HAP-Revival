@@ -31,14 +31,16 @@ there is an *ID Info* page nobody had listed.
 | 3 | LED/KEY | Power LED Check by MPU, ALL LED Check by uCON, KEY Check |
 | 4 | LCD/Others | LCD Color Bar, LCD Back light Check, RTC Check, FAN Control Check |
 | 5 | HDD | Model, Serial, Firmware Rev., SMART Data Read (Need USB Memory), SMART Short Test (2 min), SMART Long Test (2–4 hours) |
-| 6 | Audio | Play Audio Data, Select Input |
+| 6 | Audio | Play Audio Data, Select Input (on an S1: LINE1, LINE2, OPT, COAX) |
 | 7 | Wifi | Network/Module Info, Ping/RSSI |
-| 8 | Ether | Network Info, Ping |
-| 9 | IR Learning | *(service manual only — not photographed yet)* |
+| 8 | Ether | Network Info (IP address, subnet mask, default gateway, Linkup Speed), Ping |
+| 9 | IR Learning | Z1ES: IR out Check, Learning Check. **S1: greyed out, cannot be entered** |
 | 10 | Quit | Leaves DIAG mode |
 
 The main menu shows six lines at a time. Entries 7 and 8 are confirmed by their own submenu
-photos; 9 and 10 sit below the fold and come from the service manual. Every submenu ends with
+photos; 9 and 10 sit below the fold. A second S1 photographed them, and the *Ether* and
+*Select Input* screens, on 2026-11-29 (@PawelKorzec2008,
+[issue #9](https://github.com/Guillain-RDCDE/HAP-Revival/issues/9)). Every submenu ends with
 *Back to Main Menu*.
 
 What the S1 reported on its *Version Info* page: uCON `049`, MPU `0019404R`, region `CEL`,
@@ -53,7 +55,16 @@ What the manual adds about the submenus:
   and *fan high* — one of the few places where Sony spells out a hardware difference between
   the two models.
 - **Audio → Select Input** is marked "cannot use in this unit" in the Z1ES manual. The Z1ES has
-  no inputs; the S1 does, so this entry is presumably live on an S1 only.
+  no inputs. On an S1 it is live and lists `LINE1`, `LINE2`, `OPT`, `COAX` (photographed
+  2026-11-29); volume and mute work while it is open, and the chosen input is played through.
+- **Ether → Network Info** shows IP address, subnet mask, default gateway (DHCP only) and
+  **Linkup Speed** — `1Gbps` on a wired S1. *Ether → Ping* pings the gateway and prints
+  `ping to <gateway> : OK`. Nothing secret on either screen.
+- **IR Learning** is the mirror image of *Select Input*: live on the Z1ES, dead on the S1. The Z1ES
+  manual describes *IR out Check* (sends a BD player's tray open/close code once, to test the IR
+  output used for [amplifier control](17-amp-control.md)) and *Learning Check* (point a remote at
+  the player, it shows `OK` or `NG`). The S1 manual says "This item cannot use in this unit", and
+  on a real S1 the entry is greyed out. The S1 is itself the amplifier, so this fits.
 - **Audio → Play Audio Data** plays 1 kHz test tones at 0 dB: DSD, PCM 32-bit/48 kHz and
   32-bit/44.1 kHz, and the same two in *PCM Direct*. The DSD tone stops by itself after a few
   seconds.
@@ -74,9 +85,13 @@ DIAG mode is **read-only / diagnostic only**. There is no documented option in i
 
 ### What we want to learn from it but haven't yet
 
-- What *Ether → Network Info* displays — that manual page is missing from our copy.
-- What *IR Learning* does.
-- Which inputs *Audio → Select Input* offers on an **S1**.
+- ~~What *Ether → Network Info* displays~~ — answered 2026-11-29, see above. (We had written
+  "that manual page is missing from our copy". It was not: both service manuals have it. Our
+  mistake, corrected.)
+- ~~What *IR Learning* does~~ — answered 2026-11-29: Z1ES only, see above.
+- ~~Which inputs *Audio → Select Input* offers on an **S1**~~ — answered 2026-11-29, see above.
+- On a **Z1ES**, a photo of *IR Learning → Learning Check* actually receiving a code. The manual
+  describes it; nobody has shown it yet.
 - *Version Info* shows no bootloader version or build date, so it cannot be cross-referenced with the GPL release on its own.
 - The **eMMC** line of a **Z1ES** on `19404R` (scroll down on *Version Info*), to see whether both models carry the same chip.
 

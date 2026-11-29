@@ -7,6 +7,52 @@ point, it says so.
 
 ---
 
+## 2026-11-29 — @PawelKorzec2008 (HAP-S1): the three DIAG screens we were missing, and a fourth S1 reading
+
+Contributed in [issue #9](https://github.com/Guillain-RDCDE/HAP-Revival/issues/9). A fourth HAP-S1,
+firmware `0019404R` (the issue form says *HAP-Z1ES*, but the player's own `hap.xml` says
+`HAP-S1`, and so does every reading below). Read-only `curl` calls from a Windows PC on the same LAN,
+plus five photos of the DIAG menu.
+
+### 1. The three DIAG screens nobody had photographed
+
+[`HELP-IN-5-MINUTES.md`](HELP-IN-5-MINUTES.md) asked for exactly three screens. This report has all
+three, and each one matches the HAP-S1 service manual (pp. 35–36). Detail in
+[`05-diag-modes.md`](05-diag-modes.md#diag-menu-contents).
+
+- **Audio → Select Input** on an S1 lists `LINE1`, `LINE2`, `OPT`, `COAX` — the four inputs on the
+  back of the S1. The manual adds that the volume and mute work while this screen is open, and that
+  the chosen input is played through.
+- **Ether** has two entries, *Network Info* and *Ping*. *Network Info* shows IP address, subnet
+  mask, default gateway and **Linkup Speed** (`1Gbps` on his wired unit: the AR8035 PHY does
+  negotiate gigabit). *Ping* pings the gateway and prints `ping to <gateway> : OK`. Unlike the Wi-Fi
+  page, nothing on these screens is secret.
+- **IR Learning** is shown greyed out and cannot be entered. That is what the S1 manual says too:
+  *"This item cannot use in this unit."* The Z1ES manual, on the other hand, documents it fully
+  (*IR out Check*, *Learning Check*): it tests the infrared output the Z1ES uses to drive an
+  amplifier ([`17-amp-control.md`](17-amp-control.md)) and its learning of a remote's codes. The S1
+  is the amplifier, so it has nothing to learn. Our reading, consistent with both manuals: IR
+  Learning is a Z1ES-only feature.
+
+### 2. S1 readings: the volume range is now a rule
+
+- `volumelevel` read twice: `0`, then `74`, mute `off`. Fourth S1 with the same two values, after
+  Amos, @djordjevich-droid and @thomasmomot.
+- `tonecontrolbass` = `3`, `tonecontroltreble` = `4`, `tonecontrolbypass` = `off`. A positive value
+  comes back without a `+` sign (`"3"`), where the setter documented from the Crestron module
+  sends `"+3"`.
+- `powerstate`, `playinginfo` (a paused FLAC from the internal disk, `source_type` `hdd`),
+  `externalinput` (`none`) and `settings/sound/dsee` (`off`) answer exactly as on a Z1ES.
+
+### 3. A shorter URL that also works
+
+He read the tone settings as `…/v100/settings/tonecontrolbass`, without the `sound/` segment we
+document. It works. We checked on our Z1ES the same day: `…/settings/dsee` and
+`…/settings/sound/dsee` give the same answer. Both forms are accepted; noted next to the
+settings list in [the Crestron module notes](../research/notes/2026-08-20-crestron-module-teardown.md).
+
+---
+
 ## 2026-11-24 — @thomasmomot (HAP-S1): a third S1, a 500 that means "standby", and Spotify gone on the S1 too
 
 Contributed in [issue #8](https://github.com/Guillain-RDCDE/HAP-Revival/issues/8). A third HAP-S1,

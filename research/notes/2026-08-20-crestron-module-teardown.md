@@ -197,6 +197,10 @@ Base `http://<ip>:60200`. Query parameters are lowercased field names:
 `<setting>` ∈ `dsee`, `gaplessplayback`, `volumenormalization`, `dsdremastering`, `oversampling`,
 `tonecontrolbypass`, `tonecontrolbass`, `tonecontroltreble`.
 
+*Added 2026-11-29:* the `sound/` segment is optional. `…/settings/<setting>` returns the same answer
+(seen on an S1 in [issue #9](https://github.com/Guillain-RDCDE/HAP-Revival/issues/9), checked on
+our Z1ES with `dsee`). The module uses the long form; both work.
+
 **All writes go to the single `/operation` endpoint**, discriminated by a `method` field.
 
 Verified live 2026-08-20 with an idempotent write — reading `dsee`, posting the identical value
