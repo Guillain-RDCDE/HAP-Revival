@@ -47,6 +47,7 @@ Full list in the
 [CHANGELOG](https://github.com/Guillain-RDCDE/HAP-Revival/blob/main/CHANGELOG.md).
 
 SHA-256 of `HapSync.exe`: `{{SHA256}}`
+
 SHA-256 of `HapList.exe`: `{{SHA256_LIST}}`
 
 ### Getting started with HAP List
