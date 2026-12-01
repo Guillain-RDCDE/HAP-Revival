@@ -422,7 +422,7 @@
   "proxy.route_ok": "Le lecteur à {ip} joint TuneIn par ce proxy : les stations https sont relayées d'ici.",
   "proxy.route_unseen": "La requête TuneIn du lecteur n'est pas passée par ce proxy. Si vous venez de le diriger ici, il se souvient peut-être encore quelques minutes de la vraie adresse de TuneIn ; il apparaîtra ici dès qu'il la redemandera.",
   "proxy.check_skipped": "Le lecteur n'a pas parcouru TuneIn à la demande ; le chemin n'a pas pu être vérifié.",
-  "proxy.next_step": "Si ce n'est pas encore fait, donnez {ip} au lecteur comme serveur DNS, puis éteignez-le et rallumez-le. Il apparaîtra ici. Ctrl-C arrête le proxy.",
+  "proxy.next_step": "Si ce n'est pas encore fait, donnez {ip} au lecteur comme serveur DNS, puis débranchez son alimentation (ou, s'il est câblé, son câble réseau) quelques secondes. Il apparaîtra ici. Ctrl-C arrête le proxy.",
   "proxy.seen": "Le lecteur à {ip} passe désormais par ce proxy.",
   "proxy.tune_relayed": "Station {station} : flux https relayés par cette machine : {count}.",
   "proxy.tune_direct": "Station {station} : http simple, lue directement.",

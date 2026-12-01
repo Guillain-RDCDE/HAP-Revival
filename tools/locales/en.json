@@ -422,7 +422,7 @@
   "proxy.route_ok": "The player at {ip} reaches TuneIn through this proxy: https stations are relayed from here.",
   "proxy.route_unseen": "The player's TuneIn request didn't come through this proxy. If you've only just pointed the player here, it may remember TuneIn's real address for a few minutes; it will show up here when it next looks TuneIn up.",
   "proxy.check_skipped": "The player didn't browse TuneIn when asked, so the route couldn't be checked.",
-  "proxy.next_step": "If you haven't yet, give the player {ip} as its DNS server and switch it off and on again. It will show up here. Ctrl-C stops the proxy.",
+  "proxy.next_step": "If you haven't yet, give the player {ip} as its DNS server, then unplug its power (or, if it's wired, its network cable) for a few seconds. It will show up here. Ctrl-C stops the proxy.",
   "proxy.seen": "The player at {ip} is now using this proxy.",
   "proxy.tune_relayed": "Station {station}: https streams relayed through this machine: {count}.",
   "proxy.tune_direct": "Station {station}: plain http, played directly.",

@@ -65,9 +65,10 @@ The player's radio plays MP3, and AAC up to 48 kHz and 576 kbps, but not FLAC
      proxy's address as the primary DNS. Then make sure that address stays the player's: reserve
      it on the router, or pick one outside the router's DHCP range.
 
-3. Make the player fetch its network settings again: switch it off and on again, or unplug its
-   network cable for a few seconds. The proxy says *The player at … is now using this proxy.* when
-   the player first looks TuneIn up.
+3. Make the player fetch its network settings again: unplug its power for a few seconds or, if it
+   is wired, its network cable. The power button is not enough, because in standby the player
+   stays on the network. The proxy says *The player at … is now using this proxy.* when the player
+   first looks TuneIn up.
 
 4. Play a station whose stream is https. The proxy names the station and says how many of its
    streams it relayed.
@@ -81,8 +82,8 @@ through the relay with their song titles, and a plain-http station played direct
 
 ## Undo it
 
-- **Router:** clear the DNS field, then switch the player off and on again, or unplug its network
-  cable for a few seconds.
+- **Router:** clear the DNS field, then unplug the player's power for a few seconds or, if it is
+  wired, its network cable.
 - **Player:** set *Internet Settings → Wired Setup* back to automatic.
 
 Then stop the proxy with Ctrl-C. Nothing else on the player was changed.

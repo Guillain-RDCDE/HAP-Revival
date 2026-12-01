@@ -422,7 +422,7 @@
   "proxy.route_ok": "El reproductor en {ip} llega a TuneIn a través de este proxy: las emisoras https se retransmiten desde aquí.",
   "proxy.route_unseen": "La petición a TuneIn del reproductor no pasó por este proxy. Si acabas de apuntarlo aquí, puede que recuerde la dirección real de TuneIn unos minutos; aparecerá aquí cuando vuelva a consultarla.",
   "proxy.check_skipped": "El reproductor no recorrió TuneIn cuando se le pidió, así que no se pudo comprobar la ruta.",
-  "proxy.next_step": "Si aún no lo has hecho, dale al reproductor {ip} como servidor DNS, y apágalo y vuelve a encenderlo. Aparecerá aquí. Ctrl-C detiene el proxy.",
+  "proxy.next_step": "Si aún no lo has hecho, dale al reproductor {ip} como servidor DNS y desenchúfalo unos segundos (o, si va por cable, desconecta el cable de red). Aparecerá aquí. Ctrl-C detiene el proxy.",
   "proxy.seen": "El reproductor en {ip} ya usa este proxy.",
   "proxy.tune_relayed": "Emisora {station}: flujos https retransmitidos por este equipo: {count}.",
   "proxy.tune_direct": "Emisora {station}: http simple, se reproduce directamente.",
