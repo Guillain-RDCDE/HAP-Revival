@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-01, the mock learns the S1)
+
+- **`tools/mock_hap.py --model HAP-S1`** answers what an S1 answers differently: a volume stage
+  (`getVolumeInformation` 0 to 74, `setAudioVolume` returning `[0]`, REST `volumelevel` without
+  min/max), the S1's sound settings with tone control (−10 to +10), and `500` for a REST setting
+  the S1 lacks. Shapes from a real HAP-S1 (issues #11 to #13). A Z1ES stays the default.
+- **Both models answer `41036`** for Sony's emptied service list (`getContentList` on
+  `netService:audio` without a `serviceName`), as the players have since 30 November (issue #10).
+
+### Fixed (2026-12-01, the mock)
+
+- `getSoundSettings` carries each target's `candidate` list, as in the Z1ES capture, and
+  `getVolumeInformation` answers `target: ""` like it.
+- The REST settings answer `{"setting": {"name": …}}`, the key a real player uses (the mock said
+  `target`), and take the name in lower case or in its JSON-RPC spelling, with or without
+  `sound/`.
+
 ### Added (2026-12-01, a fifth HAP-S1 report, and Sony empties the radio menu)
 
 - **Issues #10 to #13 from @miofaccialibro, a HAP-S1 on `0019404R`**, folded into
