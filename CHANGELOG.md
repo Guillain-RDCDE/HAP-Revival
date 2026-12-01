@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-01, the radio proxy)
+
+- **`tools/hap_radio_proxy.py` brings https radio stations back.** From any machine on the LAN, it
+  answers the player's lookups of `opml.radiotime.com`, passes its TuneIn requests on, and relays
+  the https streams as plain http, song titles included. It answers only the player and relays
+  only addresses it handed out itself. On start it checks, read-only, whether the player's TuneIn
+  requests come through it. Its messages are in all six languages. Set-up and undo:
+  [`docs/22-keep-radio-working.md`](docs/22-keep-radio-working.md).
+
 ### Added (2026-12-01, the mock learns the S1)
 
 - **`tools/mock_hap.py --model HAP-S1`** answers what an S1 answers differently: a volume stage

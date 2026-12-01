@@ -86,6 +86,10 @@ python tools/hap_client.py <hap-ip> play-station --uri <uri>
 It took this project five days and three published-then-retracted theories to discover we were
 sending one HTTP header too many. [The whole story](../docs/16-gotchas.md#6-never-send-x-hap-device-id-on-a-netservice-browse).
 
+**Stations that stopped playing.** Most stations now stream over https, which the player can no
+longer open. [`hap_radio_proxy.py`](../tools/hap_radio_proxy.py) brings them back from any machine
+on your network that stays on: [how to set it up](22-keep-radio-working.md).
+
 <br>
 
 ### 4. Browse your whole library, from the remote
