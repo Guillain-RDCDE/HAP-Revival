@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `getVolumeInformation` answers `target: ""` like it.
 - The REST settings answer `{"setting": {"name": …}}`, the key a real player uses (the mock said
   `target`), and take the name in lower case or in its JSON-RPC spelling, with or without
-  `sound/`.
+  `sound/`. A setting the player lacks answers `500` on both models (checked on our Z1ES; the
+  mock said `404`).
 
 ### Added (2026-12-01, a fifth HAP-S1 report, and Sony empties the radio menu)
 

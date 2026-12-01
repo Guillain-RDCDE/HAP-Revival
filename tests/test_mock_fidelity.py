@@ -83,7 +83,7 @@ def test_contentplayer_surface(device):
     assert info["state"] == "PLAYING" and info["title"]
     queue = json.loads(_get(base, "/playqueue")[2])
     assert len(queue["queue"]) == 4 and queue["index"] == 0
-    assert _get(base, "/settings/sound/nope")[0] == 404
+    assert _get(base, "/settings/sound/nope")[0] == 500
     assert _get(base, "/nothing")[0] == 404
     mock_hap.STATE.power = "standby"
     assert json.loads(_get(base, "/powerstate")[2]) == {"power_state": "standby"}
@@ -122,8 +122,8 @@ def test_rest_setting_names_as_the_player_takes_them(device):
         status, _, body = _get(base, path)
         assert status == 200, path
         assert json.loads(body)["setting"] == {"name": name, "value": "auto"}, path
-    assert _get(base, "/settings/sound/GAPLESSPLAYBACK")[0] == 404
-    assert _get(base, "/settings/sound/dsee/extra")[0] == 404
+    assert _get(base, "/settings/sound/GAPLESSPLAYBACK")[0] == 500
+    assert _get(base, "/settings/sound/dsee/extra")[0] == 500
 
 
 # ---------- push ----------

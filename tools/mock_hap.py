@@ -719,10 +719,10 @@ def contentplayer_get(path: str) -> tuple[int, dict]:
             if target is not None:
                 # The player echoes the name as it was asked for.
                 return 200, {"setting": {"name": parts[-1], "value": STATE.sound[target]}}
-            if STATE.model == "HAP-S1":
-                # An S1 answers 500 for a setting it doesn't have, `dsdremastering`
-                # included (checked 2026-12-01). A Z1ES hasn't been checked: 404 stays.
-                return 500, INTERNAL_ERROR
+            # Both models answer 500 for anything under `settings/` they don't have:
+            # an S1 for `dsdremastering` (issue #15), a Z1ES for `nope`,
+            # `GAPLESSPLAYBACK` or `dsee/extra` (both checked 2026-12-01).
+            return 500, INTERNAL_ERROR
     return 404, {"error_code": 404, "description": "Not Found"}
 
 
