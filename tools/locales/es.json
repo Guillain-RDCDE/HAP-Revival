@@ -412,5 +412,19 @@
   "list.confirm.playlist": "¿Escribir la lista «{name}» con {n} pistas en el reproductor?",
   "list.done.favorites": "Favoritos escritos. Para deshacer: {journal}",
   "list.done.playlist": "La lista «{name}» está en el reproductor: {n} pistas, comprobadas en orden.",
-  "gui.menu.hap_list": "HAP List — reconstruir tus listas de streaming…"
+  "gui.menu.hap_list": "HAP List — reconstruir tus listas de streaming…",
+  "proxy.player": "El reproductor en {ip}: {model}, firmware {version}.",
+  "proxy.player_unreachable": "El reproductor en {ip} no responde. Seguimos: quizá esté en espera.",
+  "proxy.bad_address": "No es una dirección IPv4: {value}",
+  "proxy.no_listen": "No se puede saber qué dirección de este equipo alcanza el reproductor en {ip}. Indícala con --listen.",
+  "proxy.cannot_listen": "No se puede escuchar en {where}: {error}",
+  "proxy.listening": "Escuchando en {ip}: DNS en udp/53, TuneIn y el relé en tcp/80. Las demás consultas DNS van a {upstream}.",
+  "proxy.route_ok": "El reproductor en {ip} llega a TuneIn a través de este proxy: las emisoras https se retransmiten desde aquí.",
+  "proxy.check_skipped": "El reproductor no recorrió TuneIn cuando se le pidió, así que no se pudo comprobar la ruta.",
+  "proxy.next_step": "Ahora dale al reproductor {ip} como servidor DNS, y apágalo y vuelve a encenderlo. Aparecerá aquí. Ctrl-C detiene el proxy.",
+  "proxy.seen": "El reproductor en {ip} ya usa este proxy.",
+  "proxy.tune_relayed": "Emisora {station}: flujos https retransmitidos por este equipo: {count}.",
+  "proxy.tune_direct": "Emisora {station}: http simple, se reproduce directamente.",
+  "proxy.refused": "Se ignora {ip}: solo se responde al reproductor. Añade --allow {ip} para responderle también.",
+  "proxy.stopping": "Deteniendo."
 }

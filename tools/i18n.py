@@ -26,6 +26,7 @@ Keys are grouped by surface:
     web.*      the browser control surface (webui.py)
     gui.*      the tkinter sync app (hap_gui.py)
     fix.*      hap_fixit.py's findings and report
+    proxy.*    hap_radio_proxy.py
 
 English (`locales/en.json`) is complete and authoritative; every other file is
 expected to mirror it, and any gap silently falls back to English. Adding a

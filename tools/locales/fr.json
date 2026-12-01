@@ -412,5 +412,19 @@
   "list.confirm.playlist": "Écrire la playlist « {name} » avec {n} pistes sur le lecteur ?",
   "list.done.favorites": "Favoris écrits. Pour annuler : {journal}",
   "list.done.playlist": "La playlist « {name} » est sur le lecteur : {n} pistes, relues dans l'ordre.",
-  "gui.menu.hap_list": "HAP List — reconstruire vos listes de streaming…"
+  "gui.menu.hap_list": "HAP List — reconstruire vos listes de streaming…",
+  "proxy.player": "Le lecteur à {ip} : {model}, firmware {version}.",
+  "proxy.player_unreachable": "Pas de réponse du lecteur à {ip}. On continue : il est peut-être en veille.",
+  "proxy.bad_address": "Ce n'est pas une adresse IPv4 : {value}",
+  "proxy.no_listen": "Impossible de savoir quelle adresse de cette machine le lecteur à {ip} peut joindre. Indiquez-la avec --listen.",
+  "proxy.cannot_listen": "Impossible d'écouter sur {where} : {error}",
+  "proxy.listening": "À l'écoute sur {ip} : DNS sur udp/53, TuneIn et le relais sur tcp/80. Les autres requêtes DNS partent vers {upstream}.",
+  "proxy.route_ok": "Le lecteur à {ip} joint TuneIn par ce proxy : les stations https sont relayées d'ici.",
+  "proxy.check_skipped": "Le lecteur n'a pas parcouru TuneIn à la demande ; le chemin n'a pas pu être vérifié.",
+  "proxy.next_step": "Ensuite, donnez {ip} au lecteur comme serveur DNS, puis éteignez-le et rallumez-le. Il apparaîtra ici. Ctrl-C arrête le proxy.",
+  "proxy.seen": "Le lecteur à {ip} passe désormais par ce proxy.",
+  "proxy.tune_relayed": "Station {station} : flux https relayés par cette machine : {count}.",
+  "proxy.tune_direct": "Station {station} : http simple, lue directement.",
+  "proxy.refused": "{ip} ignoré : seul le lecteur reçoit une réponse. Ajoutez --allow {ip} pour lui répondre aussi.",
+  "proxy.stopping": "Arrêt."
 }

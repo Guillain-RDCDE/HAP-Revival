@@ -412,5 +412,19 @@
   "list.confirm.playlist": "プレイリスト「{name}」（{n}トラック）をプレーヤーに書き込みますか？",
   "list.done.favorites": "お気に入りを書き込みました。元に戻すには：{journal}",
   "list.done.playlist": "プレイリスト「{name}」をプレーヤーに作成しました：{n}トラック、順序を確認済み。",
-  "gui.menu.hap_list": "HAP List — ストリーミングのリストを再構築…"
+  "gui.menu.hap_list": "HAP List — ストリーミングのリストを再構築…",
+  "proxy.player": "{ip} のプレーヤー: {model}、ファームウェア {version}。",
+  "proxy.player_unreachable": "{ip} のプレーヤーから応答がありません。スタンバイ中かもしれないので、このまま続けます。",
+  "proxy.bad_address": "IPv4 アドレスではありません: {value}",
+  "proxy.no_listen": "{ip} のプレーヤーから届くこのマシンのアドレスがわかりません。--listen で指定してください。",
+  "proxy.cannot_listen": "{where} で待ち受けできません: {error}",
+  "proxy.listening": "{ip} で待ち受け中: DNS は udp/53、TuneIn とリレーは tcp/80。その他の DNS 問い合わせは {upstream} へ転送します。",
+  "proxy.route_ok": "{ip} のプレーヤーはこのプロキシ経由で TuneIn に接続しています。https の局はここからリレーされます。",
+  "proxy.check_skipped": "プレーヤーが TuneIn を参照しなかったため、経路を確認できませんでした。",
+  "proxy.next_step": "次に、プレーヤーの DNS サーバーを {ip} に設定し、電源を入れ直してください。ここに表示されます。Ctrl-C でプロキシを止めます。",
+  "proxy.seen": "{ip} のプレーヤーがこのプロキシを使い始めました。",
+  "proxy.tune_relayed": "局 {station}: このマシン経由でリレーする https ストリーム: {count}。",
+  "proxy.tune_direct": "局 {station}: 通常の http なので直接再生します。",
+  "proxy.refused": "{ip} を無視します。応答するのはプレーヤーだけです。応答させるには --allow {ip} を追加してください。",
+  "proxy.stopping": "停止します。"
 }

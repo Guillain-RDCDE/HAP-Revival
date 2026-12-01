@@ -45,6 +45,7 @@ known-first-party = [
     "hap_library", "hap_media", "hap_notify", "hap_png", "hap_screen", "hap_sync",
     "i18n", "library_audit", "library_browser", "mock_hap", "smb_doctor", "webui",
     "check_links", "discover", "call", "make_pwa_icons", "smoke_live", "hap_intercept",
+    "hap_radio_proxy",
 ]
 
 [tool.pytest.ini_options]

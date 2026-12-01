@@ -412,5 +412,19 @@
   "list.confirm.playlist": "Die Playlist „{name}“ mit {n} Tracks auf den Player schreiben?",
   "list.done.favorites": "Favoriten geschrieben. Zum Rückgängigmachen: {journal}",
   "list.done.playlist": "Die Playlist „{name}“ ist auf dem Player: {n} Tracks, in der richtigen Reihenfolge zurückgelesen.",
-  "gui.menu.hap_list": "HAP List — Streaming-Listen neu aufbauen…"
+  "gui.menu.hap_list": "HAP List — Streaming-Listen neu aufbauen…",
+  "proxy.player": "Der Player unter {ip}: {model}, Firmware {version}.",
+  "proxy.player_unreachable": "Keine Antwort vom Player unter {ip}. Es geht trotzdem weiter: Vielleicht ist er im Standby.",
+  "proxy.bad_address": "Keine IPv4-Adresse: {value}",
+  "proxy.no_listen": "Es lässt sich nicht feststellen, welche Adresse dieses Rechners der Player unter {ip} erreicht. Geben Sie sie mit --listen an.",
+  "proxy.cannot_listen": "Kann nicht auf {where} lauschen: {error}",
+  "proxy.listening": "Lausche auf {ip}: DNS auf udp/53, TuneIn und das Relay auf tcp/80. Andere DNS-Anfragen gehen an {upstream}.",
+  "proxy.route_ok": "Der Player unter {ip} erreicht TuneIn über diesen Proxy: https-Sender werden von hier weitergeleitet.",
+  "proxy.check_skipped": "Der Player hat TuneIn auf Anfrage nicht durchsucht; der Weg ließ sich nicht prüfen.",
+  "proxy.next_step": "Als Nächstes geben Sie dem Player {ip} als DNS-Server und schalten ihn aus und wieder ein. Er erscheint dann hier. Strg-C beendet den Proxy.",
+  "proxy.seen": "Der Player unter {ip} nutzt jetzt diesen Proxy.",
+  "proxy.tune_relayed": "Sender {station}: über diesen Rechner weitergeleitete https-Streams: {count}.",
+  "proxy.tune_direct": "Sender {station}: einfaches http, wird direkt abgespielt.",
+  "proxy.refused": "{ip} wird ignoriert: Nur der Player bekommt Antworten. Mit --allow {ip} bekommt auch diese Adresse eine.",
+  "proxy.stopping": "Wird beendet."
 }
