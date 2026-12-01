@@ -862,6 +862,17 @@ def content_info(track_id: int, host: str) -> dict:
 # shape for state-changing setters).
 EMPTY: object = object()
 
+
+class RpcError(Exception):
+    """A JSON-RPC error the player answers with its own code, e.g. `[41036, "…"]`.
+    The handler sends it as `{"id": …, "error": [code, message]}`, with no `result`."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 # ---------------------------------------------------------------------------
 # Internet radio (TuneIn): registration state and a two-level browse tree
 # ---------------------------------------------------------------------------
@@ -1007,6 +1018,11 @@ def dispatch(  # noqa: C901 - one branch per API method
             uri = p0.get("uri", "")
             if not uri.startswith("netService:"):
                 raise KeyError("getContentList is netService-only on this player")
+            if not urllib.parse.parse_qs(uri.partition("?")[2]).get("serviceName"):
+                # Sony's list of music services, which the menu and Sony's app ask for
+                # first: empty since 30 November 2026, on both models (issue #10).
+                # TuneIn asked by name still answers.
+                raise RpcError(41036, "There is no available service")
             return radio_browse(uri)
         if service == "avContent" and method == "createPlaylist":
             pid = STATE.next_playlist_id
@@ -1192,6 +1208,10 @@ class MockHandler(BaseHTTPRequestHandler):
             value = dispatch(
                 service, method, version, params, self._host(), str(req.get("data") or "")
             )
+        except RpcError as e:
+            body = json.dumps({"id": rid, "error": [e.code, e.message]}).encode("utf-8")
+            self._send(200, "application/json", body)
+            return
         except KeyError:
             # Sony's "unsupported method/version" shape.
             body = json.dumps({"id": rid, "error": [12, "No Such Method"]}).encode("utf-8")

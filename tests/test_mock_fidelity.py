@@ -89,6 +89,27 @@ def test_contentplayer_surface(device):
     assert json.loads(_get(base, "/powerstate")[2]) == {"power_state": "standby"}
 
 
+def test_the_emptied_service_list_answers_41036(device):
+    # Since 30 November 2026, on both models (issue #10): Sony's list of music
+    # services is empty, while TuneIn asked by name still answers.
+    host, port = device
+    req = hap_client.rpc_request(
+        hap_client.rpc_url(host, "avContent", port),
+        "getContentList",
+        "1.3",
+        [{"uri": "netService:audio"}],
+    )
+    with urllib.request.urlopen(req, timeout=10) as r:
+        reply = json.loads(r.read())
+    assert reply == {"id": 1, "error": [41036, "There is no available service"]}
+
+    hap = hap_client.HAP(host, port=port)
+    with pytest.raises(hap_client.HAPMethodError) as exc:
+        hap.call("avContent", "getContentList", "1.3", [{"uri": "netService:audio"}])
+    assert exc.value.code == 41036
+    assert [item["title"] for item in hap.radio_browse("/")] == ["Local Radio", "Music"]
+
+
 def test_rest_setting_names_as_the_player_takes_them(device):
     # Lower case or the JSON-RPC spelling, with or without `sound/`, echoed back as asked.
     host, port = device
