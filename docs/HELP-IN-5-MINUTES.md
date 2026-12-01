@@ -101,9 +101,10 @@ curl.exe http://192.168.1.28:60200/sony/contentplayer/v100/settings/sound/toneco
 curl.exe http://192.168.1.28:60200/sony/contentplayer/v100/settings/sound/tonecontrolbypass
 ```
 
-If `volumelevel` answers, also send us a reading at **minimum** and at **maximum** volume — the
-range is not discoverable from the API. Four S1 units have now reported `0` and `74`, so we treat
-that as the range; a unit that disagrees would be big news.
+If `volumelevel` answers, also send us a reading at **minimum** and at **maximum** volume. Four
+S1 units have reported `0` and `74`, and an S1 also reports that range itself through
+`audio.getVolumeInformation` (v1.1), so we treat it as the range; a unit that disagrees would be big
+news.
 
 **Why we want it:** on a Z1ES `volumelevel` returns a 500, because it has no volume stage. Tone
 control is S1-only and appears in no documentation but ours. You are the only people who can

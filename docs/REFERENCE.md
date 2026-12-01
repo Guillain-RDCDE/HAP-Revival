@@ -72,6 +72,12 @@ No App Store. [How to install it](../docs/13-control-app.md).
 It was never broken. Sony removed it from the mobile app and from the front-panel menus — not from
 the machine.
 
+**Since 30 November 2026 the radio menu and Sony's app show no service at all.** Sony's server no
+longer lists any music service: the app's *Services musicaux* page is empty, on the HAP-S1 and on
+the HAP-Z1ES alike. TuneIn still answers when the player asks it by name, which is what the commands
+below do, and stations still play (checked on our Z1ES on 1 December 2026).
+[Details](18-community-findings.md).
+
 ```bash
 python tools/hap_client.py <hap-ip> radio-browse root
 python tools/hap_client.py <hap-ip> play-station --uri <uri>
@@ -193,7 +199,9 @@ fine. Only a switch was flipped, and nobody was asked.
   `getInfo` with the same `102`, in standby and with the player on. The cutoff is not specific to
   the Z1ES. Details: [`18-community-findings.md`](18-community-findings.md).
 - Unaffected: your own files on the player, internet radio, and Sony's control app on the phone,
-  checked the same evening by browsing and playing FLAC from it.
+  checked the same evening by browsing and playing FLAC from it. (Since 30 November the radio is no
+  longer reachable from Sony's menus; it still plays when asked directly. See
+  [Play internet radio](#3-play-internet-radio-which-sony-took-away).)
 
 **What you can do today:**
 
@@ -218,7 +226,10 @@ There are two routes, and we will document both, failures included:
    stream, and the player can be pointed at it as if it were a station. Spotify only ever sent this
    player about 320 kbps (measured below), so nothing would be lost against what it had. Our
    August attempt to redirect the player failed (it was done by ARP from a PC, which sent the
-   player into a DNS storm); the next one uses a plain DNS setting instead.
+   player into a DNS storm); the next one uses a plain DNS setting instead. **An owner has now done
+   it** on a HAP-S1, with a DNS setting for the player alone and Spotify's own headless client,
+   Soloist: Spotify plays as a station, with titles on the display.
+   [Their report](18-community-findings.md).
 2. **Spotify back inside the player.** Through the serial console on `CN4007`, root access, then an
    open-source Spotify Connect client on the player's own Linux. The cleaner fix, and the longer one.
 

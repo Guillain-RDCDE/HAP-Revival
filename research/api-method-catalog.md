@@ -66,10 +66,10 @@ Each method row shows:
 
 | Method | Working version | Status | Params | Notes |
 |---|---|---|---|---|
-| `getVolumeInformation` | **1.1** | ✅ | `[]` | On HAP-Z1ES returns `minVolume: -1, target: "", mute: "toggle", volume: -1, step: 1, maxVolume: -1` — HAP-Z1ES has no internal amp so volume values are -1 (not applicable). HAP-S1 should return real values. |
-| `setAudioVolume` | **1.0** | 🟡 | `[{volume: "<n>"}]` per APK | Confirmed shape from APK. On HAP-Z1ES volume is meaningless (no amp); test on HAP-S1. |
+| `getVolumeInformation` | **1.1** | ✅ | `[]` | On HAP-Z1ES returns `minVolume: -1, target: "", mute: "toggle", volume: -1, step: 1, maxVolume: -1` — HAP-Z1ES has no internal amp so volume values are -1 (not applicable). **On HAP-S1 (2026-12-01, community, issue #11)**: `minVolume: 0, maxVolume: 74, mute: "off", step: 0` and the current `volume`. v1.0 returns `[14, "Unsupported Version"]`. |
+| `setAudioVolume` | **1.0** | ✅ on S1 | `[{volume: "<n>"}]` | **Confirmed on HAP-S1 (2026-12-01, community, issue #12)**: sets the amplifier volume at once; level is a string `"0"`–`"74"`; returns `[0]`. v1.1 returns `[14, "Unsupported Version"]`. On HAP-Z1ES volume is meaningless (no amp). |
 | `setAudioMute` | **1.1** | 🟡 | `[{mute: "on"\|"off"\|"toggle"}]` per APK | APK shows Sony **forces `"toggle"` on HAP-Z1ES** (modelType==2) regardless of requested state — implementation quirk. |
-| `getSoundSettings` | **1.1** | ✅ | `[{target: ""}]` | Returns an array of `{target, currentValue, candidate:[{value, isAvailable, min, max, step}]}` — the proprietary audio toggles: `dsee` (auto/off), `dsdRemastering` (on/off), `gaplessPlayback` (auto/off), `volumeNormalization` (auto/off), `oversampling` (precision/normal). The current value is in **`currentValue`** (verified live 2026-06-03). |
+| `getSoundSettings` | **1.1** | ✅ | `[{target: ""}]` | Returns an array of `{target, currentValue, candidate:[{value, isAvailable, min, max, step}]}` — the proprietary audio toggles: `dsee` (auto/off), `dsdRemastering` (on/off), `gaplessPlayback` (auto/off), `volumeNormalization` (auto/off), `oversampling` (precision/normal). The current value is in **`currentValue`** (verified live 2026-06-03). **HAP-S1 returns a different set** (2026-12-01, community, issue #13): `dseeHX`, `dsee`, `gaplessPlayback`, `toneControlBass` and `toneControlTreble` (−10 to +10, step 1), `toneControlBypass` (on/off), `volumeNormalization`; no `dsdRemastering`, no `oversampling`. |
 | `setSoundSettings` | **1.1** | ✅ | `[{settings: [{target: "<target>", value: "<value>"}]}]` | **Confirmed working** by fuzzer (returned `{result: []}` with empty params — server accepted noop). Targets: `dsee`, `dsdRemastering`, `gaplessPlayback`, `volumeNormalization`, `oversampling`. Use the candidate values returned by `getSoundSettings`. |
 | `getVersions` | 1.0 | ✅ | `[]` | Empty (neutered) |
 | `getMethodTypes` | 1.0 | ✅ | `["<ver>"]` | Empty (neutered) |
@@ -84,7 +84,7 @@ Each method row shows:
 |---|---|---|---|---|
 | `getPlayingContentInfo` | **1.2** | ✅ | `[]` | The gold method. Returns title, artist, album, codec, bitrate, frequency, position, duration, URIs, coverArtUrl, RGB background color. See [`docs/03-network-api.md`](../docs/03-network-api.md) for full response shape. |
 | `pausePlayingContent` | **1.0** | ✅ | `[{}]` | **LIVE-CONFIRMED 2026-05-25 + this is a TOGGLE**, not just pause. Called from PLAYING → goes PAUSED. Called from PAUSED → goes PLAYING. Misleadingly named. Use this single call for play/pause buttons in any UI. The naming-true `pause()` / `resume()` helpers in `tools/hap_client.py` check state first to enforce direction semantics. `setPowerStatus({status:"play"})` does NOT reliably resume Spotify Connect playback — only this toggle does. |
-| `stopPlayingContent` | **1.0** | 🟡 | `[{}]` | Sony's app never calls this; method exists on device. Try `[{}]` first. |
+| `stopPlayingContent` | **1.0** | ✅ | `[{}]` | Sony's app never calls this. **Live-confirmed 2026-12-01** on HAP-Z1ES: stops a playing TuneIn station (`state` → `STOPPED`); v1.1 returns `[14, "Unsupported Version"]`. Useful for radio, where `pausePlayingContent` returns `[1, "Any"]`. |
 | `setPlayNextContent` | **1.0** | 🟡 | `[{}]` per APK | APK confirms empty object. Should ✅ on retest. |
 | `setPlayPreviousContent` | **1.0** | 🟡 | `[{}]` per APK | Same as above. |
 | `setPlayContent` | **1.1** | ✅ | 3 shapes — see notes | **LIVE-CONFIRMED 2026-05-25**: `[{positionSec: N}]` (seek within current track, the `+0.01` jitter from Sony's code is to force re-trigger). Two other shapes from APK (UNTESTED live): `[{listIndex: N}]` (start track at queue position N) and `[{uri: "netService:audio?serviceName=X&id=Y", playlistName: "..."}]` (radio/TuneIn). No `{uri}` for HDD content — use `createPlayingListAndQuickPlay` instead. |
@@ -123,6 +123,13 @@ still has the code; the far end is gone.
 
 That is worth naming plainly: this project is documenting a machine that is *still losing*
 functionality, by remote action, a decade after release and five years after its last firmware.
+
+**Update 2026-12-01 — Sony's service list is now empty.** `getContentList` v1.3 on the bare URI
+`netService:audio` (no `serviceName`) returns `[41036, "There is no available service"]`, on our
+HAP-Z1ES and on a community HAP-S1 (issue #10). This is the list the front-panel menu and Sony's app
+ask for first; the app's *Services musicaux* page is empty, and the S1 menu shows *"no service
+currently available"*. Reported from 30 November 2026. Asking for `serviceName=tunein` by name still
+works, and stations still play.
 
 ### Internet radio works — everything we wrote before this was wrong
 
@@ -233,6 +240,12 @@ using it successfully.
 On our reference unit `path` demonstrably makes **no** difference — `1/1/1`, `1/1/2`, `2/1/1`,
 `0/0/0` and an empty value all fail identically — but that tells us nothing about a working player,
 since nothing plays here under any conditions.
+
+**Settled, 2026-12-01: `path` is not needed.** `createPlayingListAndQuickPlay` with
+`uri: "netService:audio?id=<station id>&serviceName=tunein"`, `playbackControlMode: "station"`,
+`listIndex: 0`, `listCount: 0` and no `path` plays the station: reported on a HAP-S1 (issue #10)
+and checked on our HAP-Z1ES with `s6553`. The player then asks `Tune.ashx` for that id, as it does
+from the menu.
 
 **Only a working player can settle it**, in three calls: one station under two different paths, two
 stations under one shared path, and one station with `path` omitted.
@@ -392,15 +405,15 @@ Master record of methods validated live against the HAP-Z1ES on firmware 19404R,
 
 ## ❌ Confirmed NOT implemented on firmware 19404R (despite APK references)
 
-- `system.getSupportedFileType` — Sony app references it; HAP-Z1ES returns `No Such Method`. Probably HAP-S1 only or removed.
-- `avContent.getStorageInformation` — same. Use the older `getStorageList` instead.
+- `system.getSupportedFileType` — Sony app references it; HAP-Z1ES and HAP-S1 (2026-12-01, community) both return `No Such Method`. Removed.
+- `avContent.getStorageInformation` — same, on both models. Use the older `getStorageList` instead.
 - `GET /turnOn`, `GET /turnOff` — APK references these plain-HTTP endpoints; HAP-Z1ES returns 404 with or without `/sony/` prefix.
 
 ## 🟡 Confirmed exists but params still unknown after live test
 
 - `database.downloadByDiff` — endpoint accepted, but returned `{dbType:"", type:"all", location:""}` with empty `location` across all tested variants (`dbSerial=0/1, originalVersion=0/1, no version params`). Likely needs a preflight handshake or a different `dbType` value. **No longer a blocker** — the same library DB is now available directly off the disk (see [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)); this remains an open network-sync curiosity only.
 - `avContent.getRichMetaInfo` — Sony shape from APK is complex; our simple `[{uri}]` returned `[1, "Any"]`. Needs APK re-read for the full param object.
-- `system.setSleepTimer`, `avContent.setBufferTime`, `setRepeatType`, `setShuffleType`, `setAudioVolume`, `setAudioMute`, `setSoundSettings`, `setAudioInput` — shapes known from APK but UNTESTED (deliberately, to avoid side effects on user listening).
+- `system.setSleepTimer`, `avContent.setBufferTime`, `setRepeatType`, `setShuffleType`, `setAudioMute`, `setSoundSettings`, `setAudioInput` — shapes known from APK but UNTESTED (deliberately, to avoid side effects on user listening).
 
 ## 🎯 The `recfile` generic transport mechanism
 

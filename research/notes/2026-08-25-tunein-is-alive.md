@@ -212,3 +212,19 @@ normal playback.
 - [milaq/YCast](https://github.com/milaq/YCast) · [coffeegreg/YTuner](https://github.com/coffeegreg/YTuner) · [victorantos/denon](https://github.com/victorantos/denon)
 - [core-hacked/tunein-api](https://github.com/core-hacked/tunein-api) — unofficial documentation of the TuneIn/Radiotime endpoints
 - Live probes of `opml.radiotime.com`, 2026-08-25, recorded in the table above
+
+## Update 2026-12-01 — the FLAC question answered, by an owner
+
+An owner of a HAP-S1 (issue #10) built the proxy this note describes, with the DNS step done the
+plain way: a DNS server set for the player alone in their router's DHCP reservation, pointing
+`opml.radiotime.com` at a pass-through that forwards to the real TuneIn and only rewrites the stream
+URLs in `Tune.ashx`. They then served the player one format after another over http.
+
+**FLAC-over-HTTP: no.** The player connects, then drops the stream. WAV does not play, and WMA (in
+ASF) reads the header and never starts. **AAC-LC plays up to 48 kHz and 576 kbps**, not at 96 kHz;
+MP3 plays up to 320 kbps. So the second condition above fails: the radio decoder never reaches the
+FLAC decoder used for files. The best radio this player can take is AAC at 48 kHz, 576 kbps. Full
+table and the rest of their report: [`../../docs/18-community-findings.md`](../../docs/18-community-findings.md).
+
+Also from 1 December: Sony's service list is now empty (see
+[`../api-method-catalog.md`](../api-method-catalog.md)), but TuneIn asked by name still plays.

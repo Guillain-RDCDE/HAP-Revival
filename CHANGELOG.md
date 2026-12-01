@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-01, a fifth HAP-S1 report, and Sony empties the radio menu)
+
+- **Issues #10 to #13 from @miofaccialibro, a HAP-S1 on `0019404R`**, folded into
+  [`docs/18-community-findings.md`](docs/18-community-findings.md).
+- **Since 30 November Sony's list of music services is empty**: the radio menu and Sony's app
+  show no service. `getContentList` on `netService:audio` returns `41036`, on the S1 and on our
+  Z1ES. TuneIn asked by name still plays (checked on our Z1ES). Noted in
+  [`REFERENCE.md`](docs/REFERENCE.md) and the [API catalog](research/api-method-catalog.md).
+- **Spotify as a radio station works**, on their S1, with Spotify's own headless client (Soloist):
+  the first route of our plan, done by an owner.
+- **The FLAC radio question is answered**: no FLAC over the radio player; AAC up to 48 kHz and
+  576 kbps. Added to the [TuneIn note](research/notes/2026-08-25-tunein-is-alive.md).
+- **API catalog**: S1 answers for `getVolumeInformation`, `setAudioVolume` and `getSoundSettings`
+  (tone control −10 to +10); a station plays without `path` (the open question, settled);
+  `stopPlayingContent` v1.0 confirmed on our Z1ES; `getSupportedFileType` and
+  `getStorageInformation` are absent on the S1 too.
+- [`HELP-IN-5-MINUTES.md`](docs/HELP-IN-5-MINUTES.md): the S1 volume range is readable from the
+  API after all.
+- The issue form's *General discussion* link gave a 404: Discussions are now switched on.
+
 ### Added (2026-11-29, a fourth HAP-S1 report)
 
 - **Issue #9 from @PawelKorzec2008, a fourth HAP-S1 on `0019404R`**, folded into

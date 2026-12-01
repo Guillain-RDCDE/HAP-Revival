@@ -7,6 +7,86 @@ point, it says so.
 
 ---
 
+## 2026-12-01 — @miofaccialibro (HAP-S1): Sony empties the radio menu, the radio still plays, and Spotify comes back as a station
+
+Issues #10 to #13, from a HAP-S1 on `0019404R`, all through the player's own network interfaces,
+nothing opened or flashed.
+
+### 1. Since 30 November, Sony's list of music services is empty
+
+The radio entry of the S1's menu and of Sony's phone app shows *"no service currently available"*.
+The list both ask for first now comes back as an error:
+
+```json
+{"method": "getContentList", "id": 1, "params": [{"uri": "netService:audio"}], "version": "1.3"}
+{"id": 1, "error": [41036, "There is no available service"]}
+```
+
+**Checked on our HAP-Z1ES on 1 December 2026**, same firmware: the same `41036`, and the
+*Services musicaux* page of Sony's app is empty. So it is not one unit: it comes from Sony's side,
+and it hits both models. We had never sent that call before, so we cannot date the change ourselves;
+the owner dates it to 30 November.
+
+**The radio itself still works.** On the same day, on our Z1ES, TuneIn asked by name
+(`netService:audio?serviceName=tunein&path=/`) still lists its stations, and a station played live.
+Only the way in through Sony's menu is gone. Our own tools ask TuneIn by name, so they are not
+affected: see [`REFERENCE.md`](REFERENCE.md#3-play-internet-radio-which-sony-took-away).
+
+### 2. Which streams the radio player accepts
+
+The owner pointed `opml.radiotime.com` at a pass-through on their network, through a DNS server set
+for the player alone in their router's DHCP reservation. The pass-through forwards everything to the
+real TuneIn and only rewrites the stream URLs in the `Tune.ashx` answers. The player browses and
+plays as before. Serving it different formats over http:
+
+| Stream over http | On their S1 |
+| --- | --- |
+| MP3, up to 320 kbps | plays |
+| AAC-LC (ADTS), 44.1 kHz, up to 512 kbps | plays |
+| AAC-LC, 48 kHz, up to 576 kbps | plays |
+| AAC-LC, 96 kHz | does not play |
+| FLAC | connects, then drops the stream |
+| WAV | does not play |
+| WMA, WMA Pro, WMA Lossless (in ASF) | reads the header, never starts |
+
+This answers the question left open in
+[`../research/notes/2026-08-25-tunein-is-alive.md`](../research/notes/2026-08-25-tunein-is-alive.md):
+FLAC radio is not possible this way, AAC up to 48 kHz and 576 kbps is. A true 512 kbps needs the
+Fraunhofer FDK encoder (`fdkaac`); ffmpeg's built-in AAC encoder stops near 384 kbps. Not
+reproduced here: our network gives no per-device DNS.
+
+### 3. A station plays without `path`
+
+`createPlayingListAndQuickPlay` with `uri: "netService:audio?id=<station id>&serviceName=tunein"`
+and no `path` plays the station. **Checked on our HAP-Z1ES on 1 December 2026** (`s6553`). This
+settles the open question in [`../research/api-method-catalog.md`](../research/api-method-catalog.md).
+
+### 4. Spotify through the radio player
+
+This is the first of the two routes in [`REFERENCE.md`](REFERENCE.md), done. The owner runs
+Spotify's official headless Spotify Connect client, **Soloist** (published by Spotify in August
+2026; it needs Premium and a key from the Spotify for Developers dashboard), in a Docker container
+on their NAS. Its output is encoded to AAC at 512 kbps and served as a live station, which the
+pass-through adds to the end of the player's TuneIn menu. Song titles show on the display (ICY
+metadata), Spotify's volume slider sets the S1's volume with `setAudioVolume`, and pressing play in
+Spotify wakes the player and tunes it in. Not yet reproduced here.
+
+### 5. S1 readings through the API
+
+- `audio.getVolumeInformation` v1.1 returns real values on an S1: `minVolume` 0, `maxVolume` 74,
+  `mute` `"off"`, `step` 0. The range is readable from the API after all.
+- `audio.setAudioVolume` v1.0 sets the S1's volume at once; the level is a string, `"0"` to `"74"`,
+  and the result is `[0]`.
+- `audio.getSoundSettings` v1.1 on an S1 returns `dseeHX`, `dsee`, `gaplessPlayback`,
+  `toneControlBass`, `toneControlTreble`, `toneControlBypass` and `volumeNormalization`, with no
+  `dsdRemastering` or `oversampling`. Bass and treble go from −10 to +10 in steps of 1.
+- `system.getSupportedFileType` and `avContent.getStorageInformation` return `No Such Method` on
+  the S1 too.
+- With shuffle on, `…/v100/playqueue/tracks` lists the queue in the shuffled play order, so the
+  entry after `playqueue_position` is the next track.
+
+---
+
 ## 2026-11-29 — @PawelKorzec2008 (HAP-S1): the three DIAG screens we were missing, and a fourth S1 reading
 
 Contributed in [issue #9](https://github.com/Guillain-RDCDE/HAP-Revival/issues/9). A fourth HAP-S1,
