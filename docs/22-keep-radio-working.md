@@ -72,7 +72,11 @@ The player's radio plays MP3, and AAC up to 48 kHz and 576 kbps, but not FLAC
    streams it relayed.
 
 Each time it starts, the proxy also asks the player to browse TuneIn's top level, which only reads,
-and says whether that request came through it.
+and says whether that request came through it. A player pointed at the proxy only moments ago may
+still remember TuneIn's real address for a few minutes. It shows up as soon as it asks again.
+
+Tested on a HAP-S1 (`0019404R`) on 1 December 2026: three https stations, in AAC and MP3, played
+through the relay with their song titles, and a plain-http station played directly.
 
 ## Undo it
 

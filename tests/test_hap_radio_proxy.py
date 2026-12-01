@@ -419,8 +419,22 @@ def test_main_starts_checks_and_stops(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "The player at 127.0.0.1: HAP-S1, firmware 0019404R." in out
     assert f"Listening on {OUR_IP}" in out
-    assert f"Next, give the player {OUR_IP} as its DNS server" in out
+    # Seen on a real S1: a player pointed here moments ago may still remember TuneIn's real
+    # address, so an unseen request is explained, not taken as proof the setup is missing.
+    assert "didn't come through this proxy" in out
+    assert f"If you haven't yet, give the player {OUR_IP} as its DNS server" in out
     assert "Stopping." in out
+
+
+def test_main_when_the_player_cant_be_asked(monkeypatch, capsys):
+    monkeypatch.setattr(proxy_mod, "HAP", lambda ip, timeout: FakeHAP(ip))
+    monkeypatch.setattr(proxy_mod, "open_servers", lambda ip, proxy: [FakeServer()])
+    monkeypatch.setattr(proxy_mod, "wait_forever", _interrupt)
+    monkeypatch.setattr(proxy_mod, "check_route", lambda proxy, hap: None)
+    assert proxy_mod.main([PLAYER, "--listen", OUR_IP, "--lang", "en"]) == 0
+    out = capsys.readouterr().out
+    assert "the route couldn't be checked" in out
+    assert "didn't come through this proxy" not in out
 
 
 def test_main_reports_a_working_route(monkeypatch, capsys):
@@ -431,7 +445,7 @@ def test_main_reports_a_working_route(monkeypatch, capsys):
     assert proxy_mod.main([PLAYER, "--listen", OUR_IP, "--lang", "en"]) == 0
     out = capsys.readouterr().out
     assert "reaches TuneIn through this proxy" in out
-    assert "Next, give the player" not in out
+    assert "as its DNS server" not in out
 
 
 def test_main_says_when_a_port_is_taken(monkeypatch, capsys):

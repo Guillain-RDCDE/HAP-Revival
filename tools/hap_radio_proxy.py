@@ -627,7 +627,11 @@ def main(argv: list[str] | None = None) -> int:
     if route:
         say("proxy.route_ok", ip=args.ip)
     else:
-        if route is None and player_answers:
+        if route is False:
+            # Not proof it isn't set up: a player pointed here moments ago may still remember
+            # TuneIn's real address. It shows up ("is now using this proxy") once it asks again.
+            say("proxy.route_unseen")
+        elif player_answers:
             say("proxy.check_skipped")
         say("proxy.next_step", ip=our_ip)
 
