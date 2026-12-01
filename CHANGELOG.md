@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `getStorageInformation` are absent on the S1 too.
 - [`HELP-IN-5-MINUTES.md`](docs/HELP-IN-5-MINUTES.md): the S1 volume range is readable from the
   API after all.
-- The issue form's *General discussion* link gave a 404: Discussions are now switched on.
+- The issue form's *General discussion* link gave a 404 (the project has no Discussions; everything
+  goes through issues): the link is removed.
 
 ### Added (2026-11-29, a fourth HAP-S1 report)
 
