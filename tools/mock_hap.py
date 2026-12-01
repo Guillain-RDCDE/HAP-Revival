@@ -667,8 +667,11 @@ def contentplayer_get(path: str) -> tuple[int, dict]:
         if parts == ["volumelevel"]:
             # A Z1ES has no volume stage: the real one answers 500 here.
             return 500, {"error_code": 500, "description": "Internal Server Error"}
-        if len(parts) == 3 and parts[:2] == ["settings", "sound"] and parts[2] in STATE.sound:
-            return 200, {"setting": {"target": parts[2], "value": STATE.sound[parts[2]]}}
+        if parts[:1] == ["settings"]:
+            target = rest_setting(parts[1:])
+            if target is not None:
+                # The player echoes the name as it was asked for.
+                return 200, {"setting": {"name": parts[-1], "value": STATE.sound[target]}}
     return 404, {"error_code": 404, "description": "Not Found"}
 
 
@@ -750,8 +753,45 @@ def system_information() -> dict:
     }
 
 
+#: Every value a sound setting offers, in the player's order (research/captures/
+#: discover-20260525T183945Z.json).
+SOUND_CHOICES: dict[str, tuple[str, ...]] = {
+    "dsee": ("auto", "off"),
+    "dsdRemastering": ("on", "off"),
+    "gaplessPlayback": ("auto", "off"),
+    "volumeNormalization": ("auto", "off"),
+    "oversampling": ("precision", "normal"),
+}
+
+
+def sound_candidates(target: str) -> list[dict]:
+    """A target's `candidate` list, as getSoundSettings gives it."""
+    return [
+        {"max": -1, "isAvailable": True, "step": -1, "value": value, "min": -1}
+        for value in SOUND_CHOICES.get(target, ())
+    ]
+
+
 def sound_settings() -> list[dict]:
-    return [{"target": k, "currentValue": v, "type": "enumTarget"} for k, v in STATE.sound.items()]
+    return [
+        {"currentValue": value, "target": target, "candidate": sound_candidates(target)}
+        for target, value in STATE.sound.items()
+    ]
+
+
+def rest_setting(parts: list[str]) -> str | None:
+    """The sound setting a REST path below `settings/` names, or None.
+
+    The player takes the name in lower case (`gaplessplayback`) or spelled as in
+    JSON-RPC (`gaplessPlayback`), with or without the `sound/` segment."""
+    if parts[:1] == ["sound"]:
+        parts = parts[1:]
+    if len(parts) != 1:
+        return None
+    for target in STATE.sound:
+        if parts[0] in (target, target.lower()):
+            return target
+    return None
 
 
 def sleep_timer() -> dict:
@@ -767,7 +807,7 @@ def sleep_timer() -> dict:
 def volume_information() -> dict:
     # HAP-Z1ES has no internal amp: the device forces these sentinel values.
     return {
-        "target": "speaker",
+        "target": "",
         "volume": -1,
         "mute": "toggle",
         "maxVolume": -1,

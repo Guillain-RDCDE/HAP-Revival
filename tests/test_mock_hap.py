@@ -103,6 +103,35 @@ def test_sound_settings_roundtrip():
     assert dsee["currentValue"] == "off"
 
 
+def test_sound_settings_carry_the_captured_candidates():
+    # research/captures/discover-20260525T183945Z.json, a real Z1ES.
+    settings = _call("audio", "getSoundSettings", [{"target": ""}])
+    assert [s["target"] for s in settings] == [
+        "dsee",
+        "dsdRemastering",
+        "gaplessPlayback",
+        "volumeNormalization",
+        "oversampling",
+    ]
+    oversampling = settings[-1]
+    assert set(oversampling) == {"currentValue", "target", "candidate"}
+    assert oversampling["candidate"] == [
+        {"max": -1, "isAvailable": True, "step": -1, "value": "precision", "min": -1},
+        {"max": -1, "isAvailable": True, "step": -1, "value": "normal", "min": -1},
+    ]
+
+
+def test_volume_information_matches_a_real_z1es():
+    assert _call("audio", "getVolumeInformation") == {
+        "target": "",
+        "volume": -1,
+        "mute": "toggle",
+        "maxVolume": -1,
+        "minVolume": -1,
+        "step": 1,
+    }
+
+
 def test_repeat_and_shuffle_roundtrip():
     _call("avContent", "setRepeatType", [{"target": "track", "type": "all"}])
     assert _call("avContent", "getRepeatType", [{"target": "track"}])["type"] == "all"

@@ -77,7 +77,7 @@ def test_contentplayer_surface(device):
     base = f"http://{host}:{port}/sony/contentplayer/v100"
     assert json.loads(_get(base, "/powerstate")[2]) == {"power_state": "on"}
     status, _, body = _get(base, "/settings/sound/dsee")
-    assert status == 200 and json.loads(body)["setting"] == {"target": "dsee", "value": "auto"}
+    assert status == 200 and json.loads(body)["setting"] == {"name": "dsee", "value": "auto"}
     assert _get(base, "/volumelevel")[0] == 500, "a Z1ES has no volume stage"
     info = json.loads(_get(base, "/playinginfo")[2])
     assert info["state"] == "PLAYING" and info["title"]
@@ -87,6 +87,22 @@ def test_contentplayer_surface(device):
     assert _get(base, "/nothing")[0] == 404
     mock_hap.STATE.power = "standby"
     assert json.loads(_get(base, "/powerstate")[2]) == {"power_state": "standby"}
+
+
+def test_rest_setting_names_as_the_player_takes_them(device):
+    # Lower case or the JSON-RPC spelling, with or without `sound/`, echoed back as asked.
+    host, port = device
+    base = f"http://{host}:{port}/sony/contentplayer/v100"
+    for path, name in (
+        ("/settings/sound/gaplessplayback", "gaplessplayback"),
+        ("/settings/gaplessplayback", "gaplessplayback"),
+        ("/settings/sound/gaplessPlayback", "gaplessPlayback"),
+    ):
+        status, _, body = _get(base, path)
+        assert status == 200, path
+        assert json.loads(body)["setting"] == {"name": name, "value": "auto"}, path
+    assert _get(base, "/settings/sound/GAPLESSPLAYBACK")[0] == 404
+    assert _get(base, "/settings/sound/dsee/extra")[0] == 404
 
 
 # ---------- push ----------
