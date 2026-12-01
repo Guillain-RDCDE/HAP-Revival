@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-mock_hap.py — a stand-in Sony HAP-Z1ES, in one stdlib-only file.
+mock_hap.py — a stand-in Sony HAP-Z1ES (or HAP-S1), in one stdlib-only file.
 
 The real HAP only answers when it's powered on and on your LAN. This server
 impersonates its ScalarWebAPI (port 60200) so you can develop, screenshot, and
@@ -19,6 +19,9 @@ What it gives you:
     - Faithful round-tripping of the proprietary toggles (DSEE, DSD remastering,
       gapless, volume normalize, oversampling), the sleep timer, repeat/shuffle,
       and favorites — set them, read them back, they stick.
+    - With `--model HAP-S1`, what an S1 answers differently: a volume stage
+      (0 to 74), tone control in the sound settings (−10 to +10), and the REST
+      volume reading.
 
 It is deliberately read-faithful to the shapes captured from a real device
 (see research/captures/ and api-spec/), not a guess.
@@ -26,6 +29,7 @@ It is deliberately read-faithful to the shapes captured from a real device
 Run it:
     python tools/mock_hap.py                 # listens on 127.0.0.1:60200
     python tools/mock_hap.py --port 60200 --bind 127.0.0.1
+    python tools/mock_hap.py --model HAP-S1  # an S1: volume and tone control
 
 Then point any tool at it as if it were a real HAP:
     python tools/hap_client.py 127.0.0.1 now-playing
@@ -485,24 +489,60 @@ def contentdb_get(path: str, query: dict, host: str) -> dict | None:  # noqa: C9
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# The two models
+# ---------------------------------------------------------------------------
+#
+# A Z1ES unless told otherwise (`--model HAP-S1`, or `DeviceState("HAP-S1")`).
+# Where an S1 answers differently (a volume stage, tone control in the sound
+# settings, the REST volume reading), the shapes are a real HAP-S1's on
+# 0019404R (issues #11 to #13, 2026-12-01).
+
+MODELS = ("HAP-Z1ES", "HAP-S1")
+
+#: The sound settings each model lists, in its own order. The values are the
+#: mock's starting choices, not factory defaults.
+DEFAULT_SOUND: dict[str, dict[str, str]] = {
+    "HAP-Z1ES": {
+        "dsee": "auto",
+        "dsdRemastering": "off",
+        "gaplessPlayback": "auto",
+        "volumeNormalization": "off",
+        "oversampling": "precision",
+    },
+    "HAP-S1": {
+        "dseeHX": "auto",
+        "dsee": "off",
+        "gaplessPlayback": "auto",
+        "toneControlBass": "0",
+        "toneControlTreble": "0",
+        "toneControlBypass": "on",
+        "volumeNormalization": "off",
+    },
+}
+
+#: The top of the S1's amplifier, as getVolumeInformation reports it (0 to 74).
+S1_MAX_VOLUME = 74
+
+
 class DeviceState:
     """Everything the fake HAP remembers between calls. Guarded by a lock since
     ThreadingHTTPServer dispatches each request on its own thread."""
 
-    def __init__(self) -> None:
+    def __init__(self, model: str = MODELS[0]) -> None:
+        if model not in MODELS:
+            raise ValueError(f"unknown model {model!r}; one of {', '.join(MODELS)}")
+        self.model = model
         self.lock = threading.RLock()
         self.power = "active"  # 'active' | 'standby'
         self.index = 0  # current track in DEMO_TRACKS
         self.playing = True
         self._base_pos = 0.0  # position frozen at last pause/seek/track change
         self._since = time.monotonic()  # monotonic stamp of last play resume
-        self.sound = {
-            "dsee": "auto",
-            "dsdRemastering": "off",
-            "gaplessPlayback": "auto",
-            "volumeNormalization": "off",
-            "oversampling": "precision",
-        }
+        self.sound = dict(DEFAULT_SOUND[model])
+        # The S1's amplifier. A Z1ES has none and reports -1 instead.
+        self.volume = 20
+        self.mute = "off"
         self.sleep_status = "off"
         self.sleep_sec = -1
         self.repeat = {"track": "off", "": "off"}
@@ -645,6 +685,9 @@ def push_event(method: str, host: str) -> int:
     return seq
 
 
+INTERNAL_ERROR = {"error_code": 500, "description": "Internal Server Error"}
+
+
 def contentplayer_get(path: str) -> tuple[int, dict]:
     """The small REST surface the push events point at. (status, body)."""
     parts = [p for p in path.split("/") if p]
@@ -665,10 +708,21 @@ def contentplayer_get(path: str) -> tuple[int, dict]:
                 "index": STATE.index,
             }
         if parts == ["volumelevel"]:
+            if STATE.model == "HAP-S1":
+                # No volume_level_min/_max on a real S1
+                # (research/notes/2026-08-20-crestron-module-teardown.md).
+                return 200, {"mute": STATE.mute, "volume_level": STATE.volume}
             # A Z1ES has no volume stage: the real one answers 500 here.
-            return 500, {"error_code": 500, "description": "Internal Server Error"}
-        if len(parts) == 3 and parts[:2] == ["settings", "sound"] and parts[2] in STATE.sound:
-            return 200, {"setting": {"target": parts[2], "value": STATE.sound[parts[2]]}}
+            return 500, INTERNAL_ERROR
+        if parts[:1] == ["settings"]:
+            target = rest_setting(parts[1:])
+            if target is not None:
+                # The player echoes the name as it was asked for.
+                return 200, {"setting": {"name": parts[-1], "value": STATE.sound[target]}}
+            # Both models answer 500 for anything under `settings/` they don't have:
+            # an S1 for `dsdremastering` (issue #15), a Z1ES for `nope`,
+            # `GAPLESSPLAYBACK` or `dsee/extra` (both checked 2026-12-01).
+            return 500, INTERNAL_ERROR
     return 404, {"error_code": 404, "description": "Not Found"}
 
 
@@ -738,11 +792,11 @@ def system_information() -> dict:
     return {
         "product": "HAP",
         "region": "EUR",
-        "model": "HAP-Z1ES",
+        "model": STATE.model,
         "generation": "1.0",
         "serial": "MOCK-0000001",
         "macAddr": "04:5d:4b:de:ad:be",
-        "name": "HAP-Z1ES (mock)",
+        "name": f"{STATE.model} (mock)",
         "version": "0019404R",
         "language": "eng",
         "cid": "HAP",
@@ -750,8 +804,55 @@ def system_information() -> dict:
     }
 
 
+#: Every value a sound setting offers, in the player's order (a Z1ES in
+#: research/captures/discover-20260525T183945Z.json, an S1 in issue #13).
+SOUND_CHOICES: dict[str, tuple[str, ...]] = {
+    "dseeHX": ("auto", "off"),
+    "dsee": ("auto", "off"),
+    "dsdRemastering": ("on", "off"),
+    "gaplessPlayback": ("auto", "off"),
+    "volumeNormalization": ("auto", "off"),
+    "oversampling": ("precision", "normal"),
+    "toneControlBypass": ("on", "off"),
+}
+
+#: The S1's two tone controls offer a range instead: -10 to +10, in steps of 1.
+TONE_RANGE: dict[str, dict] = {
+    "toneControlBass": {"max": 10, "isAvailable": True, "step": 1, "min": -10},
+    "toneControlTreble": {"max": 10, "isAvailable": True, "step": 1, "min": -10},
+}
+
+
+def sound_candidates(target: str) -> list[dict]:
+    """A target's `candidate` list, as getSoundSettings gives it."""
+    if target in TONE_RANGE:
+        return [dict(TONE_RANGE[target])]
+    return [
+        {"max": -1, "isAvailable": True, "step": -1, "value": value, "min": -1}
+        for value in SOUND_CHOICES.get(target, ())
+    ]
+
+
 def sound_settings() -> list[dict]:
-    return [{"target": k, "currentValue": v, "type": "enumTarget"} for k, v in STATE.sound.items()]
+    return [
+        {"currentValue": value, "target": target, "candidate": sound_candidates(target)}
+        for target, value in STATE.sound.items()
+    ]
+
+
+def rest_setting(parts: list[str]) -> str | None:
+    """The sound setting a REST path below `settings/` names, or None.
+
+    The player takes the name in lower case (`gaplessplayback`) or spelled as in
+    JSON-RPC (`gaplessPlayback`), with or without the `sound/` segment."""
+    if parts[:1] == ["sound"]:
+        parts = parts[1:]
+    if len(parts) != 1:
+        return None
+    for target in STATE.sound:
+        if parts[0] in (target, target.lower()):
+            return target
+    return None
 
 
 def sleep_timer() -> dict:
@@ -765,15 +866,39 @@ def sleep_timer() -> dict:
 
 
 def volume_information() -> dict:
+    if STATE.model == "HAP-S1":
+        # The S1's amplifier (issue #11): a real range and a real mute.
+        return {
+            "minVolume": 0,
+            "target": "",
+            "mute": STATE.mute,
+            "volume": STATE.volume,
+            "step": 0,
+            "maxVolume": S1_MAX_VOLUME,
+        }
     # HAP-Z1ES has no internal amp: the device forces these sentinel values.
     return {
-        "target": "speaker",
+        "target": "",
         "volume": -1,
         "mute": "toggle",
         "maxVolume": -1,
         "minVolume": -1,
         "step": 1,
     }
+
+
+def set_volume(level: object) -> int:
+    """setAudioVolume on an S1 (issue #12): an absolute level as a string, answered `[0]`.
+
+    A real S1 has only been seen taking "0" to "74". What it does with a relative
+    step ("+1") or a level above 74 is untested, so the mock doesn't guess: it
+    refuses anything but digits with `[3, "illegal Argument"]` (the player's usual
+    answer to a bad parameter) and keeps a level within the range."""
+    text = str(level)
+    if not text.isdigit():
+        raise RpcError(3, "illegal Argument")
+    STATE.volume = min(int(text), S1_MAX_VOLUME)
+    return 0
 
 
 def storage_list() -> list[dict]:
@@ -821,6 +946,17 @@ def content_info(track_id: int, host: str) -> dict:
 # A sentinel telling the dispatcher to answer with `result: []` (Sony's reply
 # shape for state-changing setters).
 EMPTY: object = object()
+
+
+class RpcError(Exception):
+    """A JSON-RPC error the player answers with its own code, e.g. `[41036, "…"]`.
+    The handler sends it as `{"id": …, "error": [code, message]}`, with no `result`."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
 
 # ---------------------------------------------------------------------------
 # Internet radio (TuneIn): registration state and a two-level browse tree
@@ -905,6 +1041,8 @@ def dispatch(  # noqa: C901 - one branch per API method
             return EMPTY
         if service == "audio" and method == "getVolumeInformation":
             return volume_information()
+        if service == "audio" and method == "setAudioVolume" and STATE.model == "HAP-S1":
+            return set_volume(p0.get("volume", ""))
         if service == "audio" and method in ("setAudioVolume", "setAudioMute"):
             return EMPTY
 
@@ -967,6 +1105,11 @@ def dispatch(  # noqa: C901 - one branch per API method
             uri = p0.get("uri", "")
             if not uri.startswith("netService:"):
                 raise KeyError("getContentList is netService-only on this player")
+            if not urllib.parse.parse_qs(uri.partition("?")[2]).get("serviceName"):
+                # Sony's list of music services, which the menu and Sony's app ask for
+                # first: empty since 30 November 2026, on both models (issue #10).
+                # TuneIn asked by name still answers.
+                raise RpcError(41036, "There is no available service")
             return radio_browse(uri)
         if service == "avContent" and method == "createPlaylist":
             pid = STATE.next_playlist_id
@@ -1105,7 +1248,7 @@ class MockHandler(BaseHTTPRequestHandler):
             return
         if self.path.rstrip("/") in ("", "/", "/sony"):
             banner = (
-                "mock_hap — a fake Sony HAP-Z1ES. POST JSON-RPC to "
+                f"mock_hap — a fake Sony {STATE.model}. POST JSON-RPC to "
                 "/sony/<service>. See tools/mock_hap.py.\n"
             ).encode()
             self._send(200, "text/plain; charset=utf-8", banner)
@@ -1152,6 +1295,10 @@ class MockHandler(BaseHTTPRequestHandler):
             value = dispatch(
                 service, method, version, params, self._host(), str(req.get("data") or "")
             )
+        except RpcError as e:
+            body = json.dumps({"id": rid, "error": [e.code, e.message]}).encode("utf-8")
+            self._send(200, "application/json", body)
+            return
         except KeyError:
             # Sony's "unsupported method/version" shape.
             body = json.dumps({"id": rid, "error": [12, "No Such Method"]}).encode("utf-8")
@@ -1192,15 +1339,23 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Listen port (default {API_PORT}, the real HAP port)",
     )
     parser.add_argument("--bind", default="127.0.0.1", help="Bind address (default 127.0.0.1)")
+    parser.add_argument(
+        "--model",
+        choices=MODELS,
+        default=MODELS[0],
+        help=f"Which player to be (default {MODELS[0]}; HAP-S1 adds volume and tone control)",
+    )
     parser.add_argument("--verbose", action="store_true", help="Log each request")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    global STATE
     args = build_parser().parse_args(argv)
+    STATE = DeviceState(args.model)
 
     server = make_server(args.bind, args.port, quiet=not args.verbose)
-    print(f"mock HAP-Z1ES listening on http://{args.bind}:{args.port}/sony/")
+    print(f"mock {STATE.model} listening on http://{args.bind}:{args.port}/sony/")
     print("Point any tool at it, e.g.:")
     print(f"    python tools/hap_client.py {args.bind} now-playing")
     print(f"    python tools/webui.py {args.bind}")
