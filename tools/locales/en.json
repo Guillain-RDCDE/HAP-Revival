@@ -412,5 +412,20 @@
   "list.confirm.playlist": "Write the playlist “{name}” with {n} tracks on the player?",
   "list.done.favorites": "Favourites written. To undo: {journal}",
   "list.done.playlist": "The playlist “{name}” is on the player: {n} tracks, read back in order.",
-  "gui.menu.hap_list": "HAP List — rebuild your streaming lists…"
+  "gui.menu.hap_list": "HAP List — rebuild your streaming lists…",
+  "proxy.player": "The player at {ip}: {model}, firmware {version}.",
+  "proxy.player_unreachable": "No answer from the player at {ip}. Carrying on: it may be in standby.",
+  "proxy.bad_address": "Not an IPv4 address: {value}",
+  "proxy.no_listen": "Can't tell which address of this machine the player at {ip} can reach. Give it with --listen.",
+  "proxy.cannot_listen": "Can't listen on {where}: {error}",
+  "proxy.listening": "Listening on {ip}: DNS on udp/53, TuneIn and the relay on tcp/80. Other lookups go to {upstream}.",
+  "proxy.route_ok": "The player at {ip} reaches TuneIn through this proxy: https stations are relayed from here.",
+  "proxy.route_unseen": "The player's TuneIn request didn't come through this proxy. If you've only just pointed the player here, it may remember TuneIn's real address for a few minutes; it will show up here when it next looks TuneIn up.",
+  "proxy.check_skipped": "The player didn't browse TuneIn when asked, so the route couldn't be checked.",
+  "proxy.next_step": "If you haven't yet, give the player {ip} as its DNS server, then unplug its power (or, if it's wired, its network cable) for a few seconds. It will show up here. Ctrl-C stops the proxy.",
+  "proxy.seen": "The player at {ip} is now using this proxy.",
+  "proxy.tune_relayed": "Station {station}: https streams relayed through this machine: {count}.",
+  "proxy.tune_direct": "Station {station}: plain http, played directly.",
+  "proxy.refused": "Ignoring {ip}: only the player is answered. Add --allow {ip} to answer it too.",
+  "proxy.stopping": "Stopping."
 }

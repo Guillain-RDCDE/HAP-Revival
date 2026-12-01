@@ -412,5 +412,20 @@
   "list.confirm.playlist": "Scrivere la playlist «{name}» con {n} tracce sul lettore?",
   "list.done.favorites": "Preferiti scritti. Per annullare: {journal}",
   "list.done.playlist": "La playlist «{name}» è sul lettore: {n} tracce, verificate nell'ordine.",
-  "gui.menu.hap_list": "HAP List — ricostruire le tue liste di streaming…"
+  "gui.menu.hap_list": "HAP List — ricostruire le tue liste di streaming…",
+  "proxy.player": "Il lettore a {ip}: {model}, firmware {version}.",
+  "proxy.player_unreachable": "Nessuna risposta dal lettore a {ip}. Si continua: forse è in standby.",
+  "proxy.bad_address": "Non è un indirizzo IPv4: {value}",
+  "proxy.no_listen": "Impossibile capire quale indirizzo di questo computer raggiunge il lettore a {ip}. Indicalo con --listen.",
+  "proxy.cannot_listen": "Impossibile restare in ascolto su {where}: {error}",
+  "proxy.listening": "In ascolto su {ip}: DNS su udp/53, TuneIn e il relay su tcp/80. Le altre richieste DNS vanno a {upstream}.",
+  "proxy.route_ok": "Il lettore a {ip} raggiunge TuneIn tramite questo proxy: le stazioni https vengono inoltrate da qui.",
+  "proxy.route_unseen": "La richiesta TuneIn del lettore non è passata da questo proxy. Se l'hai appena indirizzato qui, potrebbe ricordare ancora per qualche minuto l'indirizzo reale di TuneIn; comparirà qui quando lo richiederà di nuovo.",
+  "proxy.check_skipped": "Il lettore non ha sfogliato TuneIn quando richiesto, quindi il percorso non si è potuto verificare.",
+  "proxy.next_step": "Se non l'hai ancora fatto, imposta {ip} come server DNS del lettore, poi scollega l'alimentazione (o, se è cablato, il cavo di rete) per qualche secondo. Comparirà qui. Ctrl-C ferma il proxy.",
+  "proxy.seen": "Il lettore a {ip} ora usa questo proxy.",
+  "proxy.tune_relayed": "Stazione {station}: flussi https inoltrati da questo computer: {count}.",
+  "proxy.tune_direct": "Stazione {station}: http semplice, riprodotta direttamente.",
+  "proxy.refused": "{ip} ignorato: si risponde solo al lettore. Aggiungi --allow {ip} per rispondere anche a lui.",
+  "proxy.stopping": "Arresto in corso."
 }
