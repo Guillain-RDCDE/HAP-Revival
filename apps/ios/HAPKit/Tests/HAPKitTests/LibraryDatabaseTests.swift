@@ -269,6 +269,13 @@ struct LibraryDatabaseTests {
         #expect(try await reader.searchTracks("track 3 of album 00002").count == 1)
         let artist = try await reader.artists()[0]
         #expect(try await reader.albums(artistID: artist.id).isEmpty == false)
+        // An artist's songs, album by album, each album in disc and track order.
+        let songs = try await reader.tracks(artistID: artist.id)
+        #expect(!songs.isEmpty && songs.allSatisfy { $0.artistID == artist.id })
+        let albumsInOrder = songs.compactMap(\.albumID).reduce(into: [Int]()) { if $0.last != $1 { $0.append($1) } }
+        #expect(Set(albumsInOrder).count == albumsInOrder.count)  // each album in one run
+        #expect(try await reader.artist(named: artist.name)?.id == artist.id)
+        #expect(try await reader.artist(named: "Nobody") == nil)
     }
 
     @Test func aDiffBringsTenNewAlbumsWithoutAFullDownload() async throws {

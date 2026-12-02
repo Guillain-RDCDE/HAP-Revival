@@ -136,6 +136,36 @@ final class AppModel {
 
     // MARK: Navigation helpers
 
+    /// From the full-screen player or the mini player: close the player, then
+    /// push the page on the current tab (back returns).
+    func openFromPlayer(_ route: Route) {
+        let wasOpen = showNowPlaying
+        showNowPlaying = false
+        Task {
+            if wasOpen { try? await Task.sleep(for: .milliseconds(350)) }
+            open(route)
+        }
+    }
+
+    /// The album of what is playing, at its track.
+    func openAlbumOfPlaying() {
+        let np = player.nowPlaying
+        guard np.albumID != nil || np.trackID != nil else { return }
+        Task {
+            let targets = await catalog.navigationTargets(for: np)
+            guard let album = targets.album else { return }
+            openFromPlayer(np.trackID.map { .albumTrack(album, $0) } ?? .album(album))
+        }
+    }
+
+    /// The artist of what is playing (the album artist when the player knows one).
+    func openArtistOfPlaying() {
+        let np = player.nowPlaying
+        Task {
+            if let artist = await catalog.navigationTargets(for: np).artist { openFromPlayer(.artist(artist)) }
+        }
+    }
+
     func open(_ route: Route) {
         switch tab {
         case .home: homePath.append(route)
@@ -148,6 +178,8 @@ final class AppModel {
 /// Everything a navigation stack can push.
 enum Route: Hashable {
     case album(Album)
+    /// An album, scrolled to one of its tracks (from Now Playing).
+    case albumTrack(Album, Int)
     case artist(Artist)
     case playlist(Playlist)
     case favorites

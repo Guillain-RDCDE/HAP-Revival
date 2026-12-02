@@ -167,21 +167,27 @@ struct NowPlayingView: View {
                     if value.translation.width < -60 { player.next() } else if value.translation.width > 60 { player.previous() }
                 }
             )
+            .onTapGesture { if np.isLibraryTrack { model.openAlbumOfPlaying() } }
             .accessibilityIdentifier("np.artwork")
     }
 
     private func titleRow(_ np: NowPlaying) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
+                // The title opens its album, at this track; the artist, their page.
                 Text(np.hasContent ? np.title : String(localized: "np.nothing"))
                     .font(.system(size: 22, weight: .bold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .contentTransition(.opacity)
+                    .onTapGesture { if np.isLibraryTrack { model.openAlbumOfPlaying() } }
+                    .accessibilityAddTraits(np.isLibraryTrack ? .isLink : [])
                 Text(np.artist)
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
+                    .onTapGesture { if np.isLibraryTrack { model.openArtistOfPlaying() } }
+                    .accessibilityAddTraits(np.isLibraryTrack ? .isLink : [])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.easeInOut, value: np.title)

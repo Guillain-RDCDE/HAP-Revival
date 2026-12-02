@@ -97,8 +97,38 @@ struct AppTests {
         let groups = CatalogStore.albumGroups(tracks) { $0 == 10 ? full : nil }
         #expect(groups.map(\.album.id) == [20, 10, 30])  // first occurrence decides
         #expect(groups.map(\.count) == [2, 2, 1])
+        #expect(groups[1].tracks.map(\.id) == [2, 5])  // with their tracks, in the list's order
         #expect(groups[1].album.name == "Ten (Deluxe)")  // the database's record when known
         #expect(groups[0].album.name == "Twenty")         // else the track's
+    }
+
+    @Test func theDisplayPreferenceDecidesUnlessTheListSaysTracks() {
+        let saved = UserDefaults.standard.string(forKey: ListDisplay.key)
+        defer { UserDefaults.standard.set(saved, forKey: ListDisplay.key) }
+        UserDefaults.standard.removeObject(forKey: ListDisplay.key)
+        #expect(ListDisplay.current == .byAlbum)  // the default
+        #expect(ListDisplay.resolved(byAlbum: true) == .byAlbum)
+        #expect(ListDisplay.resolved(byAlbum: false) == .byTrack)
+        UserDefaults.standard.set(ListDisplay.byAlbumWithTracks.rawValue, forKey: ListDisplay.key)
+        #expect(ListDisplay.resolved(byAlbum: true) == .byAlbumWithTracks)
+        #expect(ListModePicker.load("never-set-\(UUID())") == true)
+        UserDefaults.standard.set(ListDisplay.byTrack.rawValue, forKey: ListDisplay.key)
+        #expect(ListModePicker.load("never-set-\(UUID())") == false)  // a list starts from the global choice
+        #expect(ListDisplay.resolved(byAlbum: true) == .byAlbum)     // its Albums toggle still shows albums
+    }
+
+    @Test func nowPlayingLeadsToTheAlbumArtistFirst() {
+        let various = Artist(id: 7, name: "Various Artists")
+        #expect(CatalogStore.chooseArtist(albumArtist: various, trackArtistID: 3, trackArtistName: "Björk") == various)
+        #expect(CatalogStore.chooseArtist(albumArtist: nil, trackArtistID: 3, trackArtistName: "Björk") == Artist(id: 3, name: "Björk"))
+        #expect(CatalogStore.chooseArtist(albumArtist: nil, trackArtistID: nil, trackArtistName: "Radio") == nil)
+    }
+
+    @Test func routesFromNowPlayingCarryTheTrack() {
+        let album = Album(id: 10, name: "Ten")
+        let route = Route.albumTrack(album, 1003)
+        guard case .albumTrack(let a, let t) = route else { Issue.record("wrong route"); return }
+        #expect(a.id == 10 && t == 1003)
     }
 
     @Test func durations() {

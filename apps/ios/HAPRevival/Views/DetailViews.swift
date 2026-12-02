@@ -5,6 +5,8 @@ import SwiftUI
 
 struct AlbumDetailView: View {
     let album: Album
+    /// A track to scroll to and mark (opened from Now Playing).
+    var highlight: Int?
     @Environment(AppModel.self) private var model
     @Environment(CatalogStore.self) private var catalog
     @Environment(PlayerStore.self) private var player
@@ -23,6 +25,7 @@ struct AlbumDetailView: View {
 
     var body: some View {
         let album = resolved
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: 14) {
@@ -74,7 +77,14 @@ struct AlbumDetailView: View {
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .task(id: album.id) { await load() }
+        .task(id: album.id) {
+            await load()
+            if let highlight {
+                try? await Task.sleep(for: .milliseconds(150))
+                withAnimation { proxy.scrollTo(highlight, anchor: .center) }
+            }
+        }
+        }
         .task(id: catalog.coverURL(for: album)) {
             if let url = catalog.coverURL(for: album), let c = await ArtworkStore.shared.dominantColour(for: url) {
                 withAnimation(.easeInOut(duration: 0.6)) { tint = c }
@@ -150,6 +160,10 @@ struct AlbumDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                    .padding(.horizontal, highlight == track.id ? 6 : 0)
+                    .background(highlight == track.id ? Theme.ember.opacity(0.14) : .clear,
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .id(track.id)
                 }
             }
         }
@@ -202,6 +216,10 @@ struct AddTarget: Identifiable {
 struct ArtistDetailView: View {
     let artist: Artist
     @Environment(CatalogStore.self) private var catalog
+    @Environment(PlayerStore.self) private var player
+    @State private var tracks: [Track] = []
+    @State private var byAlbum = ListModePicker.load("artist")
+    @State private var addTarget: AddTarget?
     @State private var albums: [Album] = []
     @State private var error: UserFacingError?
     @State private var loading = true
@@ -240,13 +258,22 @@ struct ArtistDetailView: View {
                 .frame(height: 300)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("artist.albums").shelfTitle()
+                    if !tracks.isEmpty {
+                        ListModePicker(listKey: "artist", byAlbum: $byAlbum)
+                    }
                     if loading && albums.isEmpty {
                         SkeletonGrid()
                     } else if let error, albums.isEmpty {
                         ErrorBox(error: error) { Task { await load() } }
-                    } else {
+                    } else if tracks.isEmpty || ListDisplay.resolved(byAlbum: byAlbum) == .byAlbum {
+                        Text("artist.albums").shelfTitle()
                         AlbumGrid(albums: albums)
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            GroupedTrackRows(tracks: tracks, display: ListDisplay.resolved(byAlbum: byAlbum), play: playTrack) {
+                                addTarget = AddTarget(ids: [$0.id], title: $0.name)
+                            }
+                        }
                     }
                 }
                 .padding(16)
@@ -257,10 +284,22 @@ struct ArtistDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task(id: artist.id) { await load() }
+        .sheet(item: $addTarget) { target in
+            AddToPlaylistSheet(trackIDs: target.ids, title: target.title)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// All of the artist's songs as the queue, from the one tapped.
+    private func playTrack(_ track: Track) {
+        let list = tracks.filter(\.isPlayable)
+        guard let i = list.firstIndex(where: { $0.id == track.id }) else { player.play(track); return }
+        Task { try? await player.play(list: list, from: i) }
     }
 
     private func load() async {
         loading = true
+        tracks = await catalog.artistTracks(artist)
         do {
             albums = try await catalog.artistAlbums(artist.id)
             error = nil
@@ -401,10 +440,8 @@ struct PlaylistDetailView: View {
                     .listRowSeparator(.hidden)
             }
             if playlist.isAutomatic && byAlbum {
-                ForEach(catalog.albumGroups(tracks)) { group in
-                    AlbumGroupRow(group: group)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                GroupedTrackRows(tracks: tracks, display: ListDisplay.resolved(byAlbum: true), play: play) {
+                    addTarget = AddTarget(ids: [$0.id], title: $0.name)
                 }
             } else {
                 ForEach(tracks) { track in
@@ -618,21 +655,8 @@ struct FavoritesView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-            if byAlbum {
-                ForEach(catalog.albumGroups(catalog.favorites)) { group in
-                    AlbumGroupRow(group: group)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                }
-            } else {
-                ForEach(catalog.favorites) { track in
-                    Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
-                        .buttonStyle(.plain)
-                        .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                }
-            }
+            GroupedTrackRows(tracks: catalog.favorites, display: ListDisplay.resolved(byAlbum: byAlbum),
+                             play: { player.play($0) }) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -807,8 +831,9 @@ struct ListModePicker: View {
         .onChange(of: byAlbum) { ListModePicker.save(byAlbum, listKey) }
     }
 
+    /// The list's own choice if it has one, else the global display preference.
     static func load(_ key: String) -> Bool {
-        UserDefaults.standard.object(forKey: "list.byAlbum." + key) as? Bool ?? true
+        UserDefaults.standard.object(forKey: "list.byAlbum." + key) as? Bool ?? (ListDisplay.current != .byTrack)
     }
 
     static func save(_ value: Bool, _ key: String) {

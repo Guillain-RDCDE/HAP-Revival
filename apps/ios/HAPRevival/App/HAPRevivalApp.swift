@@ -170,6 +170,7 @@ extension View {
         navigationDestination(for: Route.self) { route in
             switch route {
             case .album(let album): AlbumDetailView(album: album)
+            case .albumTrack(let album, let track): AlbumDetailView(album: album, highlight: track)
             case .artist(let artist): ArtistDetailView(artist: artist)
             case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
             case .favorites: FavoritesView()

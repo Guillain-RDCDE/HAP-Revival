@@ -173,11 +173,11 @@ struct SearchView: View {
             }
         }
         if !results.tracks.isEmpty {
+            // Matching songs, shown as Settings › Display › Lists says.
             section("search.tracks") {
-                ForEach(results.tracks.prefix(25)) { track in
-                    Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
-                        .buttonStyle(.plain)
-                        .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    GroupedTrackRows(tracks: Array(results.tracks.prefix(40)), display: ListDisplay.current,
+                                     play: { player.play($0) }) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
                 }
             }
         }

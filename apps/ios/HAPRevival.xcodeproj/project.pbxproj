@@ -19,6 +19,7 @@
 		430AC9EC246B72E4D2F6474B /* MiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A9CE2F337C555021B53210 /* MiniPlayer.swift */; };
 		51FFA42B055CFE7300A123EC /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5996D0FDD792824595477762 /* Haptics.swift */; };
 		5452DF1A72B6B7D278B27869 /* LockScreenControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45DC48520F8F14A01D2A62E2 /* LockScreenControls.swift */; };
+		5A707D13E368835620331772 /* GroupedLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86B78E9CEC2C397CA22121A3 /* GroupedLists.swift */; };
 		5D0B37264E2D43590BECB509 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4610BCB06658DFACEC2BD085 /* NowPlayingView.swift */; };
 		73FC1FCF947CA52A4CD17B0F /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F55B2C9DD21A5867549C664 /* LibraryView.swift */; };
 		77FFFB738322501DD865DD3A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 412AC3CC8182F2F5229615C4 /* Theme.swift */; };
@@ -68,6 +69,7 @@
 		6FD687D47FA6E5E726F43AA7 /* ErrorMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorMessageTests.swift; sourceTree = "<group>"; };
 		7AA3FB2489803B3DF181C2F6 /* PlayerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettingsView.swift; sourceTree = "<group>"; };
 		80F0E63C4F006F00D2EF6C52 /* AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTests.swift; sourceTree = "<group>"; };
+		86B78E9CEC2C397CA22121A3 /* GroupedLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupedLists.swift; sourceTree = "<group>"; };
 		87A3C987EDB8EA5E4D3441B3 /* UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserFacingError.swift; sourceTree = "<group>"; };
 		8A23F1CC297983807A5438F2 /* HAPRevival.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HAPRevival.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		90C6585B9BDF431EF2EE93C3 /* LocalizationAndThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationAndThemeTests.swift; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 				AD1800AC79FE78347FBDD813 /* ConnectView.swift */,
 				DDD71515B27A021731E6CB9B /* DetailViews.swift */,
 				66CE6922C3972586581221CC /* DiscoveryView.swift */,
+				86B78E9CEC2C397CA22121A3 /* GroupedLists.swift */,
 				6DB61D54161C0E28F896D3A5 /* HomeView.swift */,
 				9F55B2C9DD21A5867549C664 /* LibraryView.swift */,
 				31A9CE2F337C555021B53210 /* MiniPlayer.swift */,
@@ -341,6 +344,7 @@
 				A0E1BAF09AB19265ADE93BEA /* ConnectView.swift in Sources */,
 				FF549C9C9D78A42EBCF4D510 /* DetailViews.swift in Sources */,
 				EB4B417AD5DAE7D123A0A1AE /* DiscoveryView.swift in Sources */,
+				5A707D13E368835620331772 /* GroupedLists.swift in Sources */,
 				A0E4F4AAE77E0721C08B688B /* HAPRevivalApp.swift in Sources */,
 				51FFA42B055CFE7300A123EC /* Haptics.swift in Sources */,
 				1BC3616A7E49BC93BF856B74 /* HomeView.swift in Sources */,

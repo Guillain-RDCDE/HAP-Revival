@@ -131,6 +131,20 @@ public actor LibraryReader {
         try db.rows(Self.trackSQL + " WHERE t.PROPB2BB = ? ORDER BY t.PROP10A3, t.PROP2053, t.PROP3601", [.int(albumID)]) { track($0) }
     }
 
+    /// Every track of an artist, album by album (oldest album first), in album order.
+    public func tracks(artistID: Int) throws -> [Track] {
+        try db.rows(Self.trackSQL + " WHERE t.PROP7052 = ? ORDER BY a.PROP6844, a.PROP7065, t.PROPB2BB, t.PROP10A3, t.PROP2053",
+                    [.int(artistID)]) { track($0) }
+    }
+
+    /// The artist of this exact name, if the player knows one.
+    public func artist(named name: String) throws -> Artist? {
+        try db.rows("""
+            SELECT r.PROP3601, r.PROP7020, s.n FROM FT5202 r LEFT JOIN rv_artist s ON s.id = r.PROP3601
+            WHERE r.PROP7020 = ? ORDER BY s.n DESC LIMIT 1
+            """, [.text(name)]) { Artist(id: $0.int(0), name: $0.text(1), trackCount: $0.int(2)) }.first
+    }
+
     public func favorites() throws -> [Track] {
         try db.rows(Self.trackSQL + " WHERE t.PROP087E = 1 ORDER BY t.PROP3601 DESC") { track($0) }
     }

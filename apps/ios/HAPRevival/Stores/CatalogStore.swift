@@ -680,8 +680,10 @@ final class CatalogStore {
 
     struct AlbumGroup: Identifiable, Equatable {
         var album: Album
+        /// The list's tracks on this album, in the list's order.
+        var tracks: [Track] = []
         /// How many of the list's tracks are on this album.
-        var count: Int
+        var count: Int { tracks.count }
         var id: Int { album.id }
     }
 
@@ -695,11 +697,47 @@ final class CatalogStore {
             guard let stub = t.albumStub else { continue }
             if groups[stub.id] == nil {
                 order.append(stub.id)
-                groups[stub.id] = AlbumGroup(album: lookup(stub.id) ?? stub, count: 0)
+                groups[stub.id] = AlbumGroup(album: lookup(stub.id) ?? stub)
             }
-            groups[stub.id]!.count += 1
+            groups[stub.id]!.tracks.append(t)
         }
         return order.compactMap { groups[$0] }
+    }
+
+    /// Every track of an artist, from the copy (instant), else nothing.
+    func artistTracks(_ artist: Artist) async -> [Track] {
+        guard let reader else { return [] }
+        return (try? await reader.tracks(artistID: artist.id)) ?? []
+    }
+
+    /// Where the names on Now Playing lead: the album of the playing track, and
+    /// its artist — the album artist when the player knows one by that name,
+    /// else the track's own artist. From the copy: instant.
+    func navigationTargets(for np: NowPlaying) async -> (album: Album?, artist: Artist?) {
+        var album = np.albumID.flatMap { album(id: $0) }
+        var track: Track?
+        if let reader, let id = np.trackID {
+            track = try? await reader.tracks(ids: [id]).first
+        }
+        if album == nil, let reader, let id = np.albumID ?? track?.albumID {
+            album = try? await reader.album(id: id)
+        }
+        if album == nil, let id = np.albumID { album = Album(id: id, name: np.album, artistName: np.artist) }
+        var byName: Artist?
+        if let name = album?.artistName, !name.isEmpty, let reader {
+            byName = try? await reader.artist(named: name)
+        }
+        let artist = Self.chooseArtist(
+            albumArtist: byName, trackArtistID: track?.artistID, trackArtistName: track?.artistName ?? np.artist)
+        return (album, artist)
+    }
+
+    /// The album artist when known (a compilation's "Various Artists" included),
+    /// else the track's artist; nil when neither has an id.
+    nonisolated static func chooseArtist(albumArtist: Artist?, trackArtistID: Int?, trackArtistName: String) -> Artist? {
+        if let albumArtist { return albumArtist }
+        if let id = trackArtistID, id > 0 { return Artist(id: id, name: trackArtistName) }
+        return nil
     }
 
     func albumGroups(_ tracks: [Track]) -> [AlbumGroup] {

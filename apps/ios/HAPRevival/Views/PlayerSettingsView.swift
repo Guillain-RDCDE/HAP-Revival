@@ -81,6 +81,7 @@ struct PlayerSettingsView: View {
                         Text(ThemeStore.shared.theme.title)
                     } label: { Label("appearance.title", systemImage: "paintpalette") }
                 }
+                ListDisplayPicker()
                 NavigationLink {
                     AppIconPicker()
                 } label: {

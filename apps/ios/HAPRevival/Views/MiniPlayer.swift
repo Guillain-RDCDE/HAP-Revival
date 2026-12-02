@@ -24,6 +24,9 @@ struct MiniPlayerBar: View {
                      : player.isFresh && !np.title.isEmpty ? np.title : String(localized: "np.nothing"))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
+                    .highPriorityGesture(TapGesture().onEnded {
+                        if np.isLibraryTrack && !player.isStandby { model.openAlbumOfPlaying() } else { model.showNowPlaying = true }
+                    })
                 Group {
                     if model.catalog.isReadingRoots && !np.hasContent {
                         Text("np.readingLibrary")
@@ -38,6 +41,9 @@ struct MiniPlayerBar: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
+                .highPriorityGesture(TapGesture().onEnded {
+                    if np.isLibraryTrack && !player.isStandby { model.openArtistOfPlaying() } else { model.showNowPlaying = true }
+                })
             }
             .offset(x: dragX)
             .opacity(1 - min(0.6, abs(dragX) / 160))
