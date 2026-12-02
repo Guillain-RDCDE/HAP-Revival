@@ -55,7 +55,7 @@ object SyntheticLibrary {
      * [thumbnail] gives the 46 px JPEG of album n (or null for none).
      */
     fun build(db: SqlDb, thumbnail: (Int) -> ByteArray?) {
-        val schema = SyntheticLibrary::class.java.getResourceAsStream("hdd_browse.schema.sql")!!.use { it.readBytes().decodeToString() }
+        val schema = SyntheticLibrary::class.java.getResourceAsStream("/org/haprevival/hapkit/hdd_browse.schema.sql")!!.use { it.readBytes().decodeToString() }
         db.transaction {
             db.script(schema)
             db.execute("INSERT INTO FT4502(PROP3601, PROP7020, PROP1086, PROP7065, PROP7221) VALUES(1, 'Demo', 0, 'demo', 'D')")

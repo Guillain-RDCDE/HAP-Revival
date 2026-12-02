@@ -82,7 +82,7 @@ class PlayerDatabaseTest {
     private fun history(dir: File, serial: String, statements: List<Pair<String, List<Any?>>>, firstId: Long): File {
         val f = File(dir, "history.db")
         JdbcSql.opener.open(f, false).use { db ->
-            db.script(SyntheticLibrary::class.java.getResourceAsStream("hdd_history.schema.sql")!!.readBytes().decodeToString())
+            db.script(SyntheticLibrary::class.java.getResourceAsStream("/org/haprevival/hapkit/hdd_history.schema.sql")!!.readBytes().decodeToString())
             db.execute("INSERT INTO FTF0FF VALUES(0, 1, '')")
             db.execute("INSERT INTO FTF0FF VALUES(1, 0, ?)", listOf(serial))
             var p = 0L
