@@ -196,6 +196,9 @@ main { width: 100%; max-width: 520px; }
 .lib-row .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-row .s { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .lib-row.playing .n { color: var(--accent); font-weight: 600; }
+.lib-row .ed { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 4px; }
+.lib-row .ed:hover { color: var(--fg); }
+.lib-crumbs .play-all { text-decoration: none; color: var(--accent); margin-left: 8px; }
 .lib-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .lib-more { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 8px 16px; font-size: 12px; cursor: pointer; align-self: flex-start; }
 .lib-more:hover { background: var(--hover); }
@@ -944,9 +947,11 @@ async function hapCall(action, params) {
       throw new Error("HTTP " + r.status + ": " + txt);
     }
     setTimeout(refresh, 300);
+    return true;
   } catch (e) {
     document.getElementById("error-banner").innerHTML =
       '<div class="error">' + t("web.err.action", {msg: e.message}) + "</div>";
+    return false;
   }
 }
 
@@ -1073,8 +1078,34 @@ function libBack() {
 function libCrumbs() {
   const el = document.getElementById("lib-crumbs");
   if (libStack.length <= 1) { el.innerHTML = ""; return; }
+  const top = libStack[libStack.length - 1];
   const trail = libStack.map((s) => s.label).join(" › ");
   el.innerHTML = '<button onclick="libBack()">← ' + t("web.lib.back") + "</button> · " + trail;
+  // An album or a playlist plays as a whole, as on the front panel.
+  if (top.albumId !== undefined || top.playlistId !== undefined) {
+    const b = document.createElement("button");
+    b.className = "play-all";
+    b.textContent = "▶ " + t("web.lib.play_all");
+    b.onclick = () => libPlayList(null);
+    el.appendChild(b);
+  }
+}
+
+/* Play the open album or playlist as the queue, from its start or one track. */
+function libPlayList(trackId) {
+  const top = libStack[libStack.length - 1];
+  const p = trackId === null ? {} : {track_id: trackId};
+  if (top.albumId !== undefined) hapCall("play-album", Object.assign({album_id: top.albumId}, p));
+  else hapCall("play-playlist", Object.assign({playlist_id: top.playlistId}, p));
+}
+
+/* Remove or move one track of a user playlist, then read the list again. The
+   track id goes along: the server refuses if the playlist changed meanwhile. */
+async function libEdit(action, index, trackId, to) {
+  const top = libStack[libStack.length - 1];
+  const p = {playlist_id: top.playlistId, position: index, track_id: trackId};
+  if (to !== undefined) p.to = to;
+  if (await hapCall("playlist/" + action, p)) libLoad(true);
 }
 
 async function libLoad(reset) {
@@ -1337,12 +1368,31 @@ function libRender() {
       // The uri the player reports for the current track is audio:track?id=N,
       // and N is this same trackid — so highlighting needs no extra lookup.
       if (lastUri === "audio:track?id=" + item.trackid) row.classList.add("playing");
-      row.onclick = () => { hapCall("play-track", {track_id: item.trackid}); };
+      if (top.albumId !== undefined || top.playlistId !== undefined) {
+        // Inside an album or playlist: play the whole list from this track.
+        row.onclick = () => libPlayList(item.trackid);
+      } else {
+        row.onclick = () => { hapCall("play-track", {track_id: item.trackid}); };
+      }
+      if (top.playlistId > 0) {      // a user playlist: the automatic ones are < 0
+        const i = top.items.indexOf(item);
+        const edits = [["↑", "move", i - 1], ["↓", "move", i + 1], ["✕", "remove"]];
+        for (const [label, action, to] of edits) {
+          if (action === "move" && (to < 0 || to >= top.items.length)) continue;
+          const b = document.createElement("button");
+          b.className = "ed";
+          b.textContent = label;
+          b.title = t(action === "move" ? "web.lib.move" : "web.lib.remove");
+          b.onclick = (e) => { e.stopPropagation(); libEdit(action, i, item.trackid, to); };
+          row.appendChild(b);
+        }
+      }
     } else if (item.albumid !== undefined) {
       side.textContent = t("web.lib.tracks", {n: item.number_of_tracks});
       row.onclick = () => libPush({
         url: "/api/library/albums/" + item.albumid + "/tracks",
         label: item.name,
+        albumId: item.albumid,
       });
     } else if (item.artistid !== undefined) {
       side.textContent = t("web.lib.tracks", {n: item.number_of_tracks});
@@ -1355,6 +1405,7 @@ function libRender() {
       row.onclick = () => libPush({
         url: "/api/library/playlists/" + item.playlistid + "/tracks",
         label: item.name,
+        playlistId: item.playlistid,
       });
     }
     list.appendChild(row);

@@ -95,10 +95,14 @@ Sony's own page waits 400 ms between two writes; with a pause it took dozens in 
   perfectly well-formed response.
 - A successful write returns `200 {}`. No confirmation, and indistinguishable from a write that was
   ignored.
-- `createPlayingListAndQuickPlay` returns a plausible playlist URI while creating an **empty queue**
-  that plays nothing.
-- `updatePlaylist` with several tracks in one call answers a new version number, exactly like a
-  call that worked, and adds nothing. One track per call is the only shape that writes.
+- `createPlayingListAndQuickPlay` on an album uri returns a plausible playlist URI
+  (`playinglist?id=0`) while creating an **empty queue** that plays nothing. On a track it plays,
+  but the queue holds that one track whatever `listCount` says, until a second call fills it
+  (`createPlaylist` with `playingListId=…`, see
+  [`03-network-api.md`](03-network-api.md#uri-schemes-observed)). Both look like success.
+- `updatePlaylist` with the type repeated (`types=4,4&ids=a,b`) answers a new version number,
+  exactly like a call that worked, and adds nothing. One type for several ids
+  (`types=4&trackIds=a,b`) adds them all (2026-12-02).
 - `…/playinginfo` returns `500` when the queue is merely empty, and `…/volumelevel` returns `500`
   permanently on a Z1ES. Reading either as "device is asleep" — which the Crestron module does —
   reports a live player as offline.

@@ -382,7 +382,7 @@ Returns (formatted):
 }
 ```
 
-Notice the typo `playinglist` (instead of `playlist`) — preserved here verbatim because that's the actual URI scheme. Future code that parses this must match the typo.
+`playinglist` is not a typo for `playlist`: it is the *playing list*, the play queue, as Sony's app calls it (`createPlayingListAndQuickPlay`). Saved playlists are `database:list`. `listIndex` is 0-based (the first track of a queue reads 0, checked 2026-12-02).
 
 ### URI schemes observed
 
@@ -391,21 +391,40 @@ Notice the typo `playinglist` (instead of `playlist`) — preserved here verbati
 | `audio:track?id=NNN` | `audio:track?id=163756` | A single track in the library DB |
 | `audio:album?id=NNN` | `audio:album?id=11781` | An album in the library DB |
 | `audio:artist?id=NNN` | (inferred) | An artist |
-| `audio:playinglist?id=NNN` | `audio:playinglist?id=69` | A playlist (note typo) |
+| `audio:playinglist?id=NNN` | `audio:playinglist?id=69` | The play queue (not a saved playlist) |
+| `audio:list?id=NNN&originalVersion=V` | `audio:list?id=70&originalVersion=76` | The play queue, to edit it with `updatePlaylist` |
+| `database:list?id=NNN&originalVersion=V` | `database:list?id=1&originalVersion=45` | A user playlist |
 | `storage:usb1` | `storage:usb1` | The USB-attached external drive |
 | `storage:internal` | (inferred) | The internal HDD |
 
-**Playing a whole album is not possible through this API** (two shapes tried, 2026-08-30):
+**Playing a whole album (or playlist, or any list) takes two calls** — Sony's Android app's
+recipe, confirmed on a Z1ES on 2026-12-02 ([research note](../research/notes/2026-12-02-album-queue-and-playlist-edit.md)):
 
-- `createPlayingListAndQuickPlay` with `uri: audio:album?id=N` returns
-  `{uri: "audio:playinglist?id=0"}` — id **0**, an empty queue, and nothing plays. Gotcha 5 in
-  person: a plausible reply for a call that did nothing.
-- The same call with the album's **first track** and `listCount` set to the album's length builds a
-  real queue (`playinglist?id=72`) and starts it — but the queue holds that one track.
-  `setPlayNextContent` then returns `[1, "Any"]`, so `listCount` is ignored.
+1. `createPlayingListAndQuickPlay` v1.0 on the track to start with:
+   `[{"uri":"audio:track?id=<first>","listIndex":<its place>,"listCount":<n>,"playbackControlMode":"track"}]`.
+   It starts playing at once and answers the queue, `{"uri":"audio:playinglist?id=L"}`.
+2. `createPlaylist` v1.0 with **empty `params`** and a top-level `data` string listing every
+   track of the list, the playing one included:
+   `{"method":"createPlaylist","params":[],"data":"playingListId=L&trackIds=a,b,c&positions=0,1,2","version":"1.0","id":1}`
+   → `{"result":[{}]}`. The queue now holds the whole list; next / previous move inside it.
 
-The front panel can queue an album; no API we have found can. That is one reason the web UI now
-mirrors the panel rather than only wrapping the API.
+What the 2026-08-30 attempt got wrong:
+
+- `uri: audio:album?id=N` returns `{uri: "audio:playinglist?id=0"}` — id **0**, an empty queue,
+  and nothing plays. There is no album, folder or playlist uri: send the tracks.
+- The first call alone, whatever `listCount` says, leaves a **one-track queue**. It is the
+  second call that fills it.
+
+Two more traps: the player lists an album's tracks (`audio/albums/<id>/tracks`) **in no
+particular order** — sort them by `disk_number`, then `track_number` — and a
+`pausePlayingContent` sent right after the quick-play can answer `[1, "Any"]`; a few seconds
+later it pauses.
+
+The queue is edited like a playlist, with `updatePlaylist` on
+`audio:list?id=L&originalVersion=<playlistModifiedVersion>` (remove, move, append): see
+[`21-playlists-and-hap-list.md`](21-playlists-and-hap-list.md).
+[`tools/hap_client.py`](../tools/hap_client.py) wraps it as `play_album`, `play_playlist` and
+`play_tracks`.
 
 **The `N` in `audio:track?id=N` is the REST `trackid`** — one id space, confirmed live 2026-08-29:
 `createPlayingListAndQuickPlay` on the `trackid` returned by `contentdb` started that exact track,
