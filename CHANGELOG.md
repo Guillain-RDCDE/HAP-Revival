@@ -9,24 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added (2026-12-02, album covers before Gracenote goes dark)
 
-- **HAP Sync adds the album covers that are missing.** Sony switches Gracenote off for these
-  players on 28 February 2027, and with it the player's own way of fetching covers. Before copying
-  an album folder that has neither a cover image nor embedded art, `hap_sync --covers source` looks
-  it up on MusicBrainz (artist and album from the tags, else from the folder names) and saves the
-  Cover Art Archive's front cover as `cover.jpg` in your folder; the sync then sends it first, ahead
-  of the tracks. `--covers player` leaves your folders alone and adds it to the player's copy only;
-  `--covers-existing` also covers the albums already on the player. Same three choices as boxes in
-  HAP Sync, and as `"covers"` / `"covers_existing"` in `hap_sync.json`, in all six languages.
-- **Conservative on purpose**: an album is accepted only when artist and title both match once
-  case, accents and punctuation are set aside; a near miss or two albums of the same name are
-  logged and skipped, never guessed. Audio files are never touched and no image is ever replaced.
-  `plan` (and Analyze) looks up but writes no cover.
+- **HAP Sync finds the album covers that are missing, and adds them inside the files.** Sony
+  switches Gracenote off for these players on 28 February 2027, and with it the player's own way of
+  fetching covers. The player shows only art embedded in the tags, so HAP Sync checks first: "812
+  albums already have a cover. 4 don't: these." For each of those it looks the album up on
+  MusicBrainz and shows the Cover Art Archive's front cover it found, or "not sure" (unticked), or
+  "not found". You tick, choose once where the covers go — **on the HAP only** (your files stay
+  exactly as they are), **in your files** (each one backed up first; the next sync carries them), or
+  **both** — and apply. A new **Covers** tab in HAP Sync, `hap_sync covers` on the command line
+  (`--apply player|files|both`, `--yes`, `--include-uncertain`), `"covers_apply"` in the config, in
+  all six languages.
+- **The sound is never touched.** The cover goes in as a FLAC `PICTURE` block (front cover), an
+  ID3v2 `APIC` frame (MP3, DSF) or an MP4 `covr` item (M4A, ALAC; chunk offsets moved when the
+  header comes first). Each file is rewritten beside the original, its audio compared with the
+  original's (FLAC: STREAMINFO with its MD5 and every frame byte; M4A: every `mdat` byte and where
+  each chunk points), its tags read back, and only then swapped in. On the HAP, a file is uploaded
+  under a temporary name, then swapped in. WAV, AIFF and other formats are listed as not supported
+  and never touched. Checked against metaflac, ffprobe and decoded-audio MD5s on FLAC, MP3, AAC and
+  ALAC files. New modules [`tools/hap_covers.py`](tools/hap_covers.py) and
+  [`tools/hap_embed.py`](tools/hap_embed.py), standard library only.
+- **On the HAP only** stays on the HAP only: the plan remembers which copies got a cover, so the
+  next sync does not copy your coverless file back over it (until you change that file yourself).
 - **Polite to MusicBrainz**: one request per second at most, a User-Agent naming the project, a
-  timeout on every request, a quiet stop when offline, and a cache
-  (`.hap_sync_cache/covers.json`) so a second run asks nothing again. Tags are read with the
-  standard library (FLAC, MP3, M4A/ALAC, DSF, WAV, AIFF): new module
-  [`tools/hap_covers.py`](tools/hap_covers.py). Written up in
+  timeout on every request, a 503 waited out (2, 5, 10 seconds or the server's Retry-After), a quiet
+  stop when offline, and a cache so a second check asks nothing again. Written up in
   [`docs/12-music-sync.md`](docs/12-music-sync.md#album-covers-musicbrainz).
+
+### Fixed (2026-12-02, cover art)
+
+- [`docs/04-smb.md`](docs/04-smb.md#cover-art) said the player shows a `cover.jpg` left in the album
+  folder. It does not: albums with one still show as coverless on a real unit (as
+  [`hap_fixit.py`](tools/hap_fixit.py) recorded). Only art embedded in the files counts.
 
 ### Added (2026-12-01, the radio proxy)
 

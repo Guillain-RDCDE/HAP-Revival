@@ -126,9 +126,9 @@ The HAP indexer expects (or at least handles best) the standard `<Artist>/<Album
 
 ## Cover art
 
-The indexer picks up `cover.jpg` / `folder.jpg` / `front.jpg` in album directories. Embedded cover art in FLAC/MP3/etc. is also extracted.
+The player shows only artwork **embedded in the files' tags** (FLAC `PICTURE`, ID3 `APIC`, MP4 `covr`…). A loose `cover.jpg` / `folder.jpg` / `front.jpg` in the album folder is ignored: on a real unit, albums with one still show as coverless (see [`hap_fixit.py`](../tools/hap_fixit.py)). Until Gracenote is switched off (28 February 2027) the player can also fetch a cover itself.
 
-Once Gracenote is switched off (28 February 2027), the player no longer fetches covers itself. `hap_sync --covers` adds a missing `cover.jpg` from MusicBrainz before copying an album: see [`12-music-sync.md`](12-music-sync.md#album-covers-musicbrainz).
+After that, `hap_sync covers` (the **Covers** tab in HAP Sync) lists the albums whose files carry no cover and embeds one from MusicBrainz, on the HAP only, in your files, or both: see [`12-music-sync.md`](12-music-sync.md#album-covers-musicbrainz).
 
 The cover art served by the JSON-RPC API (see [`03-network-api.md`](03-network-api.md)) goes through an opaque ID. The disk read explained it: full-resolution art is cached on disk at `/mnt/internal/db_storage/cover_art/A00xxxxx/` (one directory per object id, in hex), while the SQLite row carries only a small thumbnail BLOB. See [`09-disk-layout.md`](09-disk-layout.md).
 
