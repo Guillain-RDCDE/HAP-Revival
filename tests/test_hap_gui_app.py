@@ -1,4 +1,4 @@
-"""Drive HAP Sync's other tabs and its worker plumbing without showing a window.
+"""Drive HAP Manager's tabs and its worker plumbing without showing a window.
 
 Same shape as test_hap_gui_fix.py: one hidden App for the module, every
 handler called directly, every engine call replaced by a fake. The worker
@@ -50,6 +50,7 @@ def app(_app, monkeypatch):
     _app.host_var.set("")
     _app.mac_var.set("")
     _app._clear(_app.transfer_log)
+    _app._clear(_app.player_log)
     _app._clear(_app.validate_log)
     _app._clear(_app.diff_log)
     for kind in ("showwarning", "showinfo", "showerror"):
@@ -184,51 +185,144 @@ def test_missing_pysmb_is_explained(app, monkeypatch):
     assert "pip install pysmb" in errors[0]
 
 
-# ---------- connection bar ----------
+# ---------- the Player tab ----------
 
 
-def test_autodetect_fills_ip_and_mac(app, monkeypatch):
+def _fake_find(monkeypatch, scan, seen=None):
     import discover
+
+    def find_hap(prefixes=None, on_candidates=None, last_known="", on_progress=None, **kw):
+        if seen is not None:
+            seen.update(prefixes=prefixes, last_known=last_known)
+        if on_progress:
+            on_progress(254, 254)
+        if on_candidates and scan.candidates:
+            on_candidates(scan.candidates)
+        return scan
+
+    monkeypatch.setattr(discover, "find_hap", find_hap)
+
+
+def test_autodetect_fills_ip_and_mac_and_remembers_them(app, monkeypatch):
+    import hap_gui
+
+    import discover
+    import hap_settings
 
     monkeypatch.setattr(discover, "local_subnet_prefixes", lambda: ["10.0.0."])
     found = discover.FoundHap("10.0.0.9", "HAP-Z1ES", "80:56:F2:85:0E:27")
-    monkeypatch.setattr(
-        discover,
-        "find_hap",
-        lambda prefixes, on_candidates: (
-            on_candidates(["10.0.0.9"]) or discover.LanScan(prefixes, ["10.0.0.9"], found)
-        ),
-    )
+    seen = {}
+    _fake_find(monkeypatch, discover.LanScan(["10.0.0."], ["10.0.0.9"], found, "scan"), seen)
+    app.host_var.set("192.168.1.28")
     app.on_autodetect()
     drain(app)
+    assert seen == {"prefixes": ["10.0.0."], "last_known": "192.168.1.28"}, "last address first"
     assert app.host_var.get() == "10.0.0.9" and app.mac_var.get() == "80:56:F2:85:0E:27"
-    text = log_text(app.transfer_log)
+    text = log_text(app.player_log)
+    assert "Trying the last known address, 192.168.1.28" in text
     assert "Candidate(s)" in text and "Detected: HAP-Z1ES at 10.0.0.9, MAC" in text
+    assert "saved for next time" in text
     assert str(app.conn_dot.cget("foreground")) == "#3c3"
+    assert app.player_info_var.get() == "HAP-Z1ES at 10.0.0.9"
+    assert not app.not_found_lbl.winfo_manager()
+    saved = hap_settings.load(hap_gui.CONFIG_PATH)
+    assert (saved["host"], saved["mac"]) == ("10.0.0.9", "80:56:F2:85:0E:27")
 
 
-def test_autodetect_reports_nothing_found(app, monkeypatch):
+def test_autodetect_reports_nothing_found_in_a_plain_sentence(app, monkeypatch):
     import discover
 
     monkeypatch.setattr(discover, "local_subnet_prefixes", lambda: ["10.0.0."])
-    monkeypatch.setattr(
-        discover, "find_hap", lambda prefixes, on_candidates: discover.LanScan(prefixes, [], None)
-    )
+    _fake_find(monkeypatch, discover.LanScan(["10.0.0."], [], None))
     app.on_autodetect()
     drain(app)
-    assert "No device answered" in log_text(app.transfer_log)
-    monkeypatch.setattr(
-        discover,
-        "find_hap",
-        lambda prefixes, on_candidates: discover.LanScan(prefixes, ["10.0.0.3"], None),
-    )
+    assert "No device answered" in log_text(app.player_log)
+    assert app.not_found_lbl.winfo_manager(), "the sentence shows under the address box"
+    assert "type it in the box above" in app.not_found_lbl.cget("text")
+    assert str(app.conn_dot.cget("foreground")) == "#c33"
+    _fake_find(monkeypatch, discover.LanScan(["10.0.0."], ["10.0.0.3"], None))
     app.on_autodetect()
     drain(app)
-    assert "none was a HAP" in log_text(app.transfer_log)
+    assert "none was a HAP" in log_text(app.player_log)
+    _fake_find(monkeypatch, discover.LanScan(["10.0.0."], [], None, blocked=True))
+    app.on_autodetect()
+    drain(app)
+    assert "Local Network" in app.not_found_lbl.cget("text")
     monkeypatch.setattr(discover, "local_subnet_prefixes", lambda: [])
+    app.host_var.set("")
     app.on_autodetect()
     drain(app)
-    assert "No local network interface" in log_text(app.transfer_log)
+    assert "No local network interface" in log_text(app.player_log)
+    found = discover.FoundHap("10.0.0.9", "HAP-S1", "")
+    _fake_find(monkeypatch, discover.LanScan(["10.0.0."], [], found, "last"))
+    app.host_var.set("10.0.0.9")
+    app.on_autodetect()
+    drain(app)
+    assert not app.not_found_lbl.winfo_manager(), "a later success clears the sentence"
+    assert "MAC not found" in log_text(app.player_log)
+
+
+def test_find_progress_moves_the_bar(app):
+    app._dispatch("findprog", {"done": 50, "total": 254})
+    assert float(app.find_progress.cget("value")) == 50.0
+    app._dispatch("finished", {})
+    assert float(app.find_progress.cget("value")) == 0.0
+
+
+def test_the_phone_remote_starts_and_stops(app, monkeypatch):
+    import webui
+
+    class FakeServer:
+        server_address = ("127.0.0.1", 8081)
+        stopped = False
+
+        def shutdown(self):
+            FakeServer.stopped = True
+
+        def server_close(self):
+            pass
+
+    started = []
+    monkeypatch.setattr(
+        webui, "start_server", lambda ip: started.append(ip) or (FakeServer(), None)
+    )
+    opened = []
+    monkeypatch.setattr(webbrowser_module(), "open", lambda url: opened.append(url))
+    app.on_remote()
+    assert started == [], "no address, no remote"
+    app.host_var.set("10.0.0.9")
+    app.on_remote()
+    assert started == ["10.0.0.9"]
+    assert ":8081/" in app.remote_var.get() and "phone" in app.remote_var.get()
+    assert app.remote_btn.cget("text") == "Stop the remote"
+    app.on_remote_open()
+    assert opened == ["http://127.0.0.1:8081/"]
+    app.on_remote()
+    assert FakeServer.stopped and app.remote_var.get() == ""
+    assert app.remote_btn.cget("text") == "Start the remote"
+
+
+def webbrowser_module():
+    import hap_gui
+
+    return hap_gui.webbrowser
+
+
+def test_tabs_can_be_shown_by_name(app):
+    for name in ("player", "music", "covers", "spotify", "repairs"):
+        app.show_tab(name)
+        assert app.notebook.select() == str(app._tab_frames[name])
+
+
+def test_a_dropped_list_opens_on_the_spotify_tab(app, tmp_path):
+    csv_file = tmp_path / "Road trip.csv"
+    csv_file.write_bytes(b"Track URI,Track Name,Artist Name(s)\nx,Bone,Map Of Africa\n")
+    assert not app.open_file(tmp_path / "missing.csv")
+    assert not app.open_file(tmp_path)
+    app._on_open_documents(str(csv_file))
+    assert app.spotify.list_var.get() == str(csv_file)
+    assert app.spotify.name_var.get() == "Road trip"
+    assert app.notebook.select() == str(app._tab_frames["spotify"])
 
 
 def test_check_reports_and_arms_the_fix_button(app, monkeypatch):
@@ -244,7 +338,7 @@ def test_check_reports_and_arms_the_fix_button(app, monkeypatch):
     app.host_var.set("1.2.3.4")
     app.on_check()
     drain(app)
-    text = log_text(app.transfer_log)
+    text = log_text(app.player_log)
     assert "Diagnosing SMB access to 1.2.3.4" in text and "WORKS" in text
     assert "1 Windows issue(s)" in text
     assert app._has_fixes and str(app.fix_btn.cget("state")) == "normal"
@@ -276,7 +370,7 @@ def test_fix_applies_after_confirmation(app, monkeypatch):
     monkeypatch.setattr(smb_doctor, "diagnose", lambda host: [])
     app.on_fix()
     drain(app)
-    text = log_text(app.transfer_log)
+    text = log_text(app.player_log)
     assert "Applying fixes" in text and ">> x" in text and "All Windows SMB issues resolved" in text
     assert not app._has_fixes
 
@@ -290,12 +384,12 @@ def test_wake_sends_or_explains(app, monkeypatch):
     app.mac_var.set("80:56:F2:85:0E:27")
     app.on_wake()
     drain(app)
-    assert sent == ["80:56:F2:85:0E:27"] and "magic packet sent" in log_text(app.transfer_log)
+    assert sent == ["80:56:F2:85:0E:27"] and "magic packet sent" in log_text(app.player_log)
     monkeypatch.setattr(hap_common, "send_wol", real_send_wol)  # the real validator
     app.mac_var.set("nope")
     app.on_wake()
     drain(app)
-    assert "12 hex digits" in log_text(app.transfer_log)
+    assert "12 hex digits" in log_text(app.player_log)
 
 
 def test_stop_sets_the_flag(app):
@@ -760,7 +854,7 @@ def test_main_smoke_path(_app, monkeypatch, capsys):
     import hap_gui
 
     monkeypatch.setenv("HAP_GUI_SMOKE", "1")
-    assert hap_gui.main() == 0
+    assert hap_gui.main([]) == 0
     assert "smoke OK" in capsys.readouterr().out
 
 
@@ -792,7 +886,7 @@ def test_startup_check_is_silent_when_opted_out(app):
         app._poll()
         time.sleep(0.02)
     assert not app.update_btn.winfo_manager() and app._bg_jobs == 0
-    assert "HAP Sync" in app.version_lbl.cget("text")
+    assert "HAP Manager" in app.version_lbl.cget("text")
 
 
 def test_an_available_update_shows_the_button_and_the_status(app):
@@ -865,6 +959,7 @@ def test_one_click_update_installs_the_exe_and_closes(app, monkeypatch):
         "update",
         {"status": hap_update.Status(current="0.1.0", latest=_release()), "interactive": False},
     )
+    monkeypatch.setattr(hap_gui, "SELF_REPLACING_EXE", True)
     monkeypatch.setattr(hap_update, "install_kind", lambda root=None: "frozen")
     asked, infos, closed, calls = [], [], [], []
     monkeypatch.setattr(hap_gui.messagebox, "askyesno", lambda t, m: asked.append(m) or True)
@@ -951,3 +1046,20 @@ def test_a_failed_update_is_explained_with_the_download_link(app, monkeypatch):
     app.on_update()  # nothing to update: nothing happens
     assert not app.busy
     app._dispatch("updated", {"result": hap_update.Result("git", "noop"), "version": "x"})
+
+
+def test_the_mac_app_sends_an_update_to_the_release_page(app, monkeypatch):
+    import hap_gui
+    import hap_update
+
+    app._dispatch(
+        "update",
+        {"status": hap_update.Status(current="0.1.0", latest=_release()), "interactive": False},
+    )
+    monkeypatch.setattr(hap_update, "install_kind", lambda root=None: "frozen")
+    monkeypatch.setattr(hap_gui, "SELF_REPLACING_EXE", False)
+    opened = []
+    monkeypatch.setattr(hap_gui.webbrowser, "open", lambda url: opened.append(url))
+    monkeypatch.setattr(hap_update, "apply", lambda *a, **k: pytest.fail("no self-replace"))
+    app.on_update()
+    assert opened == [_release().url]

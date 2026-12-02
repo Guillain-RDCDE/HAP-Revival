@@ -1,38 +1,39 @@
 #!/usr/bin/env python3
 """
-HAP Sync — a tiny native Windows GUI over the hap_sync engine.
+HAP Manager — the window. One program for the Sony HAP-Z1ES / HAP-S1.
 
-Same brains as `hap_sync.py` (SMB1 transfer + remote-index cache + HAP-aware junk/format
-filtering) and `hap_companion.py` (pre-flight validation + library diff), but wrapped in a
-double-click window instead of a command line. No JSON to hand-edit, no terminal: pick a
-folder, hit a button, watch the progress bar.
+Formerly two programs, HAP Sync (this file) and HAP List (hap_list_gui.py).
+The file keeps its name so `python tools/hap_gui.py`, old shortcuts and the
+tests keep working; `hap_manager.py` is the entry point (it adds --selftest).
 
 Tabs:
-  - Transfer        : map local folders -> HAP shares (and, after them, -> local folders such
-                      as backup disks, each with its delete mode), Analyze (dry-run) then
-                      Sync, with a live progress bar and a cancel button.
-  - Validate        : scan a folder *before* transfer for junk / unsupported / >192 kHz /
-                      missing cover.
-  - Covers          : count the albums whose files carry a cover, look the others up on
-                      MusicBrainz, tick the ones to fix, choose where (the HAP, your files,
-                      or both), Apply. The art goes inside the files (hap_embed.py).
-  - Compare library : semantic diff of a local <Artist>/<Album>/ tree against the HAP's
-                      SQLite catalog.
+  - Player   : find the HAP (the last address first, then the whole network),
+               its status, Wake, the SMB check and its Windows fixes, and the
+               phone remote (the web UI, served from this computer).
+  - Music    : the copy. Map local folders -> HAP shares (and, after them, ->
+               local folders such as backup disks, each with its delete mode),
+               Analyze (dry-run) then Sync; plus "check a folder" before copying
+               and "compare" with the player's catalogue.
+  - Covers   : count the albums whose files carry a cover, look the others up on
+               MusicBrainz, tick the ones to fix, choose where, Apply.
+  - Spotify  : rebuild a list exported with Exportify as a playlist or as the
+               player's Favourites (hap_list_gui.SpotifyTab).
+  - Repairs  : what the player's own catalogue says is wrong, and where it is.
 
-The connection bar (IP / MAC, Auto-detect, Check, Wake, Save config) is shared by every tab.
-"Auto-detect" scans the local subnet for the HAP (port 60200) and reads its IP + MAC from the
-device's ScalarWebAPI — SSDP is intentionally not used (multicast is unreliable on multi-homed
-Windows and the HAP did not answer M-SEARCH in testing). Settings persist to `hap_sync.json`
-next to this script — the exact file the CLI reads, so the GUI and `python hap_sync.py` stay
+Discovery: SSDP is intentionally not used (multicast is unreliable on
+multi-homed Windows and the HAP did not answer M-SEARCH in testing);
+`discover.find_hap` asks the last known address, then sweeps every real local
+/24 for port 60200. Settings persist to `hap_sync.json` (see hap_settings.py):
+the exact file the CLI reads, so the window and `python hap_sync.py` stay
 interchangeable.
 
 Run from source:
     pip install pysmb           # only needed for the actual transfer
-    python tools/hap_gui.py
+    python tools/hap_manager.py
 
-Build a standalone HapSync.exe (no Python needed on the target machine):
+Build HAPManager.exe / HAP Manager.app (no Python needed on the target machine):
     powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
-    # -> dist/HapSync.exe  (bundles pysmb, the icon and tools/locales/)
+    sh tools/build_mac.sh
 
 tkinter is stdlib (no extra dependency for the UI itself). All blocking work (SMB listing,
 uploads, folder walks, the subnet scan) runs on a worker thread and reports back through a
@@ -44,7 +45,6 @@ from __future__ import annotations
 import contextlib
 import os
 import queue
-import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -52,6 +52,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+import hap_list_gui
 import hap_update
 
 import discover
@@ -60,6 +61,7 @@ import hap_companion as comp
 import hap_covers
 import hap_fixit
 import hap_library
+import hap_settings
 import hap_sync as core
 import i18n
 import smb_doctor
@@ -67,11 +69,14 @@ from hap_common import API_PORT, SHARES, human_size
 
 
 def _set_window_icon(root: tk.Tk) -> None:
-    """Apply the HapSync vinyl icon to the window/taskbar, silently if missing.
+    """Apply the vinyl icon to the window/taskbar, silently if missing.
 
     The .ico lives next to this script in source, and PyInstaller bundles it
-    into the frozen exe's temp dir (sys._MEIPASS) — try both locations.
+    into the frozen exe's temp dir (sys._MEIPASS) — try both locations. macOS
+    takes the icon from the .app bundle instead.
     """
+    if sys.platform == "darwin":
+        return
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     ico = base / "HapSync.ico"
     if not ico.exists():
@@ -82,50 +87,62 @@ def _set_window_icon(root: tk.Tk) -> None:
             root.iconbitmap(default=str(ico))
 
 
-# When frozen (PyInstaller onefile), __file__ lives in the temp _MEIPASS extraction dir,
-# so the config must sit next to the .exe to persist across runs; in source it sits next
-# to this script.
-_APP_DIR = (
-    Path(sys.executable).resolve().parent
-    if getattr(sys, "frozen", False)
-    else Path(__file__).resolve().parent
-)
-CONFIG_PATH = _APP_DIR / "hap_sync.json"
+# Next to the program on Windows and in source, in Application Support on macOS
+# (hap_settings.app_dir says why).
+_APP_DIR = hap_settings.app_dir()
+CONFIG_PATH = _APP_DIR / hap_settings.CONFIG_NAME
 POLL_MS = 80  # how often the UI drains the worker->UI queue
-HAP_LIST_URL = (
-    "https://github.com/Guillain-RDCDE/HAP-Revival/blob/main/docs/21-playlists-and-hap-list.md"
-)
-
-
-def hap_list_command(app_dir: Path | None = None, frozen: bool | None = None) -> list[str] | None:
-    """How to start HAP List from here, or None to send the owner to its page.
-
-    HAP List is its own program: `HapList.exe` next to `HapSync.exe` when both
-    were downloaded, or `hap_list_gui.py` next to this script in a source tree.
-    """
-    app_dir = app_dir or _APP_DIR
-    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
-    if frozen:
-        exe = app_dir / "HapList.exe"
-        return [str(exe)] if exe.is_file() else None
-    script = app_dir / "hap_list_gui.py"
-    return [sys.executable, str(script)] if script.is_file() else None
-
-
 GITHUB_URL = "https://github.com/Guillain-RDCDE/HAP-Revival"
+RELEASES_URL = GITHUB_URL + "/releases/latest"
+#: Only the Windows exe swaps itself for the new one; a signed macOS app must not.
+SELF_REPLACING_EXE = sys.platform.startswith("win")
+
+
+class Tip:
+    """A tooltip: hover the widget, read the sentence. Explanations live here, not on screen."""
+
+    def __init__(self, widget: tk.Widget, text_fn) -> None:
+        self.widget, self.text_fn, self.win = widget, text_fn, None
+        widget.bind("<Enter>", self.show, add="+")
+        widget.bind("<Leave>", self.hide, add="+")
+
+    def show(self, _event=None) -> None:
+        if self.win is not None:
+            return
+        x = self.widget.winfo_rootx() + 16
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
+        self.win = tk.Toplevel(self.widget)
+        self.win.wm_overrideredirect(True)
+        self.win.wm_geometry(f"+{x}+{y}")
+        tk.Label(
+            self.win,
+            text=self.text_fn(),
+            justify="left",
+            background="#ffffe0",
+            relief="solid",
+            borderwidth=1,
+            wraplength=360,
+            padx=6,
+            pady=4,
+        ).pack()
+
+    def hide(self, _event=None) -> None:
+        if self.win is not None:
+            self.win.destroy()
+            self.win = None
 
 
 class App:
-    def __init__(self) -> None:
-        self.root = tk.Tk()
+    def __init__(self, root: tk.Tk | None = None, tab: str | None = None) -> None:
+        self.root = root or tk.Tk()
         # Resolve the UI language once (OS locale / HAP_LANG); the Language menu
         # below lets the user override it live.
         self.lang = i18n.detect_lang()
         self._i18n: list = []  # (apply_fn, key) pairs retranslated on language change
         self.root.title(self._T("gui.window_title"))
         _set_window_icon(self.root)
-        self.root.geometry("880x640")
-        self.root.minsize(760, 520)
+        self.root.geometry("940x700")
+        self.root.minsize(800, 560)
 
         self.q: queue.Queue = queue.Queue()
         self.stop_event = threading.Event()
@@ -137,10 +154,16 @@ class App:
         self._update_status: hap_update.Status | None = None  # last answer from GitHub
         self._bg_jobs = 0  # background checks still owed a queue event
         self._polling = False  # is the queue drain loop scheduled?
+        self._remote = None  # (server, thread) while the phone remote runs
 
+        # HAP List's own settings file, if there is one, joins hap_sync.json once.
+        hap_settings.migrate(CONFIG_PATH)
         cfg = core.load_config_tolerant(CONFIG_PATH)
         self.host_var = tk.StringVar(value=cfg["host"])
         self.mac_var = tk.StringVar(value=cfg["mac"])
+        self.status_var = tk.StringVar(value=self._T("gui.status.ready"))
+        self.player_info_var = tk.StringVar()
+        self.remote_var = tk.StringVar()
         self.unsupported_var = tk.BooleanVar(value=False)
         self.refresh_var = tk.BooleanVar(value=False)
         # Default OFF: the local library is the source of truth, so a normal sync faithfully
@@ -156,7 +179,6 @@ class App:
         self.map_rows: list[dict] = []
 
         self._build_menu()
-        self._build_connection_bar()
         self._build_footer()  # packed bottom before the notebook so it's always reserved
         self._build_tabs()
 
@@ -176,8 +198,12 @@ class App:
 
         # Remember settings without a manual save: persist on close.
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        # macOS: a file dropped on the app's icon arrives here.
+        with contextlib.suppress(tk.TclError):
+            self.root.createcommand("::tk::mac::OpenDocument", self._on_open_documents)
+        self.show_tab(tab or ("player" if not cfg["host"] else "music"))
 
-        # A previous update leaves HapSync.exe.old next to the exe; tidy it, then
+        # A previous update leaves HAPManager.exe.old next to the exe; tidy it, then
         # ask GitHub (cached for a day) whether a newer release exists.
         hap_update.remove_leftovers()
         self._start_update_check(interactive=False)
@@ -198,6 +224,12 @@ class App:
         self._i18n.append((lambda s: nb.tab(tab, text=s), key))
         nb.tab(tab, text=self._T(key))
 
+    def _tip(self, parent: tk.Widget, key: str) -> ttk.Label:
+        """A small "?" whose tooltip is the translated sentence `key`."""
+        mark = ttk.Label(parent, text="?", foreground="#5a7fb5", cursor="question_arrow")
+        Tip(mark, lambda: self._T(key))
+        return mark
+
     def _retranslate(self) -> None:
         self.root.title(self._T("gui.window_title"))
         for apply_fn, key in self._i18n:
@@ -207,6 +239,7 @@ class App:
         # The idle status line is the one dynamic label worth resetting on switch.
         if not self.busy:
             self.status_var.set(self._T("gui.status.ready"))
+        self.spotify._set_language(self.lang)
 
     def _set_language(self, code: str) -> None:
         if code not in i18n.CATALOGS:
@@ -246,49 +279,20 @@ class App:
         )
         self._i18n.append((lambda s: help_menu.entryconfigure(1, label=s), "gui.menu.about"))
         help_menu.add_separator()
-        help_menu.add_command(label=self._T("gui.menu.hap_list"), command=self.on_hap_list)
-        self._i18n.append((lambda s: help_menu.entryconfigure(3, label=s), "gui.menu.hap_list"))
+        help_menu.add_command(
+            label=self._T("gui.menu.docs"), command=lambda: webbrowser.open(GITHUB_URL)
+        )
+        self._i18n.append((lambda s: help_menu.entryconfigure(3, label=s), "gui.menu.docs"))
+        help_menu.add_command(
+            label=self._T("gui.menu.selftest_hint"), command=self.on_selftest_hint
+        )
+        self._i18n.append(
+            (lambda s: help_menu.entryconfigure(4, label=s), "gui.menu.selftest_hint")
+        )
         self.help_menu = help_menu
         self.root.configure(menu=menubar)
 
     # ---------- UI construction ----------
-
-    def _build_connection_bar(self) -> None:
-        bar = ttk.LabelFrame(self.root, text="HAP")
-        bar.pack(fill="x", padx=10, pady=(10, 4))
-        ip_lbl = ttk.Label(bar)
-        ip_lbl.grid(row=0, column=0, padx=(8, 4), pady=6, sticky="w")
-        self._reg(ip_lbl, "gui.lbl.ip")
-        ttk.Entry(bar, textvariable=self.host_var, width=18).grid(
-            row=0, column=1, pady=6, sticky="w"
-        )
-        mac_lbl = ttk.Label(bar)
-        mac_lbl.grid(row=0, column=2, padx=(12, 4), pady=6, sticky="w")
-        self._reg(mac_lbl, "gui.lbl.mac")
-        ttk.Entry(bar, textvariable=self.mac_var, width=20).grid(
-            row=0, column=3, pady=6, sticky="w"
-        )
-
-        btns = ttk.Frame(bar)
-        btns.grid(row=0, column=4, padx=8, sticky="e")
-        bar.columnconfigure(4, weight=1)
-        self.conn_dot = ttk.Label(btns, text="●", foreground="#888")
-        self.conn_dot.pack(side="left", padx=(0, 8))
-        for key, cmd in (
-            ("gui.conn.autodetect", self.on_autodetect),
-            ("gui.conn.check", self.on_check),
-            ("gui.conn.wake", self.on_wake),
-            ("gui.conn.save", self.on_save_config),
-        ):
-            b = ttk.Button(btns, command=cmd)
-            b.pack(side="left", padx=3)
-            self._reg(b, key)
-            self._action_widgets.append(b)
-        # Appears after a Check that finds fixable Windows SMB problems. Managed on its own
-        # (not in _action_widgets) so it stays disabled until there is actually something to fix.
-        self.fix_btn = ttk.Button(btns, command=self.on_fix, state="disabled")
-        self.fix_btn.pack(side="left", padx=3)
-        self._reg(self.fix_btn, "gui.conn.fix")
 
     def _build_footer(self) -> None:
         footer = ttk.Frame(self.root)
@@ -317,12 +321,127 @@ class App:
 
     def _build_tabs(self) -> None:
         nb = ttk.Notebook(self.root)
-        nb.pack(fill="both", expand=True, padx=10, pady=4)
-        self._build_transfer_tab(nb)
-        self._build_validate_tab(nb)
+        nb.pack(fill="both", expand=True, padx=10, pady=(10, 4))
+        self.notebook = nb
+        self._tab_frames: dict[str, ttk.Frame] = {}
+        self._build_player_tab(nb)
+        music = ttk.Frame(nb)
+        nb.add(music, text="Music")
+        self._reg_tab(nb, music, "gui.tab.music")
+        self._tab_frames["music"] = music
+        inner = ttk.Notebook(music)
+        inner.pack(fill="both", expand=True, padx=4, pady=4)
+        self.music_notebook = inner
+        self._build_transfer_tab(inner)
+        self._build_validate_tab(inner)
+        self._build_diff_tab(inner)
         self._build_covers_tab(nb)
-        self._build_diff_tab(nb)
+        self._build_spotify_tab(nb)
         self._build_fix_tab(nb)
+
+    def show_tab(self, name: str) -> None:
+        frame = self._tab_frames.get(name)
+        if frame is not None:
+            self.notebook.select(frame)
+
+    def _build_player_tab(self, nb: ttk.Notebook) -> None:
+        """Find the player, see that it answers, wake it, and start the phone remote."""
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="Player")
+        self._reg_tab(nb, tab, "gui.tab.player")
+        self._tab_frames["player"] = tab
+
+        bar = ttk.LabelFrame(tab)
+        self._reg(bar, "gui.player.box")
+        bar.pack(fill="x", padx=8, pady=(8, 4))
+        ip_lbl = ttk.Label(bar)
+        ip_lbl.grid(row=0, column=0, padx=(8, 4), pady=6, sticky="w")
+        self._reg(ip_lbl, "gui.lbl.ip")
+        self.host_entry = ttk.Entry(bar, textvariable=self.host_var, width=18)
+        self.host_entry.grid(row=0, column=1, pady=6, sticky="w")
+        mac_lbl = ttk.Label(bar)
+        mac_lbl.grid(row=0, column=2, padx=(12, 4), pady=6, sticky="w")
+        self._reg(mac_lbl, "gui.lbl.mac")
+        ttk.Entry(bar, textvariable=self.mac_var, width=20).grid(
+            row=0, column=3, pady=6, sticky="w"
+        )
+        self.conn_dot = ttk.Label(bar, text="●", foreground="#888")
+        self.conn_dot.grid(row=0, column=4, padx=8)
+
+        btns = ttk.Frame(bar)
+        btns.grid(row=1, column=0, columnspan=6, sticky="w", padx=4, pady=(0, 6))
+        for key, cmd in (
+            ("gui.conn.autodetect", self.on_autodetect),
+            ("gui.conn.check", self.on_check),
+            ("gui.conn.wake", self.on_wake),
+            ("gui.conn.save", self.on_save_config),
+        ):
+            b = ttk.Button(btns, command=cmd)
+            b.pack(side="left", padx=3)
+            self._reg(b, key)
+            self._action_widgets.append(b)
+            if key == "gui.conn.autodetect":
+                self.find_btn = b
+        # Appears after a Check that finds fixable Windows SMB problems. Managed on its own
+        # (not in _action_widgets) so it stays disabled until there is actually something to fix.
+        self.fix_btn = ttk.Button(btns, command=self.on_fix, state="disabled")
+        self.fix_btn.pack(side="left", padx=3)
+        self._reg(self.fix_btn, "gui.conn.fix")
+        self._tip(btns, "gui.player.tip").pack(side="left", padx=6)
+
+        self.find_progress = ttk.Progressbar(tab, mode="determinate")
+        self.find_progress.pack(fill="x", padx=8, pady=(4, 0))
+        ttk.Label(tab, textvariable=self.status_var).pack(anchor="w", padx=8)
+        ttk.Label(tab, textvariable=self.player_info_var, font=("TkDefaultFont", 11, "bold")).pack(
+            anchor="w", padx=8, pady=(2, 0)
+        )
+        # The plain sentence shown when the player was not found.
+        self.not_found_lbl = ttk.Label(tab, foreground="#b8433e", justify="left", wraplength=820)
+
+        remote = ttk.LabelFrame(tab)
+        self._reg(remote, "gui.remote.box")
+        remote.pack(fill="x", padx=8, pady=6)
+        row = ttk.Frame(remote)
+        row.pack(fill="x", padx=4, pady=4)
+        self.remote_btn = ttk.Button(row, command=self.on_remote)
+        self._reg(self.remote_btn, "gui.remote.start")
+        self.remote_btn.pack(side="left")
+        self.remote_open_btn = ttk.Button(row, command=self.on_remote_open, state="disabled")
+        self._reg(self.remote_open_btn, "gui.remote.open")
+        self.remote_open_btn.pack(side="left", padx=6)
+        self._tip(row, "gui.remote.tip").pack(side="left")
+        ttk.Label(remote, textvariable=self.remote_var, justify="left").pack(
+            anchor="w", padx=6, pady=(0, 4)
+        )
+        self.player_log = self._make_log(tab)
+
+    def _build_spotify_tab(self, nb: ttk.Notebook) -> None:
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="Spotify")
+        self._reg_tab(nb, tab, "gui.tab.spotify")
+        self._tab_frames["spotify"] = tab
+        self.spotify = hap_list_gui.SpotifyTab(
+            tab,
+            root=self.root,
+            host_var=self.host_var,
+            lang=self.lang,
+            config_path=CONFIG_PATH,
+            show_player=lambda: self.show_tab("player"),
+        )
+
+    def open_file(self, path: str | Path) -> bool:
+        """A list file handed to the program (dropped on its icon): the Spotify tab takes it."""
+        p = Path(path)
+        if p.suffix.lower() not in hap_list_gui.LIST_SUFFIXES or not p.is_file():
+            return False
+        self.spotify.load_list(p)
+        self.show_tab("spotify")
+        return True
+
+    def _on_open_documents(self, *paths) -> None:
+        for path in paths:
+            if self.open_file(path):
+                break
 
     #: The Covers tab's columns, after the tick box.
     COVER_COLUMNS = ("folder", "artist", "album", "result")
@@ -333,6 +452,7 @@ class App:
         tab = ttk.Frame(nb)
         nb.add(tab, text="Covers")
         self._reg_tab(nb, tab, "gui.tab.covers")
+        self._tab_frames["covers"] = tab
         help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=820)
         self._reg(help_lbl, "gui.covers.help")
         help_lbl.pack(anchor="w", padx=8, pady=(8, 2))
@@ -429,7 +549,6 @@ class App:
 
         self.progress = ttk.Progressbar(tab, mode="determinate")
         self.progress.pack(fill="x", padx=8)
-        self.status_var = tk.StringVar(value=self._T("gui.status.ready"))
         ttk.Label(tab, textvariable=self.status_var).pack(anchor="w", padx=8, pady=(2, 4))
         self.transfer_log = self._make_log(tab)
 
@@ -500,8 +619,9 @@ class App:
         rather than failing silently.
         """
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Fix")
+        nb.add(tab, text="Repairs")
         self._reg_tab(nb, tab, "gui.tab.fix")
+        self._tab_frames["repairs"] = tab
 
         row = ttk.Frame(tab)
         row.pack(fill="x", padx=8, pady=8)
@@ -971,6 +1091,12 @@ class App:
             self._findings = d["findings"]
             if not self.busy:
                 self.fix_btn.configure(state="normal" if self._has_fixes else "disabled")
+        elif tag == "findprog":
+            self.find_progress.configure(maximum=max(1, d["total"]), value=d["done"])
+        elif tag == "notfound":
+            self._show_not_found(d["text"])
+        elif tag == "player":
+            self.player_info_var.set(d["text"])
         elif tag == "fill":
             if d.get("ip"):
                 self.host_var.set(d["ip"])
@@ -985,6 +1111,7 @@ class App:
             self._set_busy(False)
             self.progress.stop()  # halt any pulse animation
             self.progress.configure(mode="determinate", value=0)
+            self.find_progress.configure(value=0)
         elif tag == "update":
             self._bg_jobs = max(0, self._bg_jobs - 1)
             self._on_update_status(d["status"], d["interactive"])
@@ -996,6 +1123,16 @@ class App:
             )
         elif tag == "covers_report":
             self._show_cover_report(d["report"])
+
+    def _show_not_found(self, text: str) -> None:
+        """The plain sentence under the address box; gone when there is nothing to say."""
+        self.not_found_lbl.configure(text=text)
+        if text and not self.not_found_lbl.winfo_manager():
+            self.not_found_lbl.pack(anchor="w", padx=8, pady=(2, 0), after=self.find_progress)
+            self.player_info_var.set("")
+            self.host_entry.focus_set()
+        elif not text and self.not_found_lbl.winfo_manager():
+            self.not_found_lbl.pack_forget()
 
     def _set_busy(self, busy: bool) -> None:
         for w in self._action_widgets:
@@ -1084,54 +1221,79 @@ class App:
 
     def _on_close(self) -> None:
         self._persist()
+        self.spotify.save()
+        self._stop_remote()
         self.root.destroy()
 
     def on_autodetect(self) -> None:
-        """Find the HAP on the LAN and fill IP + MAC.
+        """Find the HAP on the LAN and fill IP + MAC ("Find the player").
 
-        `discover.find_hap` scans every local /24 for an open ScalarWebAPI port
-        and confirms each candidate with getSystemInformation (which also yields
-        the MAC; ARP is the fallback). The HAP must be awake and on the same
-        network (click Wake first if it's asleep).
+        `discover.find_hap` asks the address in the box first (the last one that
+        worked), then sweeps every real local /24 for the API port, twice if
+        need be, and confirms each candidate with getSystemInformation (which
+        also yields the MAC; ARP is the fallback). The address found is saved
+        at once, so the next start begins with it.
         """
+        last = self.host_var.get().strip()
 
         def job():
+            self._emit("notfound", text="")
             prefixes = discover.local_subnet_prefixes()
-            if not prefixes:
-                self._emit("error", msg=self._T("gui.log.net.no_interface"))
+            if not prefixes and not last:
+                self._emit("notfound", text=self._T("gui.player.not_found"))
+                self._log_t("gui.log.net.no_interface")
                 return
             self._status_t("gui.conn.detecting")
+            if last:
+                self._log_t("gui.log.net.trying_last", ip=last)
             self._log_t(
                 "gui.log.net.scanning",
                 port=API_PORT,
-                subnets=", ".join(p + "0/24" for p in prefixes),
+                subnets=", ".join(p + "0/24" for p in prefixes) or "—",
             )
+
+            def progress(done: int, total: int) -> None:
+                self._emit("findprog", done=done, total=total)
+                self._status_t("gui.conn.progress", done=done, total=total)
+
             scan = discover.find_hap(
                 prefixes=prefixes,
+                last_known=last,
+                on_progress=progress,
                 on_candidates=lambda hosts: self._log_t(
                     "gui.log.net.candidates", hosts=", ".join(hosts)
                 ),
             )
-            if not scan.candidates:
-                self._status_t("gui.conn.not_found")
-                self._log_t("gui.log.net.no_answer", port=API_PORT)
-                return
             found = scan.found
             if found is None:
+                self._emit("conn", ok=False)
                 self._status_t("gui.conn.not_found")
-                self._log_t("gui.log.net.not_a_hap")
+                if scan.blocked:
+                    sentence = self._T("gui.player.blocked_mac")
+                else:
+                    sentence = self._T("gui.player.not_found")
+                    key = "gui.log.net.not_a_hap" if scan.candidates else "gui.log.net.no_answer"
+                    self._log_t(key, port=API_PORT)
+                self._emit("notfound", text=sentence)
+                self._emit("log", line=sentence)
                 return
             self._emit("fill", ip=found.ip, mac=found.mac)
             self._emit("conn", ok=True)
+            with contextlib.suppress(OSError):
+                hap_settings.remember_player(CONFIG_PATH, found.ip, found.mac)
             summary = self._T("gui.log.net.detected", model=found.model, ip=found.ip) + (
                 self._T("gui.log.net.mac", mac=found.mac)
                 if found.mac
                 else self._T("gui.log.net.no_mac")
             )
             self._emit("status", text=summary)
-            self._emit("log", line=summary + "  —  " + self._T("gui.log.net.save_hint"))
+            self._emit("player", text=self._T("gui.player.found", model=found.model, ip=found.ip))
+            self._emit("log", line=summary + "  —  " + self._T("gui.log.net.remembered"))
 
-        self._run_async(job, self.transfer_log)
+        self._run_async(job, self.player_log)
+
+    #: "Find the player" under its Player-tab name.
+    on_find = on_autodetect
 
     def on_check(self) -> None:
         if not self._need_host():
@@ -1153,7 +1315,7 @@ class App:
                 self._log_t("gui.log.check.fixable", n=s["fixable"])
             self._emit("fixstate", has=bool(s["fixable"]), findings=findings)
 
-        self._run_async(job, self.transfer_log)
+        self._run_async(job, self.player_log)
 
     def on_fix(self) -> None:
         if self.busy or not self._has_fixes:
@@ -1182,7 +1344,7 @@ class App:
             if not s["fixable"]:
                 self._log_t("gui.log.fix.resolved")
 
-        self._run_async(job, self.transfer_log)
+        self._run_async(job, self.player_log)
 
     def on_wake(self) -> None:
         mac = self.mac_var.get().strip()
@@ -1194,7 +1356,7 @@ class App:
             except ValueError as e:
                 self._emit("error", msg=str(e))
 
-        self._run_async(job, self.transfer_log)
+        self._run_async(job, self.player_log)
 
     # ---------- updates ----------
 
@@ -1252,16 +1414,52 @@ class App:
             self.status_var.set(self._T("gui.update.checking"))
         self._start_update_check(interactive=True)
 
-    def on_hap_list(self) -> None:
-        """Open HAP List, the separate app that rebuilds streaming lists on the player."""
-        cmd = hap_list_command()
-        if cmd is None:
-            webbrowser.open(HAP_LIST_URL)
+    # ---------- the phone remote ----------
+
+    def _remote_urls(self, port: int) -> tuple[str, str]:
+        """(this computer's address for the remote, the phone's)."""
+        lan = discover.primary_lan_ip() or "127.0.0.1"
+        return f"http://127.0.0.1:{port}/", f"http://{lan}:{port}/"
+
+    def on_remote(self) -> None:
+        """Start the web remote for the player, or stop it."""
+        if self._remote is not None:
+            self._stop_remote()
             return
+        if not self._need_host():
+            return
+        import webui
+
         try:
-            subprocess.Popen(cmd, cwd=str(_APP_DIR))  # noqa: S603 - our own program
-        except OSError:
-            webbrowser.open(HAP_LIST_URL)
+            server, thread = webui.start_server(self.host_var.get().strip())
+        except OSError as e:
+            messagebox.showerror(self._T("gui.app_title"), self._T("gui.remote.failed", err=e))
+            return
+        self._remote = (server, thread)
+        here, phone = self._remote_urls(server.server_address[1])
+        self.remote_var.set(self._T("gui.remote.running", here=here, phone=phone))
+        self.remote_btn.configure(text=self._T("gui.remote.stop"))
+        self.remote_open_btn.configure(state="normal")
+
+    def on_remote_open(self) -> None:
+        if self._remote is not None:
+            webbrowser.open(self._remote_urls(self._remote[0].server_address[1])[0])
+
+    def _stop_remote(self) -> None:
+        if self._remote is None:
+            return
+        server, _thread = self._remote
+        self._remote = None
+        with contextlib.suppress(Exception):
+            server.shutdown()
+            server.server_close()
+        self.remote_var.set("")
+        with contextlib.suppress(tk.TclError):
+            self.remote_btn.configure(text=self._T("gui.remote.start"))
+            self.remote_open_btn.configure(state="disabled")
+
+    def on_selftest_hint(self) -> None:
+        self._info("gui.selftest.hint", path=CONFIG_PATH.parent)
 
     def on_about(self) -> None:
         self._info("gui.about.text", version=hap_update.VERSION, url=GITHUB_URL)
@@ -1273,6 +1471,10 @@ class App:
             return
         version = status.latest.version
         kind = hap_update.install_kind()
+        if kind == "frozen" and not SELF_REPLACING_EXE:
+            # A signed .app cannot replace itself: the release page has the new one.
+            webbrowser.open(status.latest.url or RELEASES_URL)
+            return
         confirm = "gui.update.confirm_exe" if kind == "frozen" else "gui.update.confirm_source"
         if not messagebox.askyesno(self._T("gui.app_title"), self._T(confirm, version=version)):
             return
@@ -1827,16 +2029,12 @@ class App:
         self.root.mainloop()
 
 
-def main() -> int:
-    app = App()
-    if os.environ.get("HAP_GUI_SMOKE"):  # headless construction check — build, render once, exit
-        app.root.withdraw()
-        app.root.update()
-        app.root.destroy()
-        print("smoke OK")
-        return 0
-    app.run()
-    return 0
+def main(argv: list[str] | None = None) -> int:
+    """HAP Sync's old entry point: HAP Manager, opened on the Music tab."""
+    import hap_manager
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    return hap_manager.main(["--tab", "music", *args])
 
 
 if __name__ == "__main__":

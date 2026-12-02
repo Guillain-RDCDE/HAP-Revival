@@ -50,6 +50,7 @@ Not here:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import threading
@@ -866,6 +867,41 @@ def build_parser() -> argparse.ArgumentParser:
         f"(default {hap_notify.DEFAULT_LISTEN_PORT}).",
     )
     return parser
+
+
+def start_server(
+    ip: str,
+    *,
+    bind: str = "0.0.0.0",  # noqa: S104 - the point is that a phone on the LAN can reach it
+    port: int = DEFAULT_HTTP_PORT,
+    tries: int = 10,
+    push: bool = True,
+) -> tuple[ThreadingHTTPServer, threading.Thread]:
+    """Serve the web remote for `ip` on a background thread (HAP Manager's Player tab).
+
+    Takes the first free port from `port` on, up to `tries` ports. The caller
+    stops it with `server.shutdown(); server.server_close()`. Nothing is asked
+    of the player until a browser opens the page.
+    """
+    HAPHandler.hap = HAP(ip)
+    HAPHandler.library = hap_library.Library(ip)
+    HARVEST.load_cached(ip)
+    HAPHandler.push = None
+    if push:
+        with contextlib.suppress(OSError):
+            HAPHandler.push = PushWatcher(ip)
+            HAPHandler.push.start()
+    last: OSError | None = None
+    for candidate in range(port, port + max(1, tries)):
+        try:
+            server = ThreadingHTTPServer((bind, candidate), HAPHandler)
+        except OSError as e:
+            last = e
+            continue
+        thread = threading.Thread(target=server.serve_forever, daemon=True, name="webui")
+        thread.start()
+        return server, thread
+    raise OSError(f"no free port from {port} to {port + tries - 1}: {last}")
 
 
 def main(argv: list[str] | None = None) -> int:

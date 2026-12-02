@@ -23,8 +23,10 @@ wheels/
 venv/
 ENV/
 
-# PyInstaller (HapSync.exe build artifact; build/ and dist/ are already ignored above)
+# PyInstaller: generated specs are build artifacts (build/ and dist/ are ignored above);
+# HAP Manager's own spec is source.
 *.spec
+!tools/HAPManager.spec
 
 # IDEs
 .vscode/

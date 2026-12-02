@@ -3,7 +3,8 @@
 One version number, and one way to find out whether a newer one exists.
 
 Every tool in this repository shares `VERSION`. The GitHub release that
-carries `HapSync.exe` is tagged `hap-sync-v<VERSION>`, and this module asks
+carries `HAPManager.exe` is tagged `hap-sync-v<VERSION>` (the tag kept HAP Sync's
+name so copies installed before HAP Manager still find it), and this module asks
 GitHub's releases API for the latest one, compares, and remembers the answer
 for a day under `~/.hap-revival/update-check.json` so a tool run twice in a
 row makes one request, not two. Setting `HAP_NO_UPDATE_CHECK=1` turns the
@@ -11,7 +12,7 @@ whole thing off (the test suite does, so no test ever touches the network).
 
 Applying the update depends on how the tool was installed:
 
-- **frozen** (`HapSync.exe` built by PyInstaller): the new exe is downloaded
+- **frozen** (`HAPManager.exe` built by PyInstaller): the new exe is downloaded
   next to the running one, its SHA-256 is checked against what GitHub
   published for the asset, and the two files are swapped by rename (Windows
   lets a running exe be renamed, not overwritten). The new exe is started and
@@ -70,7 +71,10 @@ VERSION = "0.6.0"
 REPO = "Guillain-RDCDE/HAP-Revival"
 #: Release tags are `hap-sync-v<VERSION>`: the exe is what most people download.
 TAG_PREFIX = "hap-sync-v"
-EXE_NAME = "HapSync.exe"
+EXE_NAME = "HAPManager.exe"
+#: What the exe was called before HAP Manager. A release also carries the new exe
+#: under this name, so a HapSync.exe that updates itself becomes HAP Manager.
+LEGACY_EXE_NAME = "HapSync.exe"
 SUMS_NAME = "SHA256SUMS.txt"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -395,7 +399,7 @@ class Result:
 
 
 def install_kind(root: Path | None = None) -> str:
-    """``frozen`` for HapSync.exe, ``git`` for a clone, ``source`` for a zip."""
+    """``frozen`` for the built program, ``git`` for a clone, ``source`` for a zip."""
     if getattr(sys, "frozen", False):
         return "frozen"
     base = root or REPO_ROOT
@@ -459,15 +463,18 @@ def update_frozen(
     executable: Path | None = None,
     spawn: Callable[..., object] = subprocess.Popen,
 ) -> Result:
-    """Replace the running HapSync.exe with the release's, verified, and start it."""
+    """Replace the running exe with the release's, verified, and start it.
+
+    The running file keeps its name: a HapSync.exe becomes HAP Manager in place.
+    """
     exe = Path(executable or sys.executable).resolve()
-    asset = release.asset(EXE_NAME)
+    asset = release.asset(EXE_NAME) or release.asset(LEGACY_EXE_NAME)
     if asset is None:
         raise UpdateError(f"release {release.tag} carries no {EXE_NAME}; see {release.url}")
     expected = resolve_sha256(release, asset)
     if not expected:
         raise UpdateError(
-            f"no SHA-256 is published for {EXE_NAME} in {release.tag}; "
+            f"no SHA-256 is published for {asset.name} in {release.tag}; "
             f"refusing to install an unverified file (download it from {release.url})"
         )
     new = exe.with_name(exe.name + ".new")
@@ -484,7 +491,7 @@ def update_frozen(
         spawn([str(exe)], cwd=str(exe.parent), close_fds=True)
     return Result(
         "frozen",
-        f"installed {EXE_NAME} {release.version}",
+        f"installed {asset.name} {release.version}",
         restart=True,
         launched=launch,
         executable=str(exe),
@@ -699,7 +706,7 @@ def build_parser() -> argparse.ArgumentParser:
     app.add_argument(
         "--no-launch",
         action="store_true",
-        help="For HapSync.exe: swap the file but do not start the new one.",
+        help="For the built exe: swap the file but do not start the new one.",
     )
     return parser
 

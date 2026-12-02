@@ -194,8 +194,13 @@ def save_config(
     covers_apply: str | None = None,
 ) -> Path:
     """Write hap_sync.json in the shape `load_config` reads. `covers_apply` (where the
-    covers went last time) is written only when given."""
-    data: dict = {"host": host, "mac": mac, "maps": maps}
+    covers went last time) is written only when given.
+
+    Whatever else the file holds is kept: HAP Manager stores its other tabs'
+    settings (the Spotify tab's, under "spotify") in this same file.
+    """
+    data: dict = read_json_dict(Path(path)) or {}
+    data.update({"host": host, "mac": mac, "maps": maps})
     if covers_apply in COVER_TARGETS:
         data["covers_apply"] = covers_apply
     return write_json(Path(path), data, indent=2)
