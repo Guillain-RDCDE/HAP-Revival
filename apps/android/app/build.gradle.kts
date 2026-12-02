@@ -80,6 +80,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.media)
     implementation(libs.androidx.palette)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.play.app.update)
+    // Play's update library brings an old Fragment; ActivityResult needs 1.3+.
+    implementation(libs.androidx.fragment)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

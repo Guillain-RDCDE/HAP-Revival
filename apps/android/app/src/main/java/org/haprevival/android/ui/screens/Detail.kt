@@ -157,11 +157,11 @@ fun DetailScaffold(
             content()
         }
         Row(
-            Modifier.fillMaxWidth().background(lerp(color, Color.Black, 0.55f).copy(alpha = barAlpha)).statusBarsPadding().height(56.dp),
+            Modifier.fillMaxWidth().background(lerp(color, Hap.Background, 0.7f).copy(alpha = barAlpha)).statusBarsPadding().height(56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { actions.back() }, modifier = Modifier.padding(start = 4.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.3f * (1 - barAlpha)))) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_back), tint = Color.White)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_back), tint = if (barAlpha > 0.5f) Hap.OnSurface else Color.White)
             }
             Text(
                 title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -225,7 +225,7 @@ fun LazyListScope.trackItems(
 @Composable
 private fun Meta(text: String, centered: Boolean = false) {
     Text(
-        text, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 2,
+        text, style = MaterialTheme.typography.bodySmall, color = Hap.OnSurface.copy(alpha = 0.72f), maxLines = 2,
         textAlign = if (centered) TextAlign.Center else TextAlign.Start, modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -298,14 +298,29 @@ fun ArtistScreen(dest: Dest.Artist, bottomPadding: Dp) {
         (fetched + fromCatalog).distinctBy { it.id }
     }
     val list = (albums as? Load.Ready)?.value.orEmpty()
-    val coverId = catalog?.coverByArtist?.get(HapText.fold(dest.name)) ?: list.firstOrNull()?.coverId
+    val songs = load(artistId) { if (artistId > 0) app.library.artistTracks(artistId) else emptyList() }
+    val allSongs = (songs as? Load.Ready)?.value.orEmpty()
+    val snap by app.session.playing.collectAsState()
+    // The artist's picture: their most played album, else their first.
+    val coverId = allSongs.filter { it.coverId != null }.maxByOrNull { it.plays }?.takeIf { it.plays > 0 }?.coverId
+        ?: catalog?.coverByArtist?.get(HapText.fold(dest.name)) ?: list.firstOrNull { it.coverId != null }?.coverId
     val color = rememberCoverColor(coverUrl(coverId), Hap.SurfaceHighest)
     DetailScaffold(dest.name, color, bottomPadding, header = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Cover(coverUrl(coverId), dest.name, Modifier.size(200.dp).shadow(24.dp, CircleShape), CircleShape, sizePx = 720, icon = Icons.Rounded.Person)
+            Cover(coverUrl(coverId), dest.name, Modifier.size(200.dp).shadow(24.dp, CircleShape), CircleShape, sizePx = 1400, icon = Icons.Rounded.Person)
             Spacer(Modifier.height(18.dp))
             Text(dest.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            if (list.isNotEmpty()) Meta(pluralStringResource(R.plurals.n_albums, list.size, list.size), centered = true)
+            val meta = listOfNotNull(
+                list.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_albums, it, it) },
+                allSongs.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_tracks, it, it) },
+            ).joinToString(" · ")
+            if (meta.isNotEmpty()) Meta(meta, centered = true)
+            if (allSongs.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    PlayFab { allSongs.firstOrNull { it.playable }?.let { actions.playList(allSongs, it) } }
+                }
+            }
             Spacer(Modifier.height(16.dp))
         }
     }) {
@@ -313,19 +328,23 @@ fun ArtistScreen(dest: Dest.Artist, bottomPadding: Dp) {
             Load.Loading -> item { LoadingRow() }
             is Load.Failed -> item { FailedRow(albums.error) }
             is Load.Ready -> {
-                list.sortedByDescending { it.year }.chunked(2).forEach { pair ->
-                    item(key = pair.joinToString { it.id.toString() }) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            pair.forEach { a ->
-                                Box(Modifier.weight(1f)) {
-                                    AlbumCard(a, { actions.open(Dest.Album(a.id, a.name, a.artist, a.coverId)) }, width = null, subtitle = a.year)
-                                }
-                            }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (list.isNotEmpty()) {
+                    item(key = "albums") {
+                        org.haprevival.android.ui.components.SectionHeader(stringResource(R.string.chip_albums))
+                        org.haprevival.android.ui.components.Shelf(list.sortedByDescending { it.year }, { it.id }) { a ->
+                            AlbumCard(a, { actions.open(Dest.Album(a.id, a.name, a.artist, a.coverId)) }, subtitle = a.year)
                         }
                     }
                 }
             }
+        }
+        if (allSongs.isNotEmpty()) {
+            item(key = "songs") { org.haprevival.android.ui.components.SectionHeader(stringResource(R.string.artist_all_tracks)) }
+            displayedTracks(
+                songs, org.haprevival.android.data.ListDisplay.BY_ALBUM_WITH_TRACKS, { id -> catalog?.albums?.firstOrNull { it.id == id } },
+                snap.np.trackId, snap.np.isPlaying, onPlay = { actions.playList(allSongs, it) }, onMore = actions::trackMenu,
+                onOpenAlbum = { openAlbum(actions::open, it) },
+            )
         }
     }
 }
@@ -354,7 +373,9 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
     val name = playlistDisplayName(playlist)
     var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val color = lerp(Hap.Placeholders[Math.floorMod(name.hashCode(), Hap.Placeholders.size)], Hap.Gold, 0.15f)
+    var display by rememberListDisplay("playlist:${dest.id}")
+    val firstCover = list.firstOrNull { it.coverId != null }?.coverId
+    val color = rememberCoverColor(coverUrl(firstCover), lerp(Hap.Tile, Hap.Gold, 0.15f))
     DetailScaffold(name, color, bottomPadding, header = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Mosaic(list, playlist, Modifier.size(220.dp).shadow(24.dp, RoundedCornerShape(8.dp)))
@@ -368,6 +389,7 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
                 ).joinToString(" · ").let { if (list.isNotEmpty()) it + " · " + formatLength(list.sumOf { t -> t.durationSec }) else it },
             )
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ListDisplayToggle(display, { display = it })
                 Spacer(Modifier.weight(1f))
                 if (!playlist.automatic) {
                     IconButton(onClick = { confirmDelete = true }) {
@@ -385,7 +407,13 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
             }
         }
     }) {
-        if (editable && loaded != null) {
+        if (display != org.haprevival.android.data.ListDisplay.BY_TRACK) {
+            displayedTracks(
+                if (loaded != null) Load.Ready(list) else tracks, display, { id -> catalog?.albums?.firstOrNull { it.id == id } },
+                snap.np.trackId, snap.np.isPlaying, onPlay = { actions.playList(list, it) }, onMore = actions::trackMenu,
+                onOpenAlbum = { openAlbum(actions::open, it) },
+            )
+        } else if (editable && loaded != null) {
             if (tracks is Load.Failed) item { FailedRow(tracks.error) }
             editableTrackItems(
                 edits, busy = job != null, currentId = snap.np.trackId, playing = snap.np.isPlaying,
@@ -560,18 +588,22 @@ fun LazyListScope.editableTrackItems(
     }
 }
 
-/** Four covers from a playlist, or its gradient tile when it has fewer. */
+/** Four album covers of a playlist in a 2×2 mosaic; one cover when it has fewer albums; its tile when none. */
 @Composable
 fun Mosaic(tracks: List<Track>, playlist: Playlist, modifier: Modifier) {
     val covers = tracks.mapNotNull { it.coverId }.distinct().take(4)
-    if (covers.size < 4) {
+    if (covers.isEmpty()) {
         PlaylistTile(playlist, modifier, RoundedCornerShape(8.dp))
+        return
+    }
+    if (covers.size < 4) {
+        Cover(coverUrl(covers.first()), playlist.name, modifier, RoundedCornerShape(8.dp), sizePx = 400)
         return
     }
     Column(modifier.clip(RoundedCornerShape(8.dp))) {
         covers.chunked(2).forEach { row ->
             Row(Modifier.weight(1f)) {
-                row.forEach { id -> Cover(coverUrl(id), id, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp), sizePx = 360) }
+                row.forEach { id -> Cover(coverUrl(id), id, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp), sizePx = 180) }
             }
         }
     }
@@ -587,19 +619,26 @@ fun FavoritesScreen(bottomPadding: Dp) {
     val home by app.library.home.collectAsState()
     val tracks = if (home.loaded) Load.Ready(home.favorites) else load("favs") { app.library.favorites() }
     val count = (tracks as? Load.Ready)?.value?.size ?: 0
-    DetailScaffold(stringResource(R.string.chip_favorites), Color(0xFF6A3FD0), bottomPadding, header = {
+    val catalog by app.library.catalog.collectAsState()
+    var display by rememberListDisplay("favourites")
+    DetailScaffold(stringResource(R.string.chip_favorites), lerp(Hap.Tile, Hap.Gold, 0.25f), bottomPadding, header = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             FavoritesTile(Modifier.size(200.dp).shadow(24.dp, RoundedCornerShape(8.dp)), RoundedCornerShape(8.dp))
             Spacer(Modifier.height(20.dp))
             Text(stringResource(R.string.shelf_favorites), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.fillMaxWidth())
             Meta(pluralStringResource(R.plurals.n_tracks, count, count))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ListDisplayToggle(display, { display = it })
                 Spacer(Modifier.weight(1f))
-                PlayFab { (tracks as? Load.Ready)?.value?.firstOrNull()?.let { actions.play(it) } }
+                PlayFab { (tracks as? Load.Ready)?.value?.let { l -> l.firstOrNull { it.playable }?.let { actions.playList(l, it) } } }
             }
         }
     }) {
-        trackItems(tracks, Leading.COVER, showArtist = true, onPlay = actions::play, onMore = actions::trackMenu, currentId = snap.np.trackId, playing = snap.np.isPlaying)
+        val all = (tracks as? Load.Ready)?.value.orEmpty()
+        displayedTracks(
+            tracks, display, { id -> catalog?.albums?.firstOrNull { it.id == id } }, snap.np.trackId, snap.np.isPlaying,
+            onPlay = { actions.playList(all, it) }, onMore = actions::trackMenu, onOpenAlbum = { openAlbum(actions::open, it) },
+        )
     }
 }
 
@@ -618,21 +657,32 @@ fun CategoryScreen(dest: Dest.Category, bottomPadding: Dp) {
     }
     val tracks = load(dest.kind, catalog?.tracks?.size) {
         if (dest.kind == Dest.Category.Kind.HI_RES) {
-            val all = (catalog?.tracks.orEmpty() + app.library.knownTracks() + app.library.favorites()).distinctBy { it.id }
-            all.filter { it.format?.isHiRes == true }.take(500)
+            app.library.hiResTracks().ifEmpty {
+                val all = (catalog?.tracks.orEmpty() + app.library.knownTracks() + app.library.favorites()).distinctBy { it.id }
+                all.filter { it.format?.isHiRes == true }.take(500)
+            }
         } else {
             app.library.playlistTracks(playlistId)
         }
     }
     val title = stringResource(titleRes)
-    val color = Hap.Tiles[dest.kind.ordinal % Hap.Tiles.size]
+    val color = lerp(Hap.Tiles[dest.kind.ordinal % Hap.Tiles.size], Hap.Gold, 0.18f)
+    var display by rememberListDisplay("category:${dest.kind}")
+    val all = (tracks as? Load.Ready)?.value.orEmpty()
     DetailScaffold(title, color, bottomPadding, header = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.headlineLarge)
-            val n = (tracks as? Load.Ready)?.value?.size ?: 0
-            if (n > 0) Meta(pluralStringResource(R.plurals.n_tracks, n, n))
+            if (all.isNotEmpty()) Meta(pluralStringResource(R.plurals.n_tracks, all.size, all.size))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ListDisplayToggle(display, { display = it })
+                Spacer(Modifier.weight(1f))
+                if (all.isNotEmpty()) PlayFab { all.firstOrNull { it.playable }?.let { actions.playList(all, it) } }
+            }
         }
     }) {
-        trackItems(tracks, Leading.COVER, showArtist = true, onPlay = actions::play, onMore = actions::trackMenu, currentId = snap.np.trackId, playing = snap.np.isPlaying)
+        displayedTracks(
+            tracks, display, { id -> catalog?.albums?.firstOrNull { it.id == id } }, snap.np.trackId, snap.np.isPlaying,
+            onPlay = { actions.playList(all, it) }, onMore = actions::trackMenu, onOpenAlbum = { openAlbum(actions::open, it) },
+        )
     }
 }

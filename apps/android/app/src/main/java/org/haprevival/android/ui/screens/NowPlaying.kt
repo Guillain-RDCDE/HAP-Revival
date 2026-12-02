@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -91,7 +92,8 @@ import org.haprevival.android.ui.components.ProgressLine
 import org.haprevival.android.ui.components.SeekBar
 import org.haprevival.android.ui.components.SleepTimerPicker
 import org.haprevival.android.ui.components.SoundSettingsList
-import org.haprevival.android.ui.components.VolumeControl
+import org.haprevival.android.ui.components.VolumeSteps
+import org.haprevival.hapkit.PlaybackState
 import org.haprevival.android.ui.components.formatTime
 import org.haprevival.android.ui.components.pressable
 import org.haprevival.android.ui.components.rememberCover
@@ -126,11 +128,15 @@ fun sourceLabel(np: NowPlaying): String = when {
 fun MiniPlayer(modifier: Modifier = Modifier) {
     val session = HapApp.instance.session
     val snap by session.playing.collectAsState()
-    val np = snap.np
-    if (!np.hasMedia) return
+    val fresh by session.fresh.collectAsState()
+    val power by session.power.collectAsState()
+    val standby = power == "standby"
+    // Nothing claims "playing" before the player has answered since the app came back.
+    val np = if (!fresh && snap.np.isPlaying) snap.np.copy(state = PlaybackState.PAUSED) else snap.np
+    if (np.title.isEmpty() && !np.hasMedia && !standby) return
     val actions = LocalActions.current
     val position by rememberPosition(snap, 500)
-    val tint = lerp(nowPlayingColor(np), Color.Black, 0.5f)
+    val tint = lerp(nowPlayingColor(np), Hap.Background, if (Hap.isLight) 0.75f else 0.5f)
     val haptics = LocalHapticFeedback.current
     Box(
         modifier.fillMaxWidth().padding(horizontal = 8.dp).height(60.dp)
@@ -148,7 +154,20 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                 AnimatedContent(np.title, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "miniTitle") { t ->
                     Text(t, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(np.artist, style = MaterialTheme.typography.bodySmall.copy(color = Color.White.copy(alpha = 0.7f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = when {
+                    standby -> stringResource(R.string.standby_title)
+                    !np.hasMedia -> stringResource(R.string.np_last_played) + if (np.artist.isNotEmpty()) " · " + np.artist else ""
+                    else -> np.artist
+                }
+                Text(sub, style = MaterialTheme.typography.bodySmall.copy(color = Hap.OnSurface.copy(alpha = 0.7f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (standby) {
+                androidx.compose.material3.TextButton(onClick = { session.wake() }) {
+                    Icon(Icons.Rounded.PowerSettingsNew, null, tint = Hap.Gold, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.power_wake_button), color = Hap.Gold, style = MaterialTheme.typography.labelLarge)
+                }
+                return@Row
             }
             if (np.isLibraryTrack) {
                 IconButton(onClick = {
@@ -158,7 +177,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     Icon(
                         if (np.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (np.isFavorite) R.string.favorite_remove else R.string.favorite_add),
-                        tint = if (np.isFavorite) Hap.Gold else Color.White,
+                        tint = if (np.isFavorite) Hap.Gold else Hap.OnSurface,
                     )
                 }
             }
@@ -170,13 +189,13 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     Icon(
                         if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         stringResource(if (playing) R.string.cd_pause else R.string.cd_play),
-                        tint = Color.White, modifier = Modifier.size(30.dp),
+                        tint = Hap.OnSurface, modifier = Modifier.size(30.dp),
                     )
                 }
             }
         }
-        val frac = if (np.durationSec > 0) (position / np.durationSec).toFloat() else 0f
-        ProgressLine(frac, Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp))
+        val frac = if (np.durationSec > 0 && np.hasMedia) (position / np.durationSec).toFloat() else 0f
+        if (!standby) ProgressLine(frac, Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp))
     }
 }
 
@@ -192,10 +211,32 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
     val sleep by session.sleep.collectAsState()
     val volume by session.volume.collectAsState()
     val power by session.power.collectAsState()
-    val np = snap.np
-    val actions = LocalActions.current
-    val haptics = LocalHapticFeedback.current
+    val fresh by session.fresh.collectAsState()
     val scope = rememberCoroutineScope()
+    val standby = power == "standby"
+    val np = if (!fresh && snap.np.isPlaying) snap.np.copy(state = PlaybackState.PAUSED) else snap.np
+    val controlsOn = !standby && np.title.isNotEmpty()
+    val actions = LocalActions.current
+    val library = HapApp.instance.library
+    // The names lead somewhere: the title and cover to the album, the artist to the artist.
+    fun goToAlbum() = scope.launch {
+        val (album, _) = library.navigationTargets(np)
+        if (album != null) {
+            onCollapse()
+            actions.open(Dest.Album(album.id, album.name.ifEmpty { np.album }, album.artist, album.coverId))
+        }
+    }
+    fun goToArtist() = scope.launch {
+        val (_, artist) = library.navigationTargets(np)
+        if (artist != null) {
+            onCollapse()
+            actions.open(Dest.Artist(artist.id, artist.name))
+        } else if (np.artist.isNotEmpty()) {
+            onCollapse()
+            actions.open(Dest.Artist(0, np.artist))
+        }
+    }
+    val haptics = LocalHapticFeedback.current
     val artUrl = nowPlayingArtUrl(np)
     val color = nowPlayingColor(np)
     val position by rememberPosition(snap, 100)
@@ -248,10 +289,15 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCollapse) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.cd_collapse), tint = Color.White, modifier = Modifier.size(32.dp))
+                    Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.cd_collapse), tint = Hap.OnSurface, modifier = Modifier.size(32.dp))
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.np_playing_from).uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                Column(Modifier.weight(1f).pressable({ goToAlbum() }, haptic = null), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val label = when {
+                        standby -> R.string.standby_title
+                        np.hasMedia -> R.string.np_playing_from
+                        else -> R.string.np_last_played
+                    }
+                    Text(stringResource(label).uppercase(), style = MaterialTheme.typography.labelSmall, color = Hap.OnSurface.copy(alpha = 0.7f))
                     Text(np.album.ifEmpty { sourceLabel(np) }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
                 IconButton(onClick = {
@@ -261,19 +307,33 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                         if (t != null) actions.trackMenu(t)
                     }
                 }, enabled = np.isLibraryTrack) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.cd_more), tint = if (np.isLibraryTrack) Color.White else Color.Transparent)
+                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.cd_more), tint = if (np.isLibraryTrack) Hap.OnSurface else Color.Transparent)
                 }
             }
 
             Spacer(Modifier.weight(0.6f))
 
-            if (!np.hasMedia) {
+            if (standby || np.title.isEmpty()) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.GraphicEq, null, tint = Hap.Gold, modifier = Modifier.size(64.dp))
+                        Icon(if (standby) Icons.Rounded.PowerSettingsNew else Icons.Rounded.GraphicEq, null, tint = Hap.Gold, modifier = Modifier.size(64.dp))
                         Spacer(Modifier.height(12.dp))
-                        Text(stringResource(if (power == "standby") R.string.np_standby else R.string.np_nothing), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.np_nothing_hint), style = MaterialTheme.typography.bodyMedium, color = Hap.Muted)
+                        Text(stringResource(if (standby) R.string.standby_title else R.string.np_nothing), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                        Text(
+                            stringResource(if (standby) R.string.standby_note else R.string.np_nothing_hint),
+                            style = MaterialTheme.typography.bodyMedium, color = Hap.Muted, textAlign = TextAlign.Center,
+                        )
+                        if (standby) {
+                            Spacer(Modifier.height(18.dp))
+                            androidx.compose.material3.Button(
+                                onClick = { session.wake() },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Hap.Gold, contentColor = Hap.OnGold),
+                            ) {
+                                Icon(Icons.Rounded.PowerSettingsNew, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.power_wake_button))
+                            }
+                        }
                     }
                 }
             } else {
@@ -284,7 +344,8 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 ) { url ->
                     Cover(
                         url, np.album.ifEmpty { np.title },
-                        Modifier.fillMaxSize().shadow(28.dp, RoundedCornerShape(10.dp)), RoundedCornerShape(10.dp), sizePx = 720,
+                        Modifier.fillMaxSize().shadow(28.dp, RoundedCornerShape(10.dp)).pressable({ goToAlbum() }, haptic = null, scaleDown = 0.98f),
+                        RoundedCornerShape(10.dp), sizePx = 1400,
                     )
                 }
             }
@@ -296,18 +357,14 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                     AnimatedContent(np.title, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "title") { t ->
                         Text(
                             t.ifEmpty { " " }, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 4000, repeatDelayMillis = 4000),
+                            modifier = Modifier.pressable({ goToAlbum() }, haptic = null, scaleDown = 1f)
+                                .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 4000, repeatDelayMillis = 4000),
                         )
                     }
                     Text(
-                        np.artist, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.72f), maxLines = 1,
+                        np.artist, style = MaterialTheme.typography.bodyLarge, color = Hap.OnSurface.copy(alpha = 0.72f), maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.pressable({
-                            if (np.artist.isNotEmpty()) {
-                                onCollapse()
-                                actions.open(Dest.Artist(0, np.artist))
-                            }
-                        }, haptic = null),
+                        modifier = Modifier.pressable({ goToArtist() }, haptic = null),
                     )
                 }
                 if (np.isLibraryTrack) {
@@ -319,7 +376,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                         Icon(
                             if (np.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             stringResource(if (np.isFavorite) R.string.favorite_remove else R.string.favorite_add),
-                            tint = if (np.isFavorite) Hap.Gold else Color.White,
+                            tint = if (np.isFavorite) Hap.Gold else Hap.OnSurface,
                             modifier = Modifier.size(28.dp).graphicsLayer { scaleX = heart; scaleY = heart },
                         )
                     }
@@ -332,40 +389,43 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 fraction = if (np.durationSec > 0) (shownPos / np.durationSec).toFloat() else 0f,
                 onDrag = { dragging = it },
                 onCommit = { f -> if (np.durationSec > 0) session.seekTo(f * np.durationSec) },
-                enabled = np.hasMedia && np.durationSec > 0,
+                enabled = controlsOn && np.hasMedia && np.durationSec > 0,
             )
             Row(Modifier.fillMaxWidth()) {
-                Text(formatTime(shownPos), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+                Text(formatTime(shownPos), style = MaterialTheme.typography.labelMedium, color = Hap.OnSurface.copy(alpha = 0.7f))
                 Spacer(Modifier.weight(1f))
-                Text(if (np.durationSec > 0) "-" + formatTime(np.durationSec - shownPos) else "", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+                Text(if (np.durationSec > 0) "-" + formatTime(np.durationSec - shownPos) else "", style = MaterialTheme.typography.labelMedium, color = Hap.OnSurface.copy(alpha = 0.7f))
             }
 
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                IconButton(onClick = { sheet = Sheet.SLEEP }) {
-                    Icon(Icons.Rounded.Bedtime, stringResource(R.string.sleep_title), tint = if (sleep.on) Hap.Gold else Color.White.copy(alpha = 0.8f))
+            Row(
+                Modifier.fillMaxWidth().graphicsLayer { alpha = if (controlsOn) 1f else 0.35f },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(onClick = { sheet = Sheet.SLEEP }, enabled = !standby) {
+                    Icon(Icons.Rounded.Bedtime, stringResource(R.string.sleep_title), tint = if (sleep.on) Hap.Gold else Hap.OnSurface.copy(alpha = 0.8f))
                 }
-                IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); session.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.cd_previous), tint = Color.White, modifier = Modifier.size(40.dp))
+                IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); session.previous() }, enabled = controlsOn, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.cd_previous), tint = Hap.OnSurface, modifier = Modifier.size(40.dp))
                 }
                 Box(
-                    Modifier.size(72.dp).shadow(16.dp, CircleShape).clip(CircleShape).background(Color.White)
-                        .pressable({ session.togglePlayPause() }, scaleDown = 0.92f),
+                    Modifier.size(72.dp).shadow(16.dp, CircleShape).clip(CircleShape).background(Hap.OnSurface)
+                        .pressable({ if (controlsOn) session.togglePlayPause() }, scaleDown = 0.92f),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(np.isPlaying, transitionSpec = { scaleIn(tween(180)) + fadeIn() togetherWith scaleOut(tween(120)) + fadeOut() }, label = "play") { playing ->
                         Icon(
                             if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             stringResource(if (playing) R.string.cd_pause else R.string.cd_play),
-                            tint = Color.Black, modifier = Modifier.size(40.dp),
+                            tint = Hap.Background, modifier = Modifier.size(40.dp),
                         )
                     }
                 }
-                IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); session.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipNext, stringResource(R.string.cd_next), tint = Color.White, modifier = Modifier.size(40.dp))
+                IconButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); session.next() }, enabled = controlsOn, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Rounded.SkipNext, stringResource(R.string.cd_next), tint = Hap.OnSurface, modifier = Modifier.size(40.dp))
                 }
-                IconButton(onClick = { session.refreshSound(); sheet = Sheet.SOUND }) {
-                    Icon(Icons.Rounded.Tune, stringResource(R.string.sound_title), tint = Color.White.copy(alpha = 0.8f))
+                IconButton(onClick = { session.refreshSound(); sheet = Sheet.SOUND }, enabled = !standby) {
+                    Icon(Icons.Rounded.Tune, stringResource(R.string.sound_title), tint = Hap.OnSurface.copy(alpha = 0.8f))
                 }
             }
 
@@ -373,18 +433,16 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FormatBadge(np.format, large = true)
                 if (np.format != null) Spacer(Modifier.width(10.dp))
-                Text(sourceLabel(np), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f), maxLines = 1)
+                Text(sourceLabel(np), style = MaterialTheme.typography.labelMedium, color = Hap.OnSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f), maxLines = 1)
                 if (np.listCount > 1) {
                     Text(
                         stringResource(R.string.np_track_of, (np.listIndex + 1).coerceAtMost(np.listCount), np.listCount),
-                        style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelMedium, color = Hap.OnSurface.copy(alpha = 0.7f),
                     )
                 }
             }
-            if (volume.hasAmp) {
-                Spacer(Modifier.height(6.dp))
-                VolumeControl(volume, session::setVolume, session::toggleMute, Modifier.fillMaxWidth())
-            }
+            Spacer(Modifier.height(4.dp))
+            VolumeSteps(volume, session::stepVolume, session::toggleMute, Modifier.fillMaxWidth(), enabled = !standby)
             Spacer(Modifier.weight(0.35f))
         }
     }

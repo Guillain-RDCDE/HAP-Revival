@@ -162,6 +162,9 @@ data class NowPlaying(
     companion object {
         val EMPTY = NowPlaying(PlaybackState.STOPPED, "STOPPED")
 
+        /** `audio:album?id=N` -> N. */
+        fun albumIdOf(uri: String): Long? = idAfter(uri, "audio:album?id=")
+
         internal fun idAfter(uri: String, prefix: String): Long? =
             if (uri.startsWith(prefix)) uri.removePrefix(prefix).substringBefore('&').toLongOrNull() else null
 

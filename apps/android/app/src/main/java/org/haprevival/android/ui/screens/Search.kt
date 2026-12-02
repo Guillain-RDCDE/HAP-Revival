@@ -209,15 +209,15 @@ private fun BrowseAll(bottomPadding: Dp) {
                     row.forEachIndexed { i, t ->
                         Box(
                             Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(8.dp))
-                                .background(Brush.linearGradient(listOf(t.color, lerp(t.color, Color.Black, 0.35f))))
+                                .background(Brush.linearGradient(listOf(t.color, lerp(t.color, Hap.Background, 0.35f))))
                                 .pressable({ actions.open(t.open) }).padding(12.dp),
                         ) {
-                            Text(stringResource(t.title), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            Text(stringResource(t.title), style = MaterialTheme.typography.titleMedium, color = Hap.OnSurface)
                             val deco = Modifier.align(Alignment.BottomEnd).size(54.dp).rotate(if (i == 0) 22f else -18f)
                             if (t.open == Dest.Favorites) {
                                 FavoritesTile(deco, RoundedCornerShape(4.dp))
                             } else {
-                                Box(deco.clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.16f)))
+                                Box(deco.clip(RoundedCornerShape(4.dp)).background(Hap.OnSurface.copy(alpha = 0.12f)))
                             }
                         }
                     }

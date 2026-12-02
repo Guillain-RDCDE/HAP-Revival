@@ -6,8 +6,8 @@ package org.haprevival.hapkit
  */
 class Hap(
     val endpoint: HapEndpoint,
-    transport: HttpTransport = UrlConnectionTransport(),
-    val gate: HapGate = HapGate(),
+    val transport: HttpTransport = UrlConnectionTransport(),
+    val gate: HapGate = HapGate.shared(endpoint.host, endpoint.port),
     clientId: String = HapClient.DEFAULT_CLIENT_ID,
 ) {
     val client = HapClient(endpoint, transport, gate, clientId)

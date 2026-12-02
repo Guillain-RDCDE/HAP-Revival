@@ -1,5 +1,6 @@
 package org.haprevival.hapkit
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -41,6 +42,8 @@ class PlayerDatabase(
     val directory: File,
     private val opener: SqlOpener,
     private val chunkSize: Int = DEFAULT_CHUNK,
+    /** Where file work runs: the app passes the thread its reader uses, so the two never collide. */
+    private val disk: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val gate get() = client.gate
     private val endpoint get() = client.endpoint
@@ -152,11 +155,11 @@ class PlayerDatabase(
                     val reply = get(url, emptyMap(), Priority.IMAGE, 60_000)
                     if (reply.status != 200) throw HapTransportException("HTTP ${reply.status} on $url", status = reply.status)
                     val history = File(directory, "hdd_history.db")
-                    withContext(Dispatchers.IO) { history.writeBytes(reply.body) }
+                    withContext(disk) { history.writeBytes(reply.body) }
                     out = out.copy(downloadedBytes = out.downloadedBytes + reply.body.size)
                     progress(Stage.Indexing)
                     try {
-                        val (n, albums) = withContext(Dispatchers.IO) { applyDiff(file, history, opener) }
+                        val (n, albums) = withContext(disk) { applyDiff(file, history, opener) }
                         out = out.copy(applied = out.applied + n, changedAlbums = out.changedAlbums + albums, changed = true)
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -210,7 +213,7 @@ class PlayerDatabase(
                             grabbed = false // the file changed size half-way: start again
                         } else {
                             total = range.third
-                            withContext(Dispatchers.IO) {
+                            withContext(disk) {
                                 out.seek(offset)
                                 out.write(reply.body)
                             }
@@ -224,7 +227,7 @@ class PlayerDatabase(
                         if (expected != null && expected != reply.body.size.toLong()) {
                             throw SyncException("got ${reply.body.size} of $expected bytes")
                         }
-                        withContext(Dispatchers.IO) {
+                        withContext(disk) {
                             out.setLength(0)
                             out.write(reply.body)
                         }
@@ -236,18 +239,18 @@ class PlayerDatabase(
                 if (!grabbed) {
                     restarts++
                     if (restarts >= 3) throw SyncException("the file kept changing during the download")
-                    withContext(Dispatchers.IO) { out.setLength(0) }
+                    withContext(disk) { out.setLength(0) }
                     offset = 0; total = null; validator = null
                     continue
                 }
                 progress(Stage.Downloading(offset, total ?: offset))
                 if (reply.body.isEmpty()) break
             }
-            withContext(Dispatchers.IO) { out.setLength(offset) }
+            withContext(disk) { out.setLength(offset) }
         }
         if (total == null || offset != total) throw SyncException("download stopped at $offset bytes")
         progress(Stage.Indexing)
-        withContext(Dispatchers.IO) {
+        withContext(disk) {
             try {
                 check(part, opener)
                 index(part, opener)
@@ -255,7 +258,7 @@ class PlayerDatabase(
                 part.delete()
                 throw e
             }
-            File(part.path + "-journal").delete()
+            listOf("-journal", "-wal", "-shm").forEach { File(part.path + it).delete() }
             if (!part.renameTo(file)) throw SyncException("could not move the new copy in place")
         }
         return offset

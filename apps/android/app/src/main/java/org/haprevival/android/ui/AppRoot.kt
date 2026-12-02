@@ -166,8 +166,13 @@ fun AppRoot(onFinish: () -> Unit) {
         if (expanded) expanded = false else nav.pop()
     }
 
+    val power by app.session.power.collectAsState()
+    val miniShown = snap.np.hasMedia || snap.np.title.isNotEmpty() || power == "standby"
+    LaunchedEffect(snap.np.backgroundArgb) {
+        snap.np.backgroundArgb?.let { org.haprevival.android.ui.theme.ThemeState.albumColor = org.haprevival.android.ui.theme.Rgb.of(it) }
+    }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPadding = navInset + 64.dp + (if (snap.np.hasMedia) 68.dp else 0.dp) + 16.dp
+    val bottomPadding = navInset + 64.dp + (if (miniShown) 68.dp else 0.dp) + 16.dp
 
     CompositionLocalProvider(LocalActions provides actions) {
         Box(Modifier.fillMaxSize().background(Hap.Background)) {

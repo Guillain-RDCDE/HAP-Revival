@@ -92,6 +92,9 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp, onTab: (Tab) -> Unit)
     val home by app.library.home.collectAsState()
     val connection by app.session.connection.collectAsState()
     val snap by app.session.playing.collectAsState()
+    val firstRun by app.library.firstRun.collectAsState()
+    val sync by app.library.sync.collectAsState()
+    val counts by app.library.counts.collectAsState()
     val tint = if (snap.np.hasMedia) nowPlayingColor(snap.np) else Hap.Gold.copy(alpha = 0.6f)
 
     val byId = remember(catalog) { catalog?.albums?.associateBy { it.id }.orEmpty() }
@@ -119,6 +122,21 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp, onTab: (Tab) -> Unit)
                         IconButton(onClick = { onTab(Tab.SETTINGS) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) }
                     }
                     PlayerChip(connection)
+                }
+            }
+        }
+        item(key = "firstrun") {
+            AnimatedVisibility(firstRun, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                FirstRunCard(sync, counts, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            val failed = sync as? org.haprevival.android.data.SyncState.Failed
+            if (failed != null && catalog == null && progress == null) {
+                Column(Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(Hap.SurfaceHigh).padding(16.dp)) {
+                    ErrorText(failed.error, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        stringResource(R.string.retry), color = Hap.Gold, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 8.dp).pressable({ app.library.refreshCatalog() }),
+                    )
                 }
             }
         }
@@ -214,14 +232,17 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp, onTab: (Tab) -> Unit)
 @Composable
 private fun PlayerChip(connection: Connection) {
     val (dot, label) = when (connection) {
-        is Connection.Connected -> Hap.Gold to (connection.info.model + " · " + connection.host)
+        is Connection.Connected -> Hap.Gold to (
+            if (connection.host == org.haprevival.hapkit.DemoPlayer.HOST) stringResource(R.string.demo_player)
+            else connection.info.model + " · " + connection.host
+            )
         is Connection.Connecting -> Hap.Muted to stringResource(R.string.connect_connecting)
         is Connection.Unreachable -> Hap.Danger to stringResource(R.string.connection_lost)
         Connection.None -> Hap.Muted to ""
     }
     if (label.isEmpty()) return
     Row(
-        Modifier.padding(top = 2.dp, bottom = 6.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))
+        Modifier.padding(top = 2.dp, bottom = 6.dp).clip(RoundedCornerShape(50)).background(Hap.OnSurface.copy(alpha = 0.08f))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -234,7 +255,7 @@ private fun PlayerChip(connection: Connection) {
 @Composable
 private fun QuickTile(a: Album, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.09f)).pressable(onClick),
+        modifier.height(56.dp).clip(RoundedCornerShape(6.dp)).background(Hap.OnSurface.copy(alpha = 0.07f)).pressable(onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(coverUrl(a.coverId), a.name, Modifier.size(56.dp), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp), sizePx = 160)

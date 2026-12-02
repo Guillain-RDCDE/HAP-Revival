@@ -185,12 +185,15 @@ class HapLibrary(
      * is right (docs/16-gotchas.md §7).
      *
      * @param progress called after each page with (items so far, total).
+     * @param waitForIdle send each page only after [HapGate.IDLE_MS] without a tap: once
+     *   sent, a page cannot be interrupted, and on a large library it takes minutes.
      */
     suspend fun harvest(
         path: String,
         progress: (seen: Int, total: Int, attempt: Int) -> Unit = { _, _, _ -> },
         baseTimeoutMs: Int = HARVEST_TIMEOUT_MS,
         retryPauseMs: Long = HARVEST_RETRY_PAUSE_MS,
+        waitForIdle: Boolean = false,
     ): List<JsonObject> {
         val out = ArrayList<JsonObject>()
         var offset = 0
@@ -199,6 +202,7 @@ class HapLibrary(
             var last: HapLibraryException? = null
             for (attempt in 1..HARVEST_RETRIES) {
                 try {
+                    if (waitForIdle) gate.waitUntilIdle()
                     page = fetch(path, offset, MAX_LIMIT, Priority.BACKGROUND, baseTimeoutMs shl (attempt - 1))
                     break
                 } catch (e: HapLibraryException) {

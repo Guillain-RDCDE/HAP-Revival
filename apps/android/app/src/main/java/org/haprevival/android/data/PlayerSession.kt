@@ -20,7 +20,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.haprevival.android.BuildConfig
 import org.haprevival.android.R
+import org.haprevival.hapkit.DemoPlayer
 import org.haprevival.hapkit.Hap
+import org.haprevival.hapkit.PlayState
 import org.haprevival.hapkit.HapEndpoint
 import org.haprevival.hapkit.HapException
 import org.haprevival.hapkit.HapGate
@@ -98,6 +100,19 @@ class PlayerSession(
     val gateActivity: StateFlow<HapGate.Activity?> = _gateActivity.asStateFlow()
 
     private var foreground = false
+
+    /** True while the app is on screen (polls and the database check run only then). */
+    val isForeground: Boolean get() = foreground
+
+    /** The last raw reading, kept while the position stands still (see [PlayState]). */
+    private var lastReading: PlayState.Reading? = null
+
+    private val _fresh = MutableStateFlow(false)
+
+    /** False until the player has answered since launch or since the app came back: nothing claims "playing" before. */
+    val fresh: StateFlow<Boolean> = _fresh.asStateFlow()
+
+    val isStandby: Boolean get() = _power.value == "standby"
     private var serviceActive = false
     private var pollJob: Job? = null
     private var gateJob: Job? = null
@@ -122,11 +137,18 @@ class PlayerSession(
         connect(host, prefs.port)
     }
 
-    /** A [Hap] for [host]: the live one when it is the connected player, so it shares the gate. */
+    /** A [Hap] for [host]: the live one when it is the connected player (all share one gate per player). */
     fun hapFor(host: String, port: Int = HapEndpoint.API_PORT): Hap {
         val live = hap
         if (live != null && live.endpoint.host == host && live.endpoint.port == port) return live
+        if (host == DemoPlayer.HOST) return Hap(HapEndpoint(host, port), DemoAssets.transport(context), clientId = clientId())
         return Hap(HapEndpoint(host, port), clientId = clientId())
+    }
+
+    /** The built-in demo player: no network, a made-up library. */
+    fun startDemo() {
+        prefs.demo = true
+        connect(DemoPlayer.HOST)
     }
 
     private fun clientId() = "HAP-Revival:${BuildConfig.VERSION_NAME}:android"
@@ -141,7 +163,7 @@ class PlayerSession(
         scope.async { doConnect(host, port) }.await()
 
     private suspend fun doConnect(host: String, port: Int): PlainError? {
-        if (!HapEndpoint.isLocalHost(host)) return PlainError(R.string.connect_not_local)
+        if (host != DemoPlayer.HOST && !HapEndpoint.isLocalHost(host)) return PlainError(R.string.connect_not_local)
         _connection.value = Connection.Connecting(host)
         val candidate = hapFor(host, port)
         return try {
@@ -194,6 +216,7 @@ class PlayerSession(
         gateJob?.cancel()
         hap = null
         prefs.host = null
+        prefs.demo = false
         _connection.value = Connection.None
         _playing.value = PlayingSnapshot(NowPlaying.EMPTY, 0)
         library.onDisconnected()
@@ -208,7 +231,10 @@ class PlayerSession(
 
     fun setForeground(value: Boolean) {
         foreground = value
-        if (value) pokeSoon()
+        if (value) {
+            _fresh.value = false
+            pokeSoon()
+        }
     }
 
     fun setServiceActive(value: Boolean) {
@@ -228,11 +254,12 @@ class PlayerSession(
             while (isActive) {
                 val h = hap ?: break
                 if (foreground || serviceActive) {
-                    poll(h, full = tick % 4 == 0, sound = tick % 12 == 0)
+                    poll(h, full = tick % 4 == 0, sound = tick % 12 == 0, power = tick % 2 == 0 || isStandby)
                     tick++
                 }
                 val interval = when {
                     _connection.value is Connection.Unreachable -> 6000L
+                    isStandby -> 15_000L
                     foreground -> 2500L
                     serviceActive -> 5000L
                     else -> 1000L
@@ -245,23 +272,35 @@ class PlayerSession(
         }
     }
 
-    private suspend fun poll(h: Hap, full: Boolean, sound: Boolean) {
+    private suspend fun poll(h: Hap, full: Boolean, sound: Boolean, power: Boolean) {
         try {
-            val read = h.client.nowPlaying()
-            val s = starting
-            val np = if (s != null && read.trackId == s.trackId && read.listCount < s.count) read.copy(listIndex = s.index, listCount = s.count) else read
-            _playing.value = PlayingSnapshot(np, SystemClock.elapsedRealtime())
-            if (full || _power.value.isEmpty()) {
+            if (power || _power.value.isEmpty()) {
+                val was = _power.value
                 _power.value = h.client.powerStatus()
+                if (was == "standby" && _power.value != "standby") _sound.value = emptyList()
+            }
+            if (isStandby) {
+                // In standby nothing plays: show the last reading as stopped, and leave the player in peace.
+                _playing.value = PlayingSnapshot(PlayState.real(_playing.value.np, null, "standby", 0), SystemClock.elapsedRealtime())
+                _fresh.value = true
+                markConnected(h)
+                failures = 0
+                return
+            }
+            val raw = h.client.nowPlaying()
+            val now = SystemClock.elapsedRealtime()
+            val real = PlayState.real(raw, lastReading, _power.value, now)
+            lastReading = PlayState.keep(lastReading, raw, now)
+            val s = starting
+            val np = if (s != null && real.trackId == s.trackId && real.listCount < s.count) real.copy(listIndex = s.index, listCount = s.count) else real
+            _playing.value = PlayingSnapshot(np, now)
+            _fresh.value = true
+            if (full) {
                 _volume.value = runCatching { h.client.volume() }.getOrDefault(VolumeInfo.NONE)
                 _sleep.value = runCatching { h.client.sleepTimer() }.getOrDefault(SleepTimer.NONE)
             }
             if (sound || _sound.value.isEmpty()) _sound.value = h.client.soundSettings()
-            if (_connection.value !is Connection.Connected) {
-                val info = (_connection.value as? Connection.Unreachable)?.info ?: h.identify()
-                _connection.value = Connection.Connected(h.endpoint.host, info)
-                library.onConnected(h.endpoint.host, false)
-            }
+            markConnected(h)
             failures = 0
         } catch (e: CancellationException) {
             throw e
@@ -272,6 +311,14 @@ class PlayerSession(
                     ?: (_connection.value as? Connection.Unreachable)?.info
                 _connection.value = Connection.Unreachable(h.endpoint.host, info, PlainErrors.of(context, e))
             }
+        }
+    }
+
+    private suspend fun markConnected(h: Hap) {
+        if (_connection.value !is Connection.Connected) {
+            val info = (_connection.value as? Connection.Unreachable)?.info ?: h.identify()
+            _connection.value = Connection.Connected(h.endpoint.host, info)
+            library.onConnected(h.endpoint.host, false)
         }
     }
 
@@ -405,8 +452,22 @@ class PlayerSession(
         }
     }
 
+    /**
+     * + / −: one step of an S1's own level, a relative step otherwise (a Z1ES passes it to
+     * the amplifier through Amp Control). Never more than one step per tap.
+     */
+    fun stepVolume(up: Boolean) {
+        val v = _volume.value
+        if (v.isAdjustable) {
+            setVolume(v.stepped(up))
+            return
+        }
+        launchAction { h -> h.client.stepVolume(up) }
+    }
+
     fun toggleMute() = launchAction { h ->
         h.client.muteToggle()
+        delay(600)
         _volume.value = h.client.volume()
     }
 
@@ -424,6 +485,7 @@ class PlayerSession(
     fun wake() = launchAction { h ->
         h.client.wake()
         _power.value = "active"
+        _sound.value = runCatching { h.client.soundSettings() }.getOrDefault(_sound.value)
         pokeSoon(2000)
     }
 

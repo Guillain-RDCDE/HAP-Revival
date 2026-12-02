@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icons' edge colours, behind each icon's artwork (seen only while the launcher animates it). -->
+<resources>
+    <color name="appicon_burgundy_bg">#FF490D17</color>
+    <color name="appicon_champagne_bg">#FFB8955D</color>
+    <color name="appicon_cream_bg">#FFFFCC9A</color>
+    <color name="appicon_ember_bg">#FFC82D1A</color>
+    <color name="appicon_forest_bg">#FF154329</color>
+    <color name="appicon_graphite_bg">#FF2A2C31</color>
+    <color name="appicon_midnight_bg">#FF101A4E</color>
+    <color name="appicon_night_bg">#FF0D0A0F</color>
+    <color name="appicon_petrol_bg">#FF0D3955</color>
+    <color name="appicon_vintage_bg">#FF808892</color>
+    <color name="appicon_walnut_bg">#FF4D2C17</color>
+</resources>

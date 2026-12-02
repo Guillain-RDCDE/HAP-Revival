@@ -153,6 +153,10 @@ class LibraryReader(private val db: SqlDb) : Closeable {
     fun recentlyPlayed(limit: Int = 100): List<Track> =
         db.query("$TRACK_SQL WHERE t.PROPAA0E > 0 ORDER BY t.PROPAA0E DESC LIMIT $limit", map = ::track)
 
+    /** Hi-res and DSD tracks (above 48 kHz or 16 bits), newest imports first. */
+    fun hiRes(limit: Int = 500): List<Track> =
+        db.query("$TRACK_SQL WHERE t.PROP3048 > 48000 OR t.PROP10DE > 16 ORDER BY t.PROP3601 DESC LIMIT $limit", map = ::track)
+
     // ------------------------------------------------------------------ playlists
 
     /** The owner's playlists. The four automatic ones (-1…-4) are not in the file. */

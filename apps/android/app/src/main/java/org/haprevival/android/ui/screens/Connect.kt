@@ -103,7 +103,7 @@ fun ConnectScreen(onDone: () -> Unit, onBack: (() -> Unit)?) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A2210), Hap.Background, Hap.Background)))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Hap.Gold.copy(alpha = 0.16f), Hap.Background, Hap.Background)))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,6 +178,20 @@ fun ConnectScreen(onDone: () -> Unit, onBack: (() -> Unit)?) {
             }
             error?.let {
                 ErrorText(it, color = Hap.Danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+            // For people without a player (and store reviewers): the built-in demo player.
+            Spacer(Modifier.height(30.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Hap.SurfaceHigh)
+                    .pressable({ connect(org.haprevival.hapkit.DemoPlayer.HOST) }).padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.demo_try), style = MaterialTheme.typography.titleMedium, color = Hap.Gold, modifier = Modifier.weight(1f))
+                    if (connecting == org.haprevival.hapkit.DemoPlayer.HOST) CircularProgressIndicator(color = Hap.Gold, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    else Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Hap.Gold)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.demo_note), style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(40.dp))
         }

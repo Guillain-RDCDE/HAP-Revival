@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
@@ -78,7 +80,7 @@ fun SeekBar(
     onCommit: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onDrag: (Float?) -> Unit = {},
-    activeColor: Color = Color.White,
+    activeColor: Color = Hap.OnSurface,
     enabled: Boolean = true,
     steps: Int = 0,
 ) {
@@ -125,7 +127,7 @@ fun SeekBar(
         contentAlignment = Alignment.CenterStart,
     ) {
         val w = maxWidth
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.22f))) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Hap.OnSurface.copy(alpha = 0.22f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(shown).background(if (dragging) Hap.Gold else activeColor))
         }
         if (enabled) {
@@ -152,7 +154,10 @@ private fun soundLabel(target: String): Int? = when (target) {
 }
 
 private fun soundNote(target: String): Int? = when (target) {
-    "dsee", "dseeHX" -> R.string.sound_dsee_note
+    "dsee" -> R.string.sound_dsee_note
+    "dseeHX" -> R.string.sound_dseeHX_note
+    "toneControlBass" -> R.string.sound_tone_bass_note
+    "toneControlTreble" -> R.string.sound_tone_treble_note
     "dsdRemastering" -> R.string.sound_dsd_note
     "gaplessPlayback" -> R.string.sound_gapless_note
     "volumeNormalization" -> R.string.sound_volnorm_note
@@ -177,13 +182,24 @@ private fun valueLabel(v: String): String = when (v) {
  */
 @Composable
 fun SoundSettingsList(settings: List<SoundSetting>, onSet: (String, String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         settings.forEach { s ->
+            val compact = !s.isRange && s.choices.size <= 2
             Column {
-                Text(soundLabel(s.target)?.let { stringResource(it) } ?: s.target, style = MaterialTheme.typography.titleMedium)
-                soundNote(s.target)?.let {
-                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
-                } ?: Spacer(Modifier.height(8.dp))
+                InfoRow(
+                    soundLabel(s.target)?.let { stringResource(it) } ?: s.target,
+                    soundNote(s.target)?.let { stringResource(it) },
+                    trailing = if (compact) {
+                        {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                s.choices.forEach { c -> Pill(valueLabel(c), selected = c == s.value, onClick = { if (c != s.value) onSet(s.target, c) }) }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
+                if (compact) return@Column
                 val range = s.range
                 if (s.isRange && range != null) {
                     val cur = s.value.toIntOrNull() ?: 0
@@ -251,5 +267,39 @@ fun VolumeControl(volume: VolumeInfo, onSet: (Int) -> Unit, onMute: () -> Unit, 
             modifier = Modifier.weight(1f),
         )
         Text("$shown", style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(36.dp).padding(start = 10.dp))
+    }
+}
+
+/**
+ * Volume −, mute, + as Sony's app shows them. Each tap is one call: on an S1 a step of its
+ * own level (shown between the buttons), on a Z1ES a step or mute sent to the amplifier
+ * through the player's Amp Control.
+ */
+@Composable
+fun VolumeSteps(
+    volume: VolumeInfo,
+    onStep: (Boolean) -> Unit,
+    onMute: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: androidx.compose.ui.graphics.Color = Hap.OnSurface,
+) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        IconButton(onClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onStep(false) }, enabled = enabled) {
+            Icon(Icons.Rounded.Remove, stringResource(R.string.vol_down), tint = tint.copy(alpha = if (enabled) 0.9f else 0.35f))
+        }
+        IconButton(onClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onMute() }, enabled = enabled) {
+            Icon(
+                if (volume.muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                stringResource(R.string.vol_mute), tint = if (volume.muted) Hap.Gold else tint.copy(alpha = if (enabled) 0.9f else 0.35f),
+            )
+        }
+        if (volume.isAdjustable) {
+            Text("${volume.volume}", style = MaterialTheme.typography.titleSmall, color = tint, modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        IconButton(onClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onStep(true) }, enabled = enabled) {
+            Icon(Icons.Rounded.Add, stringResource(R.string.vol_up), tint = tint.copy(alpha = if (enabled) 0.9f else 0.35f))
+        }
     }
 }

@@ -19,6 +19,11 @@ import org.haprevival.android.data.Connection
 import org.haprevival.android.media.RemoteService
 import org.haprevival.android.ui.AppRoot
 import org.haprevival.android.ui.theme.HapTheme
+import org.haprevival.android.ui.theme.Hap
+import org.haprevival.android.ui.theme.ThemeState
+import org.haprevival.android.data.Updates
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 
 class MainActivity : ComponentActivity() {
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -30,7 +35,14 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         askLocalNetwork()
+        updates = Updates(this).also { Updates.current = it }
         setContent {
+            ThemeState.systemIsDark = isSystemInDarkTheme()
+            val light = Hap.isLight
+            LaunchedEffect(light) {
+                val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             HapTheme { AppRoot(onFinish = { finish() }) }
         }
         val app = HapApp.instance
@@ -43,6 +55,30 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private var updates: Updates? = null
+
+    override fun onResume() {
+        super.onResume()
+        // Once per launch: a waiting update is offered (one tap), a high-priority one starts.
+        if (!checkedUpdates) {
+            checkedUpdates = true
+            updates?.check(start = true)
+        }
+    }
+
+    override fun onDestroy() {
+        updates?.release()
+        if (Updates.current === updates) Updates.current = null
+        super.onDestroy()
+    }
+
+    /** Ask for notifications for the "every cover is ready" message (Settings › Storage). */
+    fun askNotificationsNow() {
+        if (Build.VERSION.SDK_INT >= 33 && missing(Manifest.permission.POST_NOTIFICATIONS)) {
+            permissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
         }
     }
 
@@ -66,6 +102,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private var checkedUpdates = false
         const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     }
 }

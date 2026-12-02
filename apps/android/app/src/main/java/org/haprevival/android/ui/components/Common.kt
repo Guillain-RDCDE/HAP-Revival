@@ -33,7 +33,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Whatshot
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
@@ -41,7 +47,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -213,32 +218,57 @@ fun playlistDisplayName(p: Playlist): String = when (p.id) {
     else -> p.name
 }
 
-/** Playlists have no cover on the player: a gradient tile with a mark. */
+/** A sober tile with a mark, for what the player has no picture of. */
 @Composable
 fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedCornerShape(6.dp)) {
-    val brush = when (p.id) {
-        Playlist.NEWLY_ADDED -> Brush.linearGradient(listOf(Color(0xFF2E7D6B), Color(0xFF123A33)))
-        Playlist.MOST_PLAYED -> Brush.linearGradient(listOf(Hap.Ember, Color(0xFF5A2410)))
-        Playlist.LEAST_PLAYED -> Brush.linearGradient(listOf(Color(0xFF4A5A8C), Color(0xFF1A2038)))
-        Playlist.RECENTLY_PLAYED -> Brush.linearGradient(listOf(Color(0xFF8C4AA0), Color(0xFF2A1238)))
-        else -> placeholderBrush(p.name)
+    val icon = when (p.id) {
+        Playlist.NEWLY_ADDED -> Icons.Rounded.NewReleases
+        Playlist.MOST_PLAYED -> Icons.Rounded.Whatshot
+        Playlist.LEAST_PLAYED -> Icons.Rounded.Explore
+        Playlist.RECENTLY_PLAYED -> Icons.Rounded.History
+        else -> Icons.AutoMirrored.Rounded.QueueMusic
     }
-    Box(modifier.clip(shape).background(brush), contentAlignment = Alignment.Center) {
-        Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.fillMaxSize(0.42f))
+    Box(modifier.clip(shape).background(placeholderBrush(p.id.toString() + p.name)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Hap.Gold.copy(alpha = 0.85f), modifier = Modifier.fillMaxSize(0.38f))
+    }
+}
+
+/**
+ * A playlist's picture: four of its albums' covers in a 2×2 mosaic; one cover when it has
+ * fewer than four albums; its sober tile while nothing is known.
+ */
+@Composable
+fun PlaylistArt(p: Playlist, modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedCornerShape(8.dp)) {
+    val app = org.haprevival.android.HapApp.instance
+    val revision by app.library.playlistRevision.collectAsState()
+    val covers by androidx.compose.runtime.produceState(emptyList<String>(), p.id, p.trackCount, revision) {
+        value = runCatching { app.library.playlistTracks(p.id) }.getOrDefault(emptyList())
+            .filter { it.coverId != null }.distinctBy { it.albumId }.mapNotNull { it.coverId }.take(4)
+    }
+    when {
+        covers.size >= 4 -> Column(modifier.clip(shape)) {
+            covers.chunked(2).forEach { row ->
+                Row(Modifier.weight(1f)) {
+                    row.forEach { id -> Cover(coverUrl(id), id, Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp), sizePx = 180) }
+                }
+            }
+        }
+        covers.isNotEmpty() -> Cover(coverUrl(covers.first()), p.name, modifier, shape, sizePx = 400)
+        else -> PlaylistTile(p, modifier, shape)
     }
 }
 
 @Composable
 fun FavoritesTile(modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedCornerShape(6.dp)) {
-    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(Color(0xFF6A3FD0), Color(0xFFB98AF0), Hap.GoldSoft))), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.fillMaxSize(0.4f))
+    Box(modifier.clip(shape).background(placeholderBrush("favourites")), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Favorite, null, tint = Hap.Gold, modifier = Modifier.fillMaxSize(0.4f))
     }
 }
 
 @Composable
 fun PlaylistCard(p: Playlist, onClick: () -> Unit, width: Dp = 150.dp) {
     Column(Modifier.width(width).pressable(onClick)) {
-        PlaylistTile(p, Modifier.size(width), RoundedCornerShape(8.dp))
+        PlaylistArt(p, Modifier.size(width), RoundedCornerShape(8.dp))
         Spacer(Modifier.height(8.dp))
         Text(playlistDisplayName(p), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(pluralStringResource(R.plurals.n_tracks, p.trackCount, p.trackCount), style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -320,7 +350,7 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
 
 /** A thin rounded progress line. */
 @Composable
-fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, color: Color = Color.White, track: Color = Color.White.copy(alpha = 0.2f)) {
+fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, color: Color = Hap.OnSurface, track: Color = Hap.OnSurface.copy(alpha = 0.2f)) {
     Box(modifier.height(2.dp).fillMaxWidth().clip(RoundedCornerShape(1.dp)).background(track)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(color))
     }

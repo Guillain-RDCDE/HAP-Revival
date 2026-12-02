@@ -146,5 +146,14 @@ class HapGate(private val nanoTime: () -> Long = System::nanoTime) {
     companion object {
         /** How long without a tap before a slow request may go. */
         const val IDLE_MS = 10_000L
+
+        private val registry = HashMap<String, HapGate>()
+
+        /**
+         * The one line for `host:port`, shared by everything in this process that talks to
+         * that player — the app's session, discovery, the cover downloads that go on when
+         * the app is left — so no two parts of the app can ever reach it at once.
+         */
+        fun shared(host: String, port: Int): HapGate = synchronized(registry) { registry.getOrPut("$host:$port") { HapGate() } }
     }
 }
