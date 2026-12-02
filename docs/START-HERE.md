@@ -54,8 +54,8 @@ Four things, all safe, no soldering, no risk to your device:
 ```text
   🎵  Copy my music onto it          📱  Control it like a phone app
   ┌────────────────────────┐        ┌────────────────────────┐
-  │  HAP Sync — one .exe    │        │  play / pause / info    │
-  │  one click, Windows     │        │  cover art, settings    │
+  │  HAP Manager — one app  │        │  play / pause / info    │
+  │  Windows or Mac         │        │  cover art, settings    │
   │  finds the HAP for you  │        │  add to home screen 📲  │
   └────────────────────────┘        └────────────────────────┘
 
@@ -67,8 +67,9 @@ Four things, all safe, no soldering, no risk to your device:
   └────────────────────────┘        └────────────────────────┘
 ```
 
-- **🎵 HAP Sync** — a one-click Windows app that copies your music onto the HAP and
-  skips the files it can't use. [Download it here.](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HapSync.exe)
+- **🎵 HAP Manager** — one program for Windows and Mac (formerly HAP Sync and HAP List). It
+  finds the HAP, copies your music onto it and skips the files it can't use, adds missing album
+  covers, and rebuilds your Spotify playlists. [Download it here.](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAPManager.exe)
 - **📱 Control app** — control the HAP from any browser, and on an **iPhone or iPad
   you can add it to the home screen** so it opens full-screen like a real app (no App
   Store needed). [How to install it.](13-control-app.md)
@@ -119,7 +120,7 @@ The technical docs throw these around. Here's all you need to know:
 |---|---|
 | **DAC** | The hi-fi sound chip inside — the reason the HAP sounds so good. |
 | **API** | The "remote-control language" the HAP speaks over the network. Our tools speak it for you. |
-| **SMB** | The (old, fussy) way Windows copies files to the HAP. HAP Sync handles it so you don't have to. |
+| **SMB** | The (old, fussy) way Windows copies files to the HAP. HAP Manager handles it so you don't have to. |
 | **Firmware** | The HAP's built-in software — the part Sony froze in 2021. |
 | **UART** | A tiny socket inside the case that experts use to get under the hood. Level 3 only. |
 | **NAND** | The chip where the HAP keeps its own software. Level 3 only. |
@@ -128,7 +129,7 @@ The technical docs throw these around. Here's all you need to know:
 
 ## Where to go next
 
-- Just want to **use** it? → grab [HAP Sync](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HapSync.exe) and read the [music guide](12-music-sync.md). You're done.
+- Just want to **use** it? → grab [HAP Manager](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAPManager.exe) and read the [music guide](12-music-sync.md). You're done.
 - Curious **why** the project exists? → the [README](REFERENCE.md#what-the-machine-is).
 - Ready for **Level 3**? → the full [documentation index](REFERENCE.md#documentation). Take your time; it'll still be here.
 

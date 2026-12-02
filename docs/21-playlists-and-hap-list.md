@@ -80,7 +80,7 @@ reproduces the repeated-type trap, so nobody "optimises" into it.
 ## HAP List
 
 [`tools/hap_list.py`](../tools/hap_list.py) rebuilds your streaming lists on the HAP from the music
-on its disk. It is independent from HAP Sync: you do not need one to use the other.
+on its disk. It is the engine of HAP Manager's **Spotify** tab, and works on its own.
 
 - `playlist`: a list becomes a real playlist on the player, same name, same order, minus the songs
   that are not on the disk.
@@ -110,13 +110,17 @@ on the player, read back in the same order. The 57 others are not on the disk.
 
 ## The window
 
-`HapList.exe` (built next to `HapSync.exe`), or `python tools/hap_list_gui.py` from the sources.
-HAP Sync opens it from its **Help** menu; it does not need HAP Sync to run.
+The **Spotify** tab of HAP Manager (`HAPManager.exe`, `HAP Manager.app`, or
+`python tools/hap_manager.py` from the sources). It was a separate program, HAP List, until
+December 2026; its settings move into HAP Manager's by themselves.
 
-One window, top to bottom:
+Top to bottom:
 
-1. **Player**: its address, taken from HAP Sync's settings when there are some, or *Find the player*.
-2. **Your list**: the file exported from your streaming service (the hint links to Exportify).
+1. **Player**: the address set on the Player tab (*Change…* takes you there).
+2. **Your list**: *Get a list from Spotify (Exportify)* opens Exportify in your browser and watches
+   your Downloads folder: export a playlist there and the tab picks the CSV up by itself. Spotify no
+   longer opens its API to new apps, so this is the way in. *Choose…* opens any exported file, and a
+   CSV dropped on the program's icon opens here too.
 3. **Rebuild it as**: *Favourites*, or *Playlist named …* (the file name by default), with the
    choice to replace a playlist of yours that has the same name.
 4. **The player's catalogue**: the last reading of the player (its age is shown; *Read it now*

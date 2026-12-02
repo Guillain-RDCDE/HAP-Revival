@@ -20,12 +20,15 @@ first — it is slow, and this page says so where it happens rather than letting
 Sony's only supported route is an SMBv1 share. Modern Windows and macOS resist it, and when it
 half-works it drops files without saying so.
 
-[**HAP Sync**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) speaks the protocol
-itself, so your operating system keeps its defences up. Point it at a folder, press Sync. It finds
-the player, wakes it if asleep, transfers only what changed, and skips the junk that becomes ghost
-tracks. Libraries stuck for years transfer cleanly.
+[**HAP Manager**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) (formerly HAP
+Sync and HAP List, now one program) speaks the protocol itself, so your operating system keeps its
+defences up. Point it at a folder, press Sync. It finds the player, wakes it if asleep, transfers
+only what changed, and skips the junk that becomes ghost tracks. Libraries stuck for years transfer
+cleanly.
 
-> Double-click `HapSync.exe`. No Python, no account, no configuration file to edit.
+> Double-click `HAPManager.exe` (Windows) or open `HAP Manager.app` (macOS). No Python, no account,
+> no configuration file to edit. One window, five tabs: **Player** (find it, wake it, the phone
+> remote), **Music** (the copy), **Covers**, **Spotify** (your playlists rebuilt) and **Repairs**.
 
 <br>
 
@@ -149,7 +152,7 @@ then opens it in Explorer or a tag editor. If the album is also on your own disk
 copy, so the edit is instant and your next sync carries it to the player.
 
 It needs one more scan, of the player's file shares — about four minutes, and the **Index the
-shares** button in HAP Sync does it for you:
+shares** button on HAP Manager's Repairs tab does it for you:
 
 ```bash
 python tools/hap_fixit.py <hap-ip> index          # ~4 min, once
@@ -158,9 +161,9 @@ python tools/hap_fixit.py <hap-ip> report
 
 <div align="center">
 <br>
-<img src="../.github/hap-fix.png" width="760" alt="HAP Sync, the Fix tab: what to correct and where it is">
+<img src="../.github/hap-fix.png" width="760" alt="HAP Manager, the Repairs tab: what to correct and where it is">
 <br><br>
-<img src="../.github/hap-sync.png" width="760" alt="HAP Sync, mid-transfer">
+<img src="../.github/hap-sync.png" width="760" alt="HAP Manager, mid-transfer">
 </div>
 
 <br>
@@ -219,7 +222,8 @@ fine. Only a switch was flipped, and nobody was asked.
   [`spotify_to_favorites.py`](../tools/spotify_to_favorites.py) finds it and marks it as favourites
   in one pass: 353 tracks out of 870 likes on our player. How, and how it decides:
   [Your Spotify likes, as favourites](20-spotify-to-favourites.md).
-- **Rebuild your Spotify playlists on the HAP** with [HAP List](21-playlists-and-hap-list.md):
+- **Rebuild your Spotify playlists on the HAP** with HAP Manager's
+  [Spotify tab](21-playlists-and-hap-list.md):
   same name, same order, from the music on its disk, plus a checklist of what is missing.
 
 **What we are doing about it.** This makes getting inside the player the project's first priority.
@@ -292,9 +296,14 @@ comes from the player itself, without asking Sony anything.
 
 ## Install
 
-**Windows, no Python.** Download [`HapSync.exe`](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest),
+**Windows, no Python.** Download [`HAPManager.exe`](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest),
 put it anywhere, double-click it. On first launch SmartScreen asks — *More info*, then *Run anyway*.
-It isn't code-signed yet.
+It isn't code-signed yet. Coming from HAP Sync? Put it in the same folder: it uses the same
+`hap_sync.json`, and takes HAP List's settings over by itself.
+
+**macOS.** `HAP Manager.app` (Apple silicon) is built with `tools/build_mac.sh`. The first time it
+looks for the player, macOS asks whether it may use the local network: answer *Allow*, or the player
+cannot be found (System Settings → Privacy & Security → Local Network turns it on later).
 
 **Everything else.** Python 3.10 or newer:
 
@@ -312,12 +321,15 @@ python tools/webui.py --demo                      # no HAP? drive the mock devic
 Only the SMB tools need a dependency — `pip install pysmb`. Everything else is standard library.
 
 **Updates.** Every tool knows its version (`--version`) and asks GitHub once a day whether a newer
-release exists. HAP Sync shows an **Update to X.Y.Z** button in its footer: one click downloads the
-new exe, verifies its SHA-256 and restarts into it. The web remote shows a banner with the same
+release exists. HAP Manager shows an **Update to X.Y.Z** button in its footer: on Windows one click
+downloads the new exe, verifies its SHA-256 and restarts into it; on macOS it opens the release page. The web remote shows a banner with the same
 button (it updates the copy on the computer that runs it and restarts itself). Command-line tools
 print one line at the end of a run; `python tools/hap_update.py apply` updates a clone
 (`git pull --ff-only`) or a downloaded folder. Set `HAP_NO_UPDATE_CHECK=1` to never ask.
-To build the `.exe` yourself, run `tools/build_gui.ps1` in a clean virtual environment.
+To build the `.exe` yourself, run `tools/build_gui.ps1` in a clean virtual environment
+(`tools/build_mac.sh` for the Mac app). For support, `HAPManager.exe --selftest` checks the program
+and looks for the player without changing anything, and writes what it found to
+`hap-manager-selftest.txt` next to the settings.
 
 **No player yet?** [`mock_hap.py`](../tools/mock_hap.py) impersonates one faithfully — a living demo
 library, generated cover art, working transport, the REST catalogue, and the front panel with its
@@ -458,8 +470,9 @@ Stdlib-only Python, no accounts, no telemetry.
 
 ### Move music onto the player
 
-- [**HAP Sync**](../tools/hap_gui.py) — copies your music to the HAP in one click, and adds the
-  album covers that are missing. Start here.
+- [**HAP Manager**](../tools/hap_manager.py) — the one program (formerly HAP Sync and HAP List):
+  finds the player, copies your music in one click, adds the album covers that are missing,
+  rebuilds your Spotify playlists. Start here.
 - [**HAP Sync CLI**](../tools/hap_sync.py) — the same transfer engine, scriptable.
 - [**SMB Doctor**](../tools/smb_doctor.py) — repairs the Windows settings that updates keep breaking.
 - [**Companion**](../tools/hap_companion.py) — pre-flight validation and a library diff for any copy tool.
@@ -480,7 +493,7 @@ Stdlib-only Python, no accounts, no telemetry.
 - [**Fix it**](../tools/hap_fixit.py) — every finding with the real folder it is in, ready to open.
 - [**Library browser**](../tools/library_browser.py) — reads the on-disk catalogue offline.
 - [**Spotify to favourites**](../tools/spotify_to_favorites.py) — your Spotify likes, found on the disk and marked as favourites.
-- [**HAP List**](../tools/hap_list_gui.py) — your streaming playlists and likes, rebuilt on the player. A window (`HapList.exe`), and [a command line](../tools/hap_list.py).
+- [**Spotify tab**](../tools/hap_list_gui.py) — your streaming playlists and likes, rebuilt on the player. In HAP Manager, and [a command line](../tools/hap_list.py).
 - [**Playlists**](../tools/hap_playlists.py) — create, fill, read and delete the player's playlists.
 
 ### Research and quality

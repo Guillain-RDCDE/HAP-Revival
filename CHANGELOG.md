@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (2026-12-02, one program: HAP Manager)
+
+- **HAP Sync and HAP List are now one program, HAP Manager** (`HAPManager.exe` on Windows,
+  `HAP Manager.app` on macOS). One window, five tabs: **Player** (find the player, its status, Wake,
+  the Windows access check, and the phone remote started from the window), **Music** (the copy, plus
+  "check a folder" and "compare"), **Covers**, **Spotify** (formerly HAP List) and **Repairs**
+  (formerly the Fix tab). `python tools/hap_manager.py` starts it; `hap_gui.py` and
+  `hap_list_gui.py` still work and open it on their tab; every command-line tool is unchanged.
+- **One settings file.** Everything stays in `hap_sync.json`, the file `hap_sync.py` reads. HAP
+  List's `hap_list.json` is moved in by itself on the first start (and renamed
+  `hap_list.json.migrated`). Saving from the window no longer drops keys it does not know. The Mac
+  app keeps its settings in `~/Library/Application Support/HAP Manager`.
+- **Finding the player is tolerant.** It tries the last address that worked first (0.2 s on our
+  network), then sweeps every real local network with a 1.5 s probe and a second round for the
+  addresses that stayed silent, and asks a busy player twice. VPN addresses (a Tailscale `/32`,
+  `100.64.0.0/10`) and link-local adapters are no longer swept when a real network exists;
+  `ipconfig` is read in any Windows language. A progress bar shows the sweep; when nothing answers,
+  one plain sentence says what to check and the address box takes a typed address. The address
+  found is saved at once. On macOS, a blocked "Local Network" permission is recognised and
+  explained.
+- **Spotify lists without the hunt for a file.** Spotify no longer opens its API to new apps, so the
+  list still comes from Exportify — but the Exportify button now watches the Downloads folder and
+  picks the CSV up by itself. A CSV dropped on the program's icon opens on the Spotify tab.
+- **Releases** carry `HAPManager.exe`, and the same file as `HapSync.exe` so that installed copies
+  of HAP Sync update themselves into HAP Manager. The build is one spec,
+  [`tools/HAPManager.spec`](tools/HAPManager.spec), for `tools/build_gui.ps1` (Windows) and
+  `tools/build_mac.sh` (macOS, with the Local Network sentence in its `Info.plist`).
+
+### Added (2026-12-02, HAP Manager)
+
+- **`--selftest`**: `HAPManager.exe --selftest` checks that the program is complete, finds the
+  player without writing anything to it, and writes the result to `hap-manager-selftest.txt`. The
+  Windows build runs it on every build.
+- **The Mac app follows the language set in System Settings**, which a Finder-launched app does not
+  get through `LANG`.
+
+### Fixed (2026-12-02)
+
+- **The web remote no longer shares a busy port on Windows.** `http.server` sets `SO_REUSEADDR`,
+  which on Windows lets two programs bind one port; the remote now claims its port and moves to the
+  next free one.
+
 ### Added (2026-12-02, album covers before Gracenote goes dark)
 
 - **HAP Sync finds the album covers that are missing, and adds them inside the files.** Sony
@@ -40,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [`docs/04-smb.md`](docs/04-smb.md#cover-art) said the player shows a `cover.jpg` left in the album
   folder. It does not: albums with one still show as coverless on a real unit (as
   [`hap_fixit.py`](tools/hap_fixit.py) recorded). Only art embedded in the files counts.
+
 ### Fixed (2026-12-02, live track changes on macOS)
 
 - **`hap_notify.py` crashed on macOS** with `OSError: [Errno 48] Address already in use`:
@@ -47,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepts a second bind of the same port; macOS refuses it. `open()` now does nothing when the
   socket is already open, and the start-up line shows the port actually used (it said `0` when
   the system picked one). Checked live on a Mac against a HAP-Z1ES; a test covers the double open.
+
 ### Added (2026-12-02, whole albums and playlist editing)
 
 - **A whole album or playlist plays as the queue.** Sony's Android app (HDD Audio Remote 4.3.1,
