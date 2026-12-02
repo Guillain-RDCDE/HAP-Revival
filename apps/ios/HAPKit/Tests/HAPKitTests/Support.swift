@@ -24,9 +24,12 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     private let state = Mutex<(seen: [Seen], inFlight: Int, peak: Int)>(([], 0, 0))
     private let responder: Responder
     private let delay: Duration
+    /// Held by the first request only: the line stays busy while a test queues others.
+    private let firstDelay: Duration
 
-    init(delay: Duration = .zero, responder: @escaping Responder) {
+    init(delay: Duration = .zero, firstDelay: Duration = .zero, responder: @escaping Responder) {
         self.delay = delay
+        self.firstDelay = firstDelay
         self.responder = responder
     }
 
@@ -42,7 +45,9 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
             $0.inFlight += 1
             $0.peak = max($0.peak, $0.inFlight)
         }
-        if delay > .zero { try? await Task.sleep(for: delay) }
+        let isFirst = state.withLock { $0.seen.count == 1 }
+        let wait = isFirst && firstDelay > .zero ? firstDelay : delay
+        if wait > .zero { try? await Task.sleep(for: wait) }
         defer { state.withLock { $0.inFlight -= 1 } }
         return try responder(request, body)
     }
@@ -100,10 +105,11 @@ enum Fixture {
     }
 }
 
-func makeConnection(model: String = "z1es", delay: Duration = .zero, writePause: Duration = .milliseconds(500))
-    -> (HAPConnection, StubTransport)
-{
-    let stub = StubTransport(delay: delay) { request, body in Fixture.route(request, body, model: model) }
+func makeConnection(
+    model: String = "z1es", delay: Duration = .zero, firstDelay: Duration = .zero,
+    writePause: Duration = .milliseconds(500)
+) -> (HAPConnection, StubTransport) {
+    let stub = StubTransport(delay: delay, firstDelay: firstDelay) { request, body in Fixture.route(request, body, model: model) }
     // A private gate per test: the shared per-host registry would couple tests together.
     let connection = HAPConnection(host: "192.0.2.10", transport: stub, gate: RequestGate(writePause: writePause))
     return (connection, stub)

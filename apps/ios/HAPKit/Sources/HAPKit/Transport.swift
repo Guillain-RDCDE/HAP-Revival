@@ -46,19 +46,50 @@ public enum HAPError: Error, Sendable, Equatable, LocalizedError {
 ///
 /// The player handles one request at a time (docs/16-gotchas.md §3), so every
 /// request waits in a single line. Priority only decides who goes next: a tap
-/// on pause overtakes twenty queued cover thumbnails.
-public enum RequestPriority: Int, Sendable, Comparable {
-    case background = 0  // artwork, prefetch
-    case normal = 1      // library browsing, periodic refresh
-    case interactive = 2 // a person just tapped something
+/// on pause overtakes twenty queued cover thumbnails. A request already sent is
+/// never interrupted, so background work is cut into requests that each take a
+/// second or two at most (the library download goes in byte ranges).
+public enum RequestPriority: Int, Sendable, Comparable, CaseIterable {
+    case prefetch = 0    // covers of the whole library, album lists ahead of time
+    case background = 1  // the library download, covers scrolling into view
+    case normal = 2      // browsing, the now-playing poll
+    case interactive = 3 // a person just tapped something
 
     public static func < (a: RequestPriority, b: RequestPriority) -> Bool { a.rawValue < b.rawValue }
+}
+
+/// One HTTP answer: body, status and the headers a download needs.
+public struct HTTPReply: Sendable {
+    public var data: Data
+    public var status: Int
+    public var headers: [String: String]
+
+    public init(data: Data, status: Int, headers: [String: String] = [:]) {
+        self.data = data
+        self.status = status
+        self.headers = headers
+    }
+
+    /// Case-insensitive header lookup.
+    public func header(_ name: String) -> String? {
+        let lower = name.lowercased()
+        return headers.first { $0.key.lowercased() == lower }?.value
+    }
 }
 
 /// One HTTP exchange. Abstracted so tests can replay recorded replies and
 /// check the requests' shape and ordering.
 public protocol HTTPTransport: Sendable {
     func send(_ request: URLRequest) async throws -> (Data, Int)
+    /// The same with the reply's headers. Transports that do not know them answer none.
+    func exchange(_ request: URLRequest) async throws -> HTTPReply
+}
+
+extension HTTPTransport {
+    public func exchange(_ request: URLRequest) async throws -> HTTPReply {
+        let (data, status) = try await send(request)
+        return HTTPReply(data: data, status: status)
+    }
 }
 
 /// The real transport: URLSession, one connection per host.
@@ -79,10 +110,19 @@ public final class URLSessionTransport: HTTPTransport {
     }
 
     public func send(_ request: URLRequest) async throws -> (Data, Int) {
+        let reply = try await exchange(request)
+        return (reply.data, reply.status)
+    }
+
+    public func exchange(_ request: URLRequest) async throws -> HTTPReply {
         do {
             let (data, response) = try await session.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            return (data, status)
+            let http = response as? HTTPURLResponse
+            var headers: [String: String] = [:]
+            for (k, v) in http?.allHeaderFields ?? [:] {
+                if let k = k as? String, let v = v as? String { headers[k] = v }
+            }
+            return HTTPReply(data: data, status: http?.statusCode ?? 0, headers: headers)
         } catch let error as URLError {
             throw HAPError.network(NetworkFailure(error), "URLError \(error.code.rawValue): \(error.localizedDescription)")
         }
@@ -93,14 +133,22 @@ public final class URLSessionTransport: HTTPTransport {
 ///
 /// - One request at a time, never two (the serialisation trap, gotcha 3).
 /// - Highest priority first, then first come, first served.
+/// - A request that is still waiting can be cancelled: it leaves the line and
+///   the player never sees it. A request already sent is never cancelled — the
+///   player would go on working on it while we sent the next one, which is
+///   exactly the overlap the line exists to prevent. Its answer is read and
+///   dropped.
+/// - A waiting request can be promoted (`promote(key:to:)`): a cover the person
+///   now looks at overtakes the prefetch that queued it first.
 /// - Writes are paced: at least `writePause` between the end of one write and
 ///   the start of the next. Back-to-back `updatePlaylist` calls knocked the
 ///   player over after four tracks; Sony's own page waits 400 ms.
 public actor RequestGate {
     private struct Waiter {
-        let priority: RequestPriority
-        let order: Int
-        let continuation: CheckedContinuation<Void, Never>
+        let id: Int
+        var priority: RequestPriority
+        let key: String?
+        let continuation: CheckedContinuation<Void, Error>
     }
 
     private var busy = false
@@ -112,6 +160,11 @@ public actor RequestGate {
     /// Instrumentation for tests: the most requests ever in flight at once.
     public private(set) var peakInFlight = 0
     private var inFlight = 0
+    /// Instrumentation: requests sent, per priority, and the longest one held the line.
+    public private(set) var sent: [RequestPriority: Int] = [:]
+    public private(set) var longestHold: Duration = .zero
+    /// Instrumentation: the priorities in the order the requests were sent.
+    public private(set) var sendOrder: [RequestPriority] = []
 
     public init(writePause: Duration = .milliseconds(500)) {
         self.writePause = writePause
@@ -120,23 +173,50 @@ public actor RequestGate {
     /// How many requests are waiting for their turn (not counting the one running).
     public var queueLength: Int { waiters.count }
     public var isBusy: Bool { busy }
+    /// Whether anything at `priority` or above is waiting: background work checks
+    /// this to step aside.
+    public func hasWaiters(atLeast priority: RequestPriority) -> Bool {
+        waiters.contains { $0.priority >= priority }
+    }
 
-    func acquire(priority: RequestPriority) async {
+    func acquire(priority: RequestPriority, key: String?) async throws {
+        try Task.checkCancellation()
         if !busy {
             busy = true
         } else {
             counter += 1
-            let order = counter
-            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-                waiters.append(Waiter(priority: priority, order: order, continuation: c))
+            let id = counter
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                    waiters.append(Waiter(id: id, priority: priority, key: key, continuation: c))
+                }
+            } onCancel: {
+                Task { await self.leave(id) }
             }
         }
         inFlight += 1
         peakInFlight = max(peakInFlight, inFlight)
+        sent[priority, default: 0] += 1
+        sendOrder.append(priority)
     }
 
-    func release(wasWrite: Bool) {
+    /// A waiting request whose caller gave up: out of the line, never sent.
+    private func leave(_ id: Int) {
+        guard let i = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let w = waiters.remove(at: i)
+        w.continuation.resume(throwing: CancellationError())
+    }
+
+    /// Raise a waiting request's priority (a duplicate asked for more urgently).
+    public func promote(key: String, to priority: RequestPriority) {
+        for i in waiters.indices where waiters[i].key == key && waiters[i].priority < priority {
+            waiters[i].priority = priority
+        }
+    }
+
+    func release(wasWrite: Bool, held: Duration) {
         inFlight -= 1
+        longestHold = max(longestHold, held)
         if wasWrite { lastWriteEnd = .now }
         guard !waiters.isEmpty else {
             busy = false
@@ -146,7 +226,7 @@ public actor RequestGate {
         var best = 0
         for i in waiters.indices.dropFirst() {
             let w = waiters[i], b = waiters[best]
-            if w.priority > b.priority || (w.priority == b.priority && w.order < b.order) { best = i }
+            if w.priority > b.priority || (w.priority == b.priority && w.id < b.id) { best = i }
         }
         let next = waiters.remove(at: best)
         next.continuation.resume()  // `busy` stays true: the turn passes straight on.
@@ -160,22 +240,26 @@ public actor RequestGate {
     }
 
     /// Run `body` when it is this request's turn.
+    ///
+    /// Cancelling the caller while it waits takes it out of the line
+    /// (`CancellationError`). Once its turn has come, `body` runs to the end
+    /// even if the caller is cancelled: a request the player has received is
+    /// never abandoned half-way.
     public func run<T: Sendable>(
-        priority: RequestPriority, isWrite: Bool, _ body: @Sendable () async throws -> T
+        priority: RequestPriority, isWrite: Bool, key: String? = nil,
+        _ body: @escaping @Sendable () async throws -> T
     ) async throws -> T {
-        await acquire(priority: priority)
+        try await acquire(priority: priority, key: key)
         if isWrite {
             let wait = writeDelay()
             if wait > .zero { try? await Task.sleep(for: wait) }
         }
-        do {
-            let value = try await body()
-            release(wasWrite: isWrite)
-            return value
-        } catch {
-            release(wasWrite: isWrite)
-            throw error
-        }
+        let started = ContinuousClock.now
+        // Not a child task: the caller's cancellation must not reach URLSession.
+        let shielded = Task { try await body() }
+        let result = await shielded.result
+        release(wasWrite: isWrite, held: ContinuousClock.now - started)
+        return try result.get()
     }
 }
 

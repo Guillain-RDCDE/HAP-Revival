@@ -42,6 +42,8 @@ public final class HAPConnection: Sendable {
     public let gate: RequestGate
     /// Sent as `x-hap-device-id` on JSON-RPC calls that need it.
     public let clientID: String
+    /// Identical reads in flight at once share one request.
+    let coalescer = ReadCoalescer()
 
     public init(
         host: String,
@@ -142,13 +144,9 @@ public final class HAPConnection: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.timeoutInterval = timeout
-        let transport = self.transport
-        let finalRequest = request
-        let (body, status) = try await gate.run(priority: priority, isWrite: false) {
-            try await transport.send(finalRequest)
-        }
-        guard status == 200 else { throw HAPError.http(status, url.path) }
-        return try PayloadDecoding.json(from: body)
+        let reply = try await read(request, priority: priority)
+        guard reply.status == 200 else { throw HAPError.http(reply.status, url.path) }
+        return try PayloadDecoding.json(from: reply.data)
     }
 
     /// POST a plain JSON body to a REST path (the push subscription, favourites).
@@ -176,15 +174,44 @@ public final class HAPConnection: Sendable {
     ) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
-        let transport = self.transport
-        let finalRequest = request
-        let (data, status) = try await gate.run(priority: priority, isWrite: false) {
-            // A thumbnail that scrolled away while it waited is not worth the player's time.
-            try Task.checkCancellation()
-            return try await transport.send(finalRequest)
+        // A cover that scrolled away while it waited leaves the line (cancellation);
+        // one already sent is read to the end.
+        let reply = try await read(request, priority: priority)
+        guard reply.status == 200 else { throw HAPError.http(reply.status, url.path) }
+        return reply.data
+    }
+
+    /// A GET through the line, shared with any identical GET already waiting or
+    /// running (same URL: one request to the player, every caller gets the
+    /// answer). A caller asking more urgently promotes the waiting request.
+    public func read(_ request: URLRequest, priority: RequestPriority) async throws -> HTTPReply {
+        let key = request.url?.absoluteString ?? ""
+        let gate = self.gate, transport = self.transport
+        let (id, task, isNew) = await coalescer.join(key: key) {
+            Task { try await gate.run(priority: priority, isWrite: false, key: key) { try await transport.exchange(request) } }
         }
-        guard status == 200 else { throw HAPError.http(status, url.path) }
-        return data
+        if !isNew { await gate.promote(key: key, to: priority) }
+        let coalescer = self.coalescer
+        let result = await withTaskCancellationHandler {
+            await task.result
+        } onCancel: {
+            Task { await coalescer.leave(key: key, id: id) }
+        }
+        await coalescer.finish(key: key, id: id)
+        return try result.get()
+    }
+
+    /// A GET that is never shared (a byte range of the library download), with
+    /// extra headers.
+    public func fetch(
+        _ url: URL, headers: [String: String] = [:], priority: RequestPriority, timeout: TimeInterval
+    ) async throws -> HTTPReply {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+        let transport = self.transport
+        let final = request
+        return try await gate.run(priority: priority, isWrite: false) { try await transport.exchange(final) }
     }
 
     /// Rewrite a URL the player gave us so it points at the address we actually
@@ -198,5 +225,53 @@ public final class HAPConnection: Sendable {
         // on another port); the file server's port is left as the player gave it.
         if c.port == nil || c.port == HAPPort.api { c.port = port }
         return c.url ?? url
+    }
+}
+
+/// Identical GETs share one trip to the player.
+///
+/// Each key holds the one task doing the request and how many callers wait for
+/// it. When every caller has given up before the request was sent, the task is
+/// cancelled, which takes it out of the line; once sent it runs to the end.
+actor ReadCoalescer {
+    private struct Entry {
+        let id: Int
+        let task: Task<HTTPReply, Error>
+        var interest: Int
+    }
+
+    private var entries: [String: Entry] = [:]
+    private var counter = 0
+    /// Instrumentation: callers served by a request someone else had asked for.
+    private(set) var joined = 0
+
+    func join(key: String, make: () -> Task<HTTPReply, Error>) -> (id: Int, task: Task<HTTPReply, Error>, isNew: Bool) {
+        if var e = entries[key] {
+            e.interest += 1
+            entries[key] = e
+            joined += 1
+            return (e.id, e.task, false)
+        }
+        counter += 1
+        let task = make()
+        entries[key] = Entry(id: counter, task: task, interest: 1)
+        return (counter, task, true)
+    }
+
+    /// A caller was cancelled. The last one out cancels the request (harmless once sent).
+    func leave(key: String, id: Int) {
+        guard var e = entries[key], e.id == id else { return }
+        e.interest -= 1
+        if e.interest <= 0 {
+            entries[key] = nil
+            e.task.cancel()
+        } else {
+            entries[key] = e
+        }
+    }
+
+    /// The request is over: the next caller starts a fresh one.
+    func finish(key: String, id: Int) {
+        if entries[key]?.id == id { entries[key] = nil }
     }
 }

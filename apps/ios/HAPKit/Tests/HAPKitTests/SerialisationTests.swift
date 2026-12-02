@@ -15,26 +15,30 @@ struct SerialisationTests {
                 group.addTask {
                     if i.isMultiple(of: 3) { _ = try await library.allAlbums() }
                     else if i.isMultiple(of: 2) { _ = try await client.nowPlaying() }
-                    else { _ = try await connection.getData(URL(string: "http://192.0.2.10:60200/sony/avContent/storage/cover_art/AB")!) }
+                    else { _ = try await connection.getData(URL(string: "http://192.0.2.10:60200/sony/avContent/storage/cover_art/AB\(i)")!) }
                 }
             }
             try await group.waitForAll()
         }
-        #expect(stub.seen.count == 20)
+        // Identical album listings in flight together share one request.
+        #expect(stub.seen.count <= 20 && stub.seen.count >= 14)
         #expect(stub.peakInFlight == 1)
         #expect(await connection.gate.peakInFlight == 1)
     }
 
     @Test func interactiveRequestsOvertakeQueuedArtwork() async throws {
-        let (connection, stub) = makeConnection(delay: .milliseconds(30))
+        let (connection, stub) = makeConnection(firstDelay: .seconds(3))
         let art = URL(string: "http://192.0.2.10:60200/sony/avContent/storage/cover_art/AB")!
         await withTaskGroup(of: Void.self) { group in
             // One slow listing occupies the player…
             group.addTask { _ = try? await HAPLibrary(connection: connection).allAlbums() }
-            try? await Task.sleep(for: .milliseconds(5))
+            await eventually { await connection.gate.isBusy }
             // …ten thumbnails queue behind it…
-            for _ in 0..<10 { group.addTask { _ = try? await connection.getData(art) } }
-            try? await Task.sleep(for: .milliseconds(5))
+            for i in 0..<10 {
+                let url = art.deletingLastPathComponent().appendingPathComponent("A\(i)")
+                group.addTask { _ = try? await connection.getData(url) }
+            }
+            await eventually { await connection.gate.queueLength == 10 }
             // …and then someone taps pause.
             group.addTask { try? await HAPClient(connection: connection).togglePlayback() }
             await group.waitForAll()

@@ -1,0 +1,390 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// The two sizes covers are kept at: what the screens actually draw.
+public enum ArtworkSize: String, Sendable, CaseIterable {
+    /// Grids, shelves, rows: at most ~160 pt wide, so 300 px covers a 3× screen at 100 pt.
+    case thumb
+    /// Album header and Now Playing (up to ~300 pt).
+    case large
+
+    public var maxPixels: Int { self == .thumb ? 300 : 900 }
+}
+
+/// Decoding and encoding without ever holding a full-size bitmap.
+public enum ImageCodec {
+    /// Decode `data` straight to at most `maxPixels` on its long side (ImageIO
+    /// thumbnailing: the full-size image is never decoded), ready to draw.
+    public static func downsample(_ data: Data, maxPixels: Int) -> CGImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+        ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
+    }
+
+    /// Decode a small file as it is (already downscaled), ready to draw.
+    public static func decode(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }
+
+    public static func jpeg(_ image: CGImage, quality: Double = 0.82) -> Data? {
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return out as Data
+    }
+
+    /// The average colour, from a 1 × 1 redraw. Cheap on a thumbnail.
+    public static func averageColor(_ image: CGImage) -> RGBA? {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let ok = pixel.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(
+                data: buf.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        return ok ? RGBA(r: Int(pixel[0]), g: Int(pixel[1]), b: Int(pixel[2])) : nil
+    }
+
+    public static func cost(_ image: CGImage) -> Int { image.bytesPerRow * image.height }
+}
+
+/// Downscaled covers on disk, with a size cap and least-recently-used eviction.
+///
+/// One small JPEG per cover and size. The last use of each is its file's
+/// modification date (touched at most once a day), so the order survives
+/// relaunches; the index is read from the directory once, lazily.
+final class ArtworkDiskStore: @unchecked Sendable {
+    let directory: URL
+    let capBytes: Int
+    private let lock = NSLock()
+    private var index: [String: (size: Int, used: Date)]?
+    private var total = 0
+
+    init(directory: URL, capBytes: Int) {
+        self.directory = directory
+        self.capBytes = capBytes
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    private func loadIndex() {
+        guard index == nil else { return }
+        var idx: [String: (Int, Date)] = [:]
+        var sum = 0
+        let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
+        for f in files where f.pathExtension == "jpg" {
+            let v = try? f.resourceValues(forKeys: Set(keys))
+            let size = v?.fileSize ?? 0
+            idx[f.lastPathComponent] = (size, v?.contentModificationDate ?? .distantPast)
+            sum += size
+        }
+        index = idx
+        total = sum
+    }
+
+    func fileName(_ key: String, _ size: ArtworkSize) -> String { "\(key)-\(size == .thumb ? "t" : "l").jpg" }
+
+    func contains(_ key: String, _ size: ArtworkSize) -> Bool {
+        lock.withLock {
+            loadIndex()
+            return index?[fileName(key, size)] != nil
+        }
+    }
+
+    func read(_ key: String, _ size: ArtworkSize) -> Data? {
+        let name = fileName(key, size)
+        let known: (Int, Date)? = lock.withLock {
+            loadIndex()
+            return index?[name]
+        }
+        guard let known else { return nil }
+        let url = directory.appendingPathComponent(name)
+        guard let data = try? Data(contentsOf: url) else {
+            lock.withLock {
+                if let old = index?.removeValue(forKey: name) { total -= old.size }
+            }
+            return nil
+        }
+        if Date().timeIntervalSince(known.1) > 24 * 3600 {
+            let now = Date()
+            try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: url.path)
+            lock.withLock { index?[name] = (known.0, now) }
+        }
+        return data
+    }
+
+    func write(_ data: Data, _ key: String, _ size: ArtworkSize) {
+        let name = fileName(key, size)
+        try? data.write(to: directory.appendingPathComponent(name), options: .atomic)
+        lock.withLock {
+            loadIndex()
+            if let old = index?[name] { total -= old.size }
+            index?[name] = (data.count, Date())
+            total += data.count
+            if total > capBytes { evict(to: capBytes * 8 / 10) }
+        }
+    }
+
+    /// Oldest first until under `target`. Called with the lock held.
+    private func evict(to target: Int) {
+        guard let idx = index else { return }
+        for (name, entry) in idx.sorted(by: { $0.value.used < $1.value.used }) {
+            if total <= target { break }
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+            index?[name] = nil
+            total -= entry.size
+        }
+    }
+
+    var totalBytes: Int { lock.withLock { loadIndex(); return total } }
+    var count: Int { lock.withLock { loadIndex(); return index?.count ?? 0 } }
+
+    func removeAll() {
+        lock.withLock {
+            try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            index = [:]
+            total = 0
+        }
+    }
+}
+
+/// A decoded cover, shareable across threads (CGImage is immutable).
+public final class CoverImage: @unchecked Sendable {
+    public let image: CGImage
+    public let size: ArtworkSize
+    public init(image: CGImage, size: ArtworkSize) {
+        self.image = image
+        self.size = size
+    }
+}
+
+/// Covers: memory → disk → the player, each fetched once.
+///
+/// A cover is downloaded once, downscaled on the device to the two sizes the
+/// screens draw (ImageIO thumbnailing, so the full-size picture is never
+/// decoded), stored as JPEG under a size cap with least-recently-used eviction,
+/// and kept decoded in a memory cache limited by bytes. Decoding happens on
+/// this actor, never on the main thread. Two screens asking for the same cover
+/// share one download.
+public actor ArtworkCache {
+    public typealias Fetcher = @Sendable (URL, RequestPriority) async throws -> Data
+
+    private let disk: ArtworkDiskStore
+    private nonisolated let memory: MemoryCache
+    private var inFlight: [String: Task<CoverImage?, Never>] = [:]
+    private var fetcher: Fetcher?
+    /// Instrumentation: covers fetched from the player.
+    public private(set) var downloads = 0
+
+    public init(directory: URL, diskCapBytes: Int = 300 << 20, memoryCapBytes: Int = 48 << 20, fetcher: Fetcher? = nil) {
+        disk = ArtworkDiskStore(directory: directory, capBytes: diskCapBytes)
+        memory = MemoryCache(costLimit: memoryCapBytes)
+        self.fetcher = fetcher
+    }
+
+    public static func defaultDirectory() -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("HAPCovers", isDirectory: true)
+    }
+
+    public func setFetcher(_ fetcher: Fetcher?) { self.fetcher = fetcher }
+
+    /// The cover's name, the same whatever address the player had: its path.
+    public nonisolated static func key(for url: URL) -> String {
+        var s = url.path
+        if let q = url.query { s += "?" + q }
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in s.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        return String(h, radix: 16)
+    }
+
+    /// Already decoded in memory: no waiting at all (for a view's first frame).
+    public nonisolated func cached(_ url: URL, _ size: ArtworkSize) -> CoverImage? {
+        memory.get(Self.key(for: url) + size.rawValue)
+            ?? (size == .thumb ? memory.get(Self.key(for: url) + ArtworkSize.large.rawValue) : nil)
+    }
+
+    public func isOnDisk(_ url: URL) -> Bool { disk.contains(Self.key(for: url), .thumb) }
+
+    /// The cover at `size`: from memory, else disk, else the player at `priority`.
+    public func image(_ url: URL, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {
+        let key = Self.key(for: url)
+        if let hit = memory.get(key + size.rawValue) { return hit }
+        let flightKey = key + size.rawValue
+        if let task = inFlight[flightKey] { return await task.value }
+        let task = Task<CoverImage?, Never> { await self.load(url, key: key, size: size, priority: priority) }
+        inFlight[flightKey] = task
+        let result = await task.value
+        inFlight[flightKey] = nil
+        return result
+    }
+
+    private func load(_ url: URL, key: String, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {
+        if let data = disk.read(key, size), let cg = ImageCodec.decode(data) {
+            return remember(CoverImage(image: cg, size: size), key + size.rawValue)
+        }
+        guard let fetcher, let original = try? await fetcher(url, priority) else { return nil }
+        downloads += 1
+        // Both sizes from the one download; the original is dropped right after.
+        var wanted: CoverImage?
+        autoreleasepool {
+            for s in ArtworkSize.allCases {
+                guard let cg = ImageCodec.downsample(original, maxPixels: s.maxPixels) else { continue }
+                if let jpeg = ImageCodec.jpeg(cg) { disk.write(jpeg, key, s) }
+                if s == size { wanted = CoverImage(image: cg, size: s) }
+            }
+        }
+        return wanted.map { remember($0, key + size.rawValue) }
+    }
+
+    private func remember(_ image: CoverImage, _ key: String) -> CoverImage {
+        memory.set(image, key, cost: ImageCodec.cost(image.image))
+        return image
+    }
+
+    /// Fetch and store a cover without decoding it for display (the prefetcher).
+    /// True when it is on disk afterwards.
+    @discardableResult
+    public func prefetch(_ url: URL, priority: RequestPriority = .prefetch) async -> Bool {
+        let key = Self.key(for: url)
+        if disk.contains(key, .thumb) { return true }
+        if let task = inFlight[key + ArtworkSize.thumb.rawValue] { return await task.value != nil }
+        guard let fetcher, let original = try? await fetcher(url, priority) else { return false }
+        downloads += 1
+        autoreleasepool {
+            for s in ArtworkSize.allCases {
+                if let cg = ImageCodec.downsample(original, maxPixels: s.maxPixels), let jpeg = ImageCodec.jpeg(cg) {
+                    disk.write(jpeg, key, s)
+                }
+            }
+        }
+        return true
+    }
+
+    public var diskBytes: Int { disk.totalBytes }
+    public var diskCount: Int { disk.count }
+    public nonisolated var memoryBytes: Int { memory.totalCost }
+
+    public func clear() {
+        disk.removeAll()
+        memory.removeAll()
+    }
+
+    public nonisolated func trimMemory() { memory.removeAll() }
+}
+
+/// A byte-limited LRU of decoded covers, safe from any thread.
+final class MemoryCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String: (CoverImage, Int, UInt64)] = [:]
+    private var clock: UInt64 = 0
+    private(set) var totalCost = 0
+    let costLimit: Int
+
+    init(costLimit: Int) { self.costLimit = costLimit }
+
+    func get(_ key: String) -> CoverImage? {
+        lock.withLock {
+            guard var e = items[key] else { return nil }
+            clock += 1
+            e.2 = clock
+            items[key] = e
+            return e.0
+        }
+    }
+
+    func set(_ image: CoverImage, _ key: String, cost: Int) {
+        lock.withLock {
+            clock += 1
+            if let old = items[key] { totalCost -= old.1 }
+            items[key] = (image, cost, clock)
+            totalCost += cost
+            guard totalCost > costLimit else { return }
+            for (k, e) in items.sorted(by: { $0.value.2 < $1.value.2 }) {
+                if totalCost <= costLimit * 8 / 10 { break }
+                items[k] = nil
+                totalCost -= e.1
+            }
+        }
+    }
+
+    func removeAll() {
+        lock.withLock {
+            items = [:]
+            totalCost = 0
+        }
+    }
+}
+
+/// Covers of the whole library, fetched ahead of time at the lowest priority.
+///
+/// One request at a time and only when nothing more urgent is waiting, so a
+/// person's tap always jumps the queue; a short pause between two. Resumable
+/// across launches for free: covers already on disk are skipped. Stops when
+/// `shouldRun` says so (Low Power Mode, low battery, app in the background).
+public actor ArtworkPrefetcher {
+    private let cache: ArtworkCache
+    private let gate: RequestGate
+    private var task: Task<Void, Never>?
+    public private(set) var done = 0
+    public private(set) var fetched = 0
+    public private(set) var total = 0
+    public let pause: Duration
+
+    public init(cache: ArtworkCache, gate: RequestGate, pause: Duration = .milliseconds(150)) {
+        self.cache = cache
+        self.gate = gate
+        self.pause = pause
+    }
+
+    public var isRunning: Bool { task != nil }
+
+    public func start(urls: [URL], shouldRun: @escaping @Sendable () async -> Bool) {
+        task?.cancel()
+        total = urls.count
+        done = 0
+        task = Task { [cache, gate, pause] in
+            for url in urls {
+                if Task.isCancelled { break }
+                while true {
+                    let allowed = await shouldRun()
+                    let busy = await gate.hasWaiters(atLeast: .background)
+                    if allowed && !busy { break }
+                    if Task.isCancelled { return }
+                    try? await Task.sleep(for: .seconds(allowed ? 0.3 : 5))
+                }
+                let wasThere = await cache.isOnDisk(url)
+                if !wasThere {
+                    if await cache.prefetch(url) { self.countFetched() }
+                    try? await Task.sleep(for: pause)
+                }
+                self.countDone()
+            }
+            self.finished()
+        }
+    }
+
+    private func countDone() { done += 1 }
+    private func countFetched() { fetched += 1 }
+    private func finished() { task = nil }
+
+    public func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
