@@ -1,5 +1,5 @@
-"""The cover step: reading tags with the standard library, matching an album on
-MusicBrainz, fetching its front cover, and putting it where the player will find it.
+"""The looking half of the covers: reading tags with the standard library, matching an
+album on MusicBrainz, the polite HTTP, and the audit that lists albums without a cover.
 
 No network here: every HTTP answer comes from a fake, and the clock is fake too,
 so the one-request-per-second rule is checked without waiting."""
@@ -13,7 +13,6 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 import hap_covers as hc
-import hap_sync as core
 
 JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00" + b"\x00" * 64
 
@@ -192,7 +191,7 @@ def test_choose_group_accepts_a_close_match_only():
         groups[0],
     )
     status, group, detail = hc.choose_group("Portishead", "Dumy", groups)
-    assert (status, group) == ("uncertain", None) and detail == "Portishead — Dummy"
+    assert (status, group) == ("uncertain", groups[0]) and detail == "Portishead — Dummy"
     assert hc.choose_group("Massive Attack", "Mezzanine", groups) == ("no_match", None, "")
 
 
@@ -201,7 +200,7 @@ def test_choose_group_prefers_the_album_and_refuses_two():
     album = _group("rg-a", "Dummy", "Portishead")
     assert hc.choose_group("Portishead", "Dummy", [single, album])[1] is album
     two = [_group("w1", "Weezer", "Weezer"), _group("w2", "Weezer", "Weezer")]
-    assert hc.choose_group("Weezer", "Weezer", two) == ("uncertain", None, "")
+    assert hc.choose_group("Weezer", "Weezer", two) == ("uncertain", two[0], "")
 
 
 def test_front_image_url_keeps_to_the_archive():
@@ -257,69 +256,84 @@ class FakeNet:
 
 def _album(tmp_path, data=None, name="01.flac", rel="Portishead/Dummy (1994)"):
     folder = tmp_path / "music" / rel
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(_flac("Portishead", "Dummy") if data is None else data)
     return folder
 
 
-def _albums(tmp_path, existing=False, remote=None):
+def _folders(tmp_path, remote=None):
     root = tmp_path / "music"
     local = [
         (p.relative_to(root).as_posix(), str(p)) for p in sorted(root.rglob("*")) if p.is_file()
     ]
-    sending = [rel for rel, _ in local]
-    return hc.albums_to_cover(local, remote or {}, sending, existing)
+    return hc.album_folders("HAP_Internal", local, remote or {})
 
 
-def test_match_accepted_saves_cover_jpg_in_the_source_folder(tmp_path):
-    folder = _album(tmp_path)
+# ---------- the audit ----------
+
+
+def test_audit_counts_the_albums_with_a_cover_and_lists_the_others(tmp_path):
+    for i in range(5):
+        _album(tmp_path, _flac(f"Band {i}", f"Record {i}", picture=True), rel=f"Band {i}/Record")
+    _album(tmp_path)  # Portishead / Dummy, no picture
+    _album(tmp_path, _flac("Air", "Moon Safari"), rel="Air/Moon Safari")
+    _album(tmp_path, b"RIFF", name="01.wav", rel="Old/Tapes")
     net = FakeNet()
-    opts = hc.CoverOptions("source", net.finder(tmp_path))
-    [r] = hc.run(_albums(tmp_path), opts)
-    assert r.status == "added" and r.in_source and r.detail == "Portishead — Dummy"
-    assert (folder / "cover.jpg").read_bytes() == JPEG
-    assert r.upload == str(folder / "cover.jpg") and r.size == len(JPEG)
-    assert (folder / "01.flac").read_bytes() == _flac("Portishead", "Dummy"), "audio untouched"
-    assert sorted(p.name for p in folder.iterdir()) == ["01.flac", "cover.jpg"], "no leftovers"
+    net.groups = [_group("rg-1", "Dummy", "Portishead"), _group("rg-2", "Moon Safar", "Air")]
+    albums = _folders(tmp_path)
+    missing = hc.audit(albums, net.finder(tmp_path))
+    n = hc.counts(albums, missing)
+    assert (n["albums"], n["have"], n["missing"]) == (8, 5, 3)
+    by = {a.rel: a for a in missing}
+    dummy = by["Portishead/Dummy (1994)"]
+    assert (
+        dummy.status == "found" and dummy.ticked_by_default and dummy.found == "Portishead — Dummy"
+    )
+    air = by["Air/Moon Safari"]
+    assert air.status == "uncertain" and air.applicable and not air.ticked_by_default
+    assert by["Old/Tapes"].status == "unsupported" and by["Old/Tapes"].detail == ".wav"
+    assert hc.describe(by["Old/Tapes"]) == "format not supported (.wav)"
+    assert sum("musicbrainz.org" in url for _, url in net.calls) == 2, "only the missing ones"
 
 
-def test_mismatch_rejected_writes_nothing(tmp_path):
-    folder = _album(tmp_path)
-    net = FakeNet(groups=[_group("rg-9", "Dummy", "A Tribute Band")])
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("source", net.finder(tmp_path)))
-    assert r.status == "no_match" and r.artist == "Portishead" and r.album == "Dummy"
-    assert not (folder / "cover.jpg").exists()
-    assert len(net.calls) == 1, "no cover is asked for an album that did not match"
-    assert "no MusicBrainz album matches Portishead — Dummy" in hc.describe(r)
-
-
-def test_existing_cover_is_kept_and_not_looked_up(tmp_path):
-    folder = _album(tmp_path)
-    (folder / "Folder.jpg").write_bytes(b"mine")
-    net = FakeNet()
-    assert _albums(tmp_path) == []
-    assert net.calls == []
-    # Even if a cover appears between the check and the write, it is never replaced.
-    (folder / "Folder.jpg").unlink()
-    (folder / "cover.jpg").write_bytes(b"mine")
-    assert hc.write_cover(str(folder), JPEG) is None
-    assert (folder / "cover.jpg").read_bytes() == b"mine"
-
-
-def test_a_cover_on_the_player_side_counts_too(tmp_path):
+def test_mismatch_is_not_found_and_not_applicable(tmp_path):
     _album(tmp_path)
-    remote = {"Portishead/Dummy (1994)/cover.jpg": 10}
-    assert _albums(tmp_path, remote=remote) == []
+    net = FakeNet(groups=[_group("rg-9", "Dummy", "A Tribute Band")])
+    [a] = hc.audit(_folders(tmp_path), net.finder(tmp_path))
+    assert a.status == "not_found" and not a.applicable
+    assert len(net.calls) == 1, "no cover is asked for an album that did not match"
 
 
-def test_embedded_art_needs_no_cover(tmp_path):
-    folder = _album(tmp_path, _flac("Portishead", "Dummy", picture=True))
-    net = FakeNet()
-    assert hc.run(_albums(tmp_path), hc.CoverOptions("source", net.finder(tmp_path))) == []
-    assert net.calls == [] and not (folder / "cover.jpg").exists()
+def test_no_art_in_the_archive(tmp_path):
+    _album(tmp_path)
+    [a] = hc.audit(_folders(tmp_path), FakeNet(index="404").finder(tmp_path))
+    assert (a.status, a.detail) == ("not_found", "no_art") and not a.applicable
+    assert "has no cover" in hc.describe(a)
 
 
-def test_offline_is_graceful_and_asks_once(tmp_path, monkeypatch):
+def test_player_only_album_is_read_over_the_share(tmp_path):
+    data = _flac("Portishead", "Dummy")
+    remote = {"Portishead/Dummy/01.flac": len(data), "Portishead/Dummy/02.flac": len(data)}
+    albums = hc.album_folders("HAP_Internal", [], remote)
+    read = []
+
+    def read_remote(rel, size):
+        read.append(rel)
+        return hc.read_tags(io.BytesIO(data), rel, size)
+
+    [a] = hc.audit(albums, FakeNet().finder(tmp_path), read_remote)
+    assert a.status == "found" and a.artist == "Portishead" and read
+
+
+def test_embedded_on_the_player_counts_as_a_cover(tmp_path):
+    _album(tmp_path)
+    remote = {"Portishead/Dummy (1994)/01.flac": 999}
+    albums = _folders(tmp_path, remote)
+    missing = hc.audit(albums, FakeNet().finder(tmp_path), None, lambda rel, size: size == 999)
+    assert missing == [] and albums[0].status == "has_art"
+
+
+def test_offline_is_graceful_and_said_once(tmp_path, monkeypatch):
     _album(tmp_path, rel="Portishead/Dummy")
     _album(tmp_path, _flac("Air", "Moon Safari"), rel="Air/Moon Safari")
 
@@ -329,12 +343,77 @@ def test_offline_is_graceful_and_asks_once(tmp_path, monkeypatch):
     monkeypatch.setattr(hc, "http_open", no_network)
     events = []
     finder = hc.CoverFinder(tmp_path / "cache", clock=lambda: 0.0, sleep=lambda s: None)
-    opts = hc.CoverOptions("source", finder, on_event=lambda k, **d: events.append(k))
-    results = hc.run(_albums(tmp_path), opts)
-    assert [r.status for r in results] == ["offline", "offline"]
+    missing = hc.audit(_folders(tmp_path), finder, on_event=lambda k, **d: events.append(k))
+    assert [a.status for a in missing] == ["offline", "offline"]
     assert events.count("covers_offline") == 1 and finder.offline
-    assert not list((tmp_path / "music").rglob("cover.jpg"))
     assert finder.entries == {}, "an offline run caches nothing"
+
+
+def test_no_info_when_neither_tags_nor_folders_say(tmp_path):
+    _album(tmp_path, _flac(), name="01.flac", rel="Loose")
+    [a] = hc.audit(_folders(tmp_path), FakeNet().finder(tmp_path))
+    assert a.status == "no_info"
+
+
+def test_tracks_at_the_root_have_no_album(tmp_path):
+    assert hc.album_folders("HAP_Internal", [("01.flac", "/x/01.flac")], {"02.mp3": 3}) == []
+
+
+def test_cache_answers_the_second_audit(tmp_path):
+    _album(tmp_path)
+    net = FakeNet()
+    hc.audit(_folders(tmp_path), net.finder(tmp_path))
+    first = len(net.calls)
+    assert first == 2  # search, archive index (the image waits for Apply)
+    net.error = AssertionError("the second run must not touch the network")
+    [a] = hc.audit(_folders(tmp_path), net.finder(tmp_path))
+    assert a.status == "found" and len(net.calls) == first
+
+
+def test_a_busy_service_backs_off_then_skips_the_album(tmp_path):
+    _album(tmp_path)
+    net = FakeNet()
+    net.error = hc.Transient("HTTP 503 from musicbrainz.org", throttled=True)
+    [a] = hc.audit(_folders(tmp_path), net.finder(tmp_path))
+    assert a.status == "error" and "503" in a.detail
+    times = [t for t, _ in net.calls]
+    assert len(times) == 4  # the first try, then after 2, 5 and 10 seconds
+    gaps = [b - a for a, b in itertools.pairwise(times)]
+    assert gaps[0] >= 2 and gaps[1] >= 5 and gaps[2] >= 10
+
+
+def test_retry_after_is_honoured(tmp_path):
+    net = FakeNet()
+    calls = []
+
+    def fetch(url, accept):
+        calls.append(net.t)
+        if len(calls) == 1:
+            raise hc.Transient("HTTP 503", throttled=True, retry_after=30)
+        return net.fetch(url, accept)
+
+    finder = hc.CoverFinder(tmp_path / "c", fetch, net.clock, net.sleep, lambda: 1e9)
+    assert finder.lookup("Portishead", "Dummy").status == "match"
+    assert calls[1] - calls[0] >= 30
+
+
+def test_an_ordinary_error_is_not_retried(tmp_path):
+    net = FakeNet()
+    net.error = hc.Transient("HTTP 500 from musicbrainz.org")
+    with pytest.raises(hc.Transient):
+        net.finder(tmp_path).lookup("Portishead", "Dummy")
+    assert len(net.calls) == 1
+
+
+def test_the_image_must_be_a_jpeg(tmp_path):
+    net = FakeNet(image=b"<html>")
+    finder = net.finder(tmp_path)
+    look = finder.lookup("Portishead", "Dummy")
+    with pytest.raises(hc.Transient, match="JPEG"):
+        finder.image(look)
+    good = FakeNet().finder(tmp_path / "2")
+    look = good.lookup("Portishead", "Dummy")
+    assert good.image(look) == JPEG and good.image_path(look).read_bytes() == JPEG
 
 
 def test_rate_limit_one_request_per_second_per_host(tmp_path):
@@ -380,37 +459,23 @@ def test_requests_carry_the_user_agent_and_a_timeout(monkeypatch):
 
 
 def test_http_errors_are_sorted(monkeypatch):
-    def answer(code):
+    def answer(code, headers=None):
         def fake_open(req, timeout):
-            raise HTTPError(req.full_url, code, "x", {}, None)
+            raise HTTPError(req.full_url, code, "x", headers or {}, None)
 
         return fake_open
 
     monkeypatch.setattr(hc, "http_open", answer(404))
     with pytest.raises(hc.NotFound):
         hc.http_get("https://musicbrainz.org/x", "application/json")
-    monkeypatch.setattr(hc, "http_open", answer(503))
-    with pytest.raises(hc.Transient):
+    monkeypatch.setattr(hc, "http_open", answer(503, {"Retry-After": "7"}))
+    with pytest.raises(hc.Transient) as busy:
         hc.http_get("https://musicbrainz.org/x", "application/json")
-
-
-def test_a_busy_service_is_retried_once_then_skipped(tmp_path):
-    _album(tmp_path)
-    net = FakeNet()
-    net.error = hc.Transient("HTTP 503 from musicbrainz.org")
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("source", net.finder(tmp_path)))
-    assert r.status == "error" and "503" in r.detail and len(net.calls) == 2
-
-
-def test_cache_answers_the_second_run(tmp_path):
-    _album(tmp_path)
-    net = FakeNet()
-    hc.run(_albums(tmp_path), hc.CoverOptions("player", net.finder(tmp_path)))
-    first = len(net.calls)
-    assert first == 3  # search, archive index, image
-    net.error = AssertionError("the second run must not touch the network")
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("player", net.finder(tmp_path)))
-    assert r.status == "added" and len(net.calls) == first
+    assert busy.value.throttled and busy.value.retry_after == 7
+    monkeypatch.setattr(hc, "http_open", answer(500))
+    with pytest.raises(hc.Transient) as broken:
+        hc.http_get("https://musicbrainz.org/x", "application/json")
+    assert not broken.value.throttled
 
 
 def test_negative_answers_expire(tmp_path):
@@ -423,125 +488,6 @@ def test_negative_answers_expire(tmp_path):
     )
     later.lookup("Portishead", "Dummy")
     assert len(net.calls) == 2, "a 'no match' is asked again after 30 days"
-
-
-def test_dry_run_looks_up_but_writes_nothing(tmp_path):
-    folder = _album(tmp_path)
-    net = FakeNet()
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("source", net.finder(tmp_path), dry_run=True))
-    assert r.status == "would_add" and r.in_source and r.upload == ""
-    assert sorted(p.name for p in folder.iterdir()) == ["01.flac"]
-    assert not any("1-500.jpg" in url for _, url in net.calls), "no image is downloaded"
-
-
-def test_player_only_leaves_the_source_folder_alone(tmp_path):
-    folder = _album(tmp_path)
-    net = FakeNet()
-    finder = net.finder(tmp_path)
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("player", finder))
-    assert r.status == "added" and not r.in_source
-    assert sorted(p.name for p in folder.iterdir()) == ["01.flac"]
-    assert r.upload == str(finder.image_path(hc.Lookup("match", "rg-1")))
-
-
-def test_no_art_and_not_a_jpeg(tmp_path):
-    _album(tmp_path)
-    net = FakeNet(index="404")
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("source", net.finder(tmp_path)))
-    assert r.status == "no_art" and r.detail == "Portishead — Dummy"
-    net = FakeNet(image=b"<html>")
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("source", net.finder(tmp_path / "2")))
-    assert r.status == "error" and "JPEG" in r.detail
-
-
-def test_no_info_when_neither_tags_nor_folders_say(tmp_path):
-    _album(tmp_path, b"not audio", name="01.wma", rel="Loose")
-    [r] = hc.run(_albums(tmp_path), hc.CoverOptions("source", FakeNet().finder(tmp_path)))
-    assert r.status == "no_info"
-
-
-def test_existing_mode_reads_a_player_only_album_over_smb(tmp_path):
-    data = _flac("Portishead", "Dummy")
-    remote = {"Portishead/Dummy/01.flac": len(data), "Portishead/Dummy/02.flac": len(data)}
-    albums = hc.albums_to_cover([], remote, [], existing=True)
-    assert [a.rel for a in albums] == ["Portishead/Dummy"] and albums[0].local_dir is None
-    assert hc.albums_to_cover([], remote, [], existing=False) == []
-
-    def open_remote(rel, size):
-        return io.BytesIO(data)
-
-    net = FakeNet()
-    [r] = hc.run(albums, hc.CoverOptions("source", net.finder(tmp_path)), open_remote)
-    assert r.status == "added" and not r.in_source, "nothing local to save it in"
-
-
-# ---------- wired into hap_sync ----------
-
-
-def _scan(tmp_path, monkeypatch, net, mode="source", dry_run=False, remote=None):
-    root = tmp_path / "music"
-    cfg = {"host": "1.2.3.4", "maps": [], "_path": str(tmp_path / "hap_sync.json")}
-    monkeypatch.setattr(core, "get_remote", lambda *a, **k: (dict(remote or {}), "cache"))
-    covers = core.make_cover_options(cfg, mode, dry_run=dry_run, finder=net.finder(tmp_path))
-    return core.scan_map(
-        cfg,
-        core.LazySmb("1.2.3.4"),
-        {"local": str(root), "share": "HAP_Internal"},
-        False,
-        False,
-        on_scan=lambda s: None,
-        covers=covers,
-    )
-
-
-def test_sync_scan_puts_the_cover_first_in_the_plan(tmp_path, monkeypatch):
-    folder = _album(tmp_path)
-    s = _scan(tmp_path, monkeypatch, FakeNet())
-    first = s["todo"][0]
-    assert first.rel == "Portishead/Dummy (1994)/cover.jpg" and first.status == "new"
-    assert first.path == str(folder / "cover.jpg")
-    assert core.jobs_for([s])[0].rel.endswith("cover.jpg")
-    assert "COVERS: 1 added" in "\n".join(core.plan_file_lines(s))
-
-
-def test_plan_scan_lists_the_cover_without_writing_it(tmp_path, monkeypatch, capsys):
-    folder = _album(tmp_path)
-    s = _scan(tmp_path, monkeypatch, FakeNet(), dry_run=True)
-    assert [t.rel for t in s["todo"]] == ["Portishead/Dummy (1994)/01.flac"]
-    assert not (folder / "cover.jpg").exists()
-    core.print_scan(s)
-    assert "COVERS: 1 would be added" in capsys.readouterr().out
-
-
-def test_covers_off_runs_nothing(tmp_path):
-    cfg = {"host": "1.2.3.4", "_path": str(tmp_path / "hap_sync.json")}
-    assert core.make_cover_options(cfg, "off") is None
-
-
-def test_cover_settings_come_from_the_flag_then_the_config(tmp_path):
-    args = core.build_parser().parse_args(["sync", "--covers", "player", "--covers-existing"])
-    assert core.cover_settings({"covers": "source"}, args) == ("player", True)
-    args = core.build_parser().parse_args(["plan"])
-    assert core.cover_settings({"covers": "source"}, args) == ("source", False)
-    assert core.cover_settings({}, args) == ("off", False)
-
-
-def test_config_keeps_the_cover_settings(tmp_path):
-    path = core.save_config(
-        tmp_path / "hap_sync.json",
-        "1.2.3.4",
-        "",
-        [{"local": "D:/x", "share": "HAP_Internal"}],
-        covers="player",
-        covers_existing=True,
-    )
-    cfg = core.load_config_tolerant(path)
-    assert (cfg["covers"], cfg["covers_existing"]) == ("player", True)
-    assert core.load_config(path)["covers"] == "player"
-    path.write_text(json.dumps({**json.loads(path.read_text()), "covers": "maybe"}))
-    with pytest.raises(ValueError, match="'covers'"):
-        core.load_config(path)
-    assert core.load_config_tolerant(path)["covers"] == "off"
 
 
 def test_dsf_wav_and_aiff_carry_id3():

@@ -31,8 +31,8 @@ Usage:
     python tools/hap_sync.py sync --only HAP_External
     python tools/hap_sync.py sync --all      # include formats flagged as unsupported
     python tools/hap_sync.py sync --refresh  # re-scan the HAP instead of using the cache
-    python tools/hap_sync.py sync --covers source   # add a missing cover.jpg first (MusicBrainz)
     python tools/hap_sync.py refresh         # rebuild the cached remote index
+    python tools/hap_sync.py covers          # which albums lack a cover; add them (asks where)
     python tools/hap_sync.py list HAP_Internal
     python tools/hap_sync.py wake
     python tools/hap_sync.py check
@@ -60,13 +60,12 @@ more than half of the copy: that is a wrong or unplugged source far more often t
 real clean-up. `sync --allow-mass-delete` lets them through once you have checked.
 
 Album covers: Sony switches Gracenote off on 28 February 2027, and with it the player's
-own way of fetching covers. `--covers source` (or `"covers": "source"` in the config) looks
-each album folder about to be copied up on MusicBrainz when it has neither a cover image
-nor embedded art, and saves the Cover Art Archive's front cover as `cover.jpg` in the
-source folder; the sync then carries it. `--covers player` sends it to the player's copy
-only, leaving your folders as they are. `--covers-existing` (`"covers_existing": true`)
-also covers the albums already on the HAP. `plan` looks up but writes nothing. Details in
-hap_covers.py.
+own way of fetching covers. The player shows only art embedded in the files' tags. `covers`
+counts the albums that already have it, looks the others up on MusicBrainz, lists them,
+then asks once where to put the covers: on the HAP only (your files untouched), in your
+files (a backup is kept first; the next sync carries them), or both. `--apply` and `--yes`
+answer for it; `"covers_apply"` in the config is the default answer. See hap_covers.py
+(looking up) and hap_embed.py (writing the art into FLAC, MP3, M4A and DSF files).
 
 Never deletes anything on the HAP (add/update only). Requires: pip install pysmb
 """
@@ -76,9 +75,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
-import posixpath
 import shutil
 import sys
+import tempfile
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -86,6 +86,7 @@ from typing import Any, NamedTuple
 import hap_update
 
 import hap_covers
+import hap_embed
 from hap_common import (
     API_PORT,
     SmbConnectError,
@@ -114,9 +115,8 @@ MASS_DELETE_RATIO = 0.5
 MASS_DELETE_MIN = 20
 #: FAT and exFAT store modification times to the nearest 2 seconds.
 MTIME_SLACK = 2.0
-#: What the cover step does: nothing, save cover.jpg in the source folder (the sync carries
-#: it), or send it to the player's copy only.
-COVER_MODES = ("off", "source", "player")
+#: Where `covers` puts the art: the player's copies only, your files, or both.
+COVER_TARGETS = ("player", "files", "both")
 #: A local copy is written under this suffix, then renamed: an interrupted copy never
 #: leaves a truncated file under the real name.
 PART_SUFFIX = ".hapsync_part"
@@ -176,13 +176,12 @@ def load_config_tolerant(path: str | os.PathLike) -> dict:
     Unlike `load_config` this never raises on a missing or partial file: the GUI
     is how a config gets *created*, so it must start from nothing.
     """
-    cfg: dict = {"host": "", "mac": "", "maps": [], "covers": "off", "covers_existing": False}
+    cfg: dict = {"host": "", "mac": "", "maps": []}
     data = read_json_dict(Path(path))  # None on a missing or corrupt file: neither blocks startup
     if data:
-        cfg.update({k: data.get(k, cfg[k]) for k in cfg})
-    if cfg["covers"] not in COVER_MODES:
-        cfg["covers"] = "off"
-    cfg["covers_existing"] = bool(cfg["covers_existing"])
+        cfg.update({k: data.get(k, cfg[k]) for k in ("host", "mac", "maps")})
+        if data.get("covers_apply") in COVER_TARGETS:
+            cfg["covers_apply"] = data["covers_apply"]
     return cfg
 
 
@@ -192,16 +191,13 @@ def save_config(
     mac: str,
     maps: list[dict],
     *,
-    covers: str | None = None,
-    covers_existing: bool | None = None,
+    covers_apply: str | None = None,
 ) -> Path:
-    """Write hap_sync.json in the shape `load_config` reads. The cover settings are
-    written only when given, so a caller that does not know them leaves none behind."""
+    """Write hap_sync.json in the shape `load_config` reads. `covers_apply` (where the
+    covers went last time) is written only when given."""
     data: dict = {"host": host, "mac": mac, "maps": maps}
-    if covers is not None:
-        data["covers"] = covers
-    if covers_existing is not None:
-        data["covers_existing"] = bool(covers_existing)
+    if covers_apply in COVER_TARGETS:
+        data["covers_apply"] = covers_apply
     return write_json(Path(path), data, indent=2)
 
 
@@ -225,8 +221,8 @@ def load_config(path: str | os.PathLike | None) -> dict:
             )
         if m.get("delete", "keep") not in DELETE_MODES:
             raise ValueError(f"'delete' must be one of {', '.join(DELETE_MODES)}")
-    if cfg.get("covers", "off") not in COVER_MODES:
-        raise ValueError(f"'covers' must be one of {', '.join(COVER_MODES)}")
+    if cfg.get("covers_apply") not in (None, "", *COVER_TARGETS):
+        raise ValueError(f"'covers_apply' must be one of {', '.join(COVER_TARGETS)}")
     cfg["_path"] = str(target.resolve())
     return cfg
 
@@ -248,12 +244,13 @@ def map_target(m: dict) -> str:
 # Use `--refresh` (or the `refresh` command) to force a full re-listing.
 
 
-def cache_dir(cfg: dict) -> Path:
+def cache_dir(cfg: dict, create: bool = True) -> Path:
     """`.hap_sync_cache/` next to the config file (or in the cwd without one)."""
     cfg_path = cfg.get("_path")
     base = Path(cfg_path).parent if cfg_path else Path.cwd()
     d = base / ".hap_sync_cache"
-    d.mkdir(parents=True, exist_ok=True)
+    if create:
+        d.mkdir(parents=True, exist_ok=True)
     return d
 
 
@@ -271,6 +268,35 @@ def load_cache(cfg: dict, share: str) -> dict | None:
 def save_cache(cfg: dict, share: str, files: dict) -> None:
     data = {"host": cfg["host"], "share": share, "built": local_timestamp(), "files": files}
     write_json(cache_file(cfg, share), data, atomic=True)
+
+
+# What HAP Sync itself did to the player's copies, per (host, share):
+#   embedded  rel -> [local size, local mtime, size on the HAP]: the HAP's copy got its cover
+#             without the source file changing (covers --apply player). The plan treats that
+#             pair as in sync, so the next sync does not copy the coverless file back over it.
+#   art       rel -> [size, picture, artist, album artist, album]: tags read over the share,
+#             so the next audit does not read them again.
+
+
+def cover_state_file(cfg: dict, share: str) -> Path:
+    return cache_dir(cfg, create=False) / (safe_name(f"covers-{cfg['host']}__{share}") + ".json")
+
+
+def load_cover_state(cfg: dict, share: str) -> dict:
+    data = read_json_dict(cover_state_file(cfg, share)) or {}
+    return {k: data[k] if isinstance(data.get(k), dict) else {} for k in ("embedded", "art")}
+
+
+def save_cover_state(cfg: dict, share: str, state: dict) -> None:
+    write_json(cover_state_file(cfg, share), state, atomic=True)
+
+
+def embedded_matches(record, local_size: int, local_mtime: float, remote_size: int | None) -> bool:
+    """Does an `embedded` record still describe this local file and its copy on the HAP?"""
+    if not isinstance(record, list) or len(record) != 3:
+        return False
+    size, mtime, on_hap = record
+    return size == local_size and abs(mtime - local_mtime) <= MTIME_SLACK and on_hap == remote_size
 
 
 # ---------- SMB ----------
@@ -459,14 +485,20 @@ def get_remote(
     return result
 
 
-def plan_entries(local: Iterable[LocalFile], remote: dict[str, int]) -> list[PlanEntry]:
-    """Which local files are absent from the HAP, or present with a different size."""
+def plan_entries(
+    local: Iterable[LocalFile], remote: dict[str, int], embedded: dict | None = None
+) -> list[PlanEntry]:
+    """Which local files are absent from the HAP, or present with a different size.
+
+    A file whose HAP copy got its cover from `covers --apply player` differs in size on
+    purpose: `embedded` (see `load_cover_state`) records it, and it is not 'changed'."""
     todo: list[PlanEntry] = []
+    embedded = embedded or {}
     for f in local:
         rsize = remote.get(f.rel)
         if rsize is None:
             todo.append(PlanEntry(f.rel, f.path, f.size, "new"))
-        elif rsize != f.size:
+        elif rsize != f.size and not embedded_matches(embedded.get(f.rel), f.size, f.mtime, rsize):
             todo.append(PlanEntry(f.rel, f.path, f.size, "changed"))
     return todo
 
@@ -590,13 +622,11 @@ def scan_map(
     on_progress=None,
     new_only: bool = False,
     allow_mass_delete: bool = False,
-    covers: hap_covers.CoverOptions | None = None,
 ) -> dict | None:
     """Build the transfer plan for one map. `on_scan(s)` reports the result (defaults to
     printing it for the CLI; the GUI passes its own callback). `on_progress(file_count)` is
     forwarded to the remote listing so a GUI can show progress during the slow SMB1 scan.
     `new_only` records the add-only intent so the display and the transfer both honor it.
-    `covers` runs the cover step on a HAP map before the plan is reported (`add_covers`).
     A map with a `dest` is a local copy and goes to `scan_local_map` (no SMB involved)."""
     if is_local_map(m):
         return scan_local_map(
@@ -616,83 +646,12 @@ def scan_map(
         "target": share,
         "remote": remote,
         "source": source,
-        "todo": plan_entries(files, remote),
+        "todo": plan_entries(files, remote, load_cover_state(cfg, share)["embedded"]),
         "skipped": skipped,
         "new_only": new_only,
     }
-    if covers is not None:
-        s["covers"] = add_covers(s, files, lazy, covers)
     (on_scan or print_scan)(s)
     return s
-
-
-def add_covers(
-    s: dict, files: list[LocalFile], lazy: LazySmb, opts: hap_covers.CoverOptions
-) -> list[hap_covers.CoverResult]:
-    """Run the cover step on one HAP scan, and put each cover found at the head of its
-    plan: uploaded first, so the player finds it when it indexes the album's tracks.
-
-    The album folders are those holding a track about to be copied (and, with
-    `opts.existing`, those already on the player) that have no cover image on either
-    side. A player-only album's tracks are read over SMB, a block at a time.
-    """
-    share = s["share"]
-    albums = hap_covers.albums_to_cover(
-        ((f.rel, f.path) for f in files),
-        s["remote"],
-        (t.rel for t in actionable(s)),
-        opts.existing,
-    )
-    broken: list[str] = []
-
-    def open_remote(rel: str, size: int) -> hap_covers.SmbReader:
-        if broken:  # one failed connection is enough: do not wait on it for every album
-            raise SmbError(broken[0])
-        try:
-            conn = lazy.smb.conn
-        except SmbError as e:
-            broken.append(str(e))
-            raise
-        return hap_covers.SmbReader(conn, share, "/" + rel, size)
-
-    results = hap_covers.run(albums, opts, open_remote)
-    extra = [
-        PlanEntry(posixpath.join(r.rel, hap_covers.COVER_FILE), r.upload, r.size, "new")
-        for r in results
-        if r.status == "added" and r.upload
-    ]
-    s["todo"] = extra + list(s["todo"])
-    return results
-
-
-def make_cover_options(
-    cfg: dict,
-    mode: str,
-    existing: bool = False,
-    dry_run: bool = False,
-    on_event=None,
-    should_cancel=None,
-    finder: hap_covers.CoverFinder | None = None,
-) -> hap_covers.CoverOptions | None:
-    """The cover step's options for one run, or None when covers are off. The lookup
-    cache sits with the remote-index cache, next to the config."""
-    if mode not in ("source", "player"):
-        return None
-    return hap_covers.CoverOptions(
-        mode=mode,
-        finder=finder or hap_covers.CoverFinder(cache_dir(cfg)),
-        existing=existing,
-        dry_run=dry_run,
-        on_event=on_event,
-        should_cancel=should_cancel,
-    )
-
-
-def cover_settings(cfg: dict, args: argparse.Namespace) -> tuple[str, bool]:
-    """(mode, existing): the command line first, then the config."""
-    mode = getattr(args, "covers", None) or cfg.get("covers") or "off"
-    existing = bool(getattr(args, "covers_existing", False) or cfg.get("covers_existing"))
-    return mode, existing
 
 
 def _as_entries(todo: Iterable) -> list[PlanEntry]:
@@ -784,24 +743,6 @@ def print_scan(s: dict) -> None:
         print(f"    {heading}")
         for d in s["orphans"]:
             print(f"      - {d.rel}  ({human_size(d.size)})")
-    if s.get("covers"):
-        print(f"    {covers_heading(s['covers'])}")
-
-
-def covers_heading(results: list) -> str:
-    """`COVERS: 3 added, 2 without a cover (1 uncertain)` — the lines are logged as they come."""
-    n = hap_covers.summary(results)
-    parts = []
-    if n["added"]:
-        parts.append(f"{n['added']} added")
-    if n["would_add"]:
-        parts.append(f"{n['would_add']} would be added")
-    if n["skipped"]:
-        parts.append(
-            f"{n['skipped']} without a cover"
-            + (f" ({n['uncertain']} uncertain)" if n["uncertain"] else "")
-        )
-    return "COVERS: " + (", ".join(parts) or "nothing to do")
 
 
 def plan_file_lines(s: dict) -> list[str]:
@@ -829,9 +770,6 @@ def plan_file_lines(s: dict) -> list[str]:
     if heading:
         lines += ["", heading]
         lines += [f"- {d.rel}  ({human_size(d.size)})" for d in s["orphans"]]
-    if s.get("covers"):
-        lines += ["", covers_heading(s["covers"])]
-        lines += [hap_covers.describe(r) for r in s["covers"]]
     return lines
 
 
@@ -847,15 +785,9 @@ def selected_maps(cfg: dict, only: str | None) -> list[dict]:
     return [m for m in cfg["maps"] if not only or map_target(m) == only]
 
 
-def scan_all(
-    cfg: dict, lazy: LazySmb, args: argparse.Namespace, dry_run: bool = True
-) -> list[dict]:
-    """Scan every selected map. `dry_run` is passed to the cover step: an analysis looks
-    covers up but writes none."""
+def scan_all(cfg: dict, lazy: LazySmb, args: argparse.Namespace) -> list[dict]:
     new_only = getattr(args, "new_only", False)
     allow_mass_delete = getattr(args, "allow_mass_delete", False)
-    mode, existing = cover_settings(cfg, args)
-    covers = make_cover_options(cfg, mode, existing, dry_run, on_event=_print_cover_event)
     # The HAP comes first: keeping the player up to date is the point; copies follow.
     maps = sorted(selected_maps(cfg, getattr(args, "only", None)), key=is_local_map)
     scans = []
@@ -868,7 +800,6 @@ def scan_all(
             args.refresh,
             new_only=new_only,
             allow_mass_delete=allow_mass_delete,
-            covers=None if is_local_map(m) else covers,
         )
         if s is not None:
             scans.append(s)
@@ -1027,6 +958,260 @@ def sync_local(s: dict, on_event=None, should_cancel=None) -> tuple[int, int, in
     return done, failed, deleted
 
 
+# ---------- album covers ----------
+# The audit (hap_covers) finds the albums whose files carry no picture and the cover
+# MusicBrainz has for them; `apply_covers` writes it into the files (hap_embed), where
+# the owner chose: the HAP's copies, their own files, or both.
+
+
+class CoverAudit(NamedTuple):
+    """What `audit_covers` found, and what `apply_covers` needs to act on it."""
+
+    albums: list  # every album folder checked (hap_covers.AuditAlbum)
+    missing: list  # the ones without a cover, with what was found for each
+    remotes: dict  # share -> the HAP's file index (updated as covers are applied)
+    states: dict  # share -> load_cover_state()
+    finder: hap_covers.CoverFinder
+
+
+def _smb_reader_factory(lazy: LazySmb, share: str, state: dict):
+    """read_remote(rel, size) -> Tags for the audit: the cached answer, else the share."""
+    broken: list[str] = []
+
+    def read_remote(rel: str, size: int) -> hap_covers.Tags:
+        hit = state["art"].get(rel)
+        if isinstance(hit, list) and len(hit) == 5 and hit[0] == size:
+            return hap_covers.Tags(hit[2], hit[3], hit[4], bool(hit[1]))
+        if broken:  # one failed connection is enough: do not wait on it for every album
+            raise SmbError(broken[0])
+        try:
+            conn = lazy.smb.conn
+        except SmbError as e:
+            broken.append(str(e))
+            raise
+        tags = hap_covers.read_tags(hap_covers.SmbReader(conn, share, "/" + rel, size), rel, size)
+        state["art"][rel] = [size, tags.picture, tags.artist, tags.album_artist, tags.album]
+        return tags
+
+    return read_remote
+
+
+def audit_covers(
+    cfg: dict,
+    lazy: LazySmb,
+    maps: list[dict],
+    refresh: bool = False,
+    on_event=None,
+    should_cancel=None,
+    finder: hap_covers.CoverFinder | None = None,
+) -> CoverAudit:
+    """Check the covers of every album of the HAP maps. Writes nothing but caches."""
+    finder = finder or hap_covers.CoverFinder(cache_dir(cfg))
+    albums: list = []
+    remotes: dict = {}
+    states: dict = {}
+    readers: dict = {}
+    for m in maps:
+        if is_local_map(m) or not os.path.isdir(m["local"]):
+            continue
+        share = m["share"]
+        if share not in remotes:
+            remotes[share] = get_remote(cfg, lazy, share, refresh)[0]
+            states[share] = load_cover_state(cfg, share)
+            readers[share] = _smb_reader_factory(lazy, share, states[share])
+        files, _skipped = local_index(os.path.abspath(m["local"]), include_unsupported=False)
+        albums += hap_covers.album_folders(share, ((f.rel, f.path) for f in files), remotes[share])
+    missing: list = []
+    for share in remotes:
+        state = states[share]
+
+        def on_hap(rel: str, size: int, state=state) -> bool:
+            if rel in state["embedded"] and state["embedded"][rel][2] == size:
+                return True
+            hit = state["art"].get(rel)
+            return isinstance(hit, list) and len(hit) == 5 and hit[0] == size and bool(hit[1])
+
+        mine = [a for a in albums if a.target == share]
+        missing += hap_covers.audit(
+            mine, finder, readers[share], on_hap, on_event=on_event, should_cancel=should_cancel
+        )
+        with contextlib.suppress(OSError):
+            save_cover_state(cfg, share, state)
+    return CoverAudit(albums, missing, remotes, states, finder)
+
+
+def smb_replace(smb: Smb, share: str, rel: str, path: str, exists: bool) -> None:
+    """Put the local file `path` on the share as `rel`, never leaving a half file there:
+    upload under a temporary name, move the old file aside, rename, then delete the old
+    one. A fresh connection per file and one retry, as `transfer` does."""
+    final, tmp, old = "/" + rel, "/" + rel + PART_SUFFIX, "/" + rel + ".hapsync_old"
+    for attempt in (1, 2):
+        try:
+            smb.reconnect()
+            ensure_dirs(smb, share, rel, set())
+            with open(path, "rb") as fp:
+                smb.conn.storeFile(share, tmp, fp)
+            break
+        except Exception:
+            if attempt == 2:
+                with contextlib.suppress(Exception):
+                    smb.conn.deleteFiles(share, tmp)
+                raise
+    if exists:
+        smb.conn.rename(share, final, old)
+    try:
+        smb.conn.rename(share, tmp, final)
+    except Exception:
+        if exists:
+            with contextlib.suppress(Exception):
+                smb.conn.rename(share, old, final)
+        with contextlib.suppress(Exception):
+            smb.conn.deleteFiles(share, tmp)
+        raise
+    if exists:
+        with contextlib.suppress(Exception):
+            smb.conn.deleteFiles(share, old)
+
+
+def _download(smb: Smb, share: str, rel: str, path: str) -> None:
+    for attempt in (1, 2):
+        try:
+            smb.reconnect()
+            with open(path, "wb") as fp:
+                smb.conn.retrieveFile(share, "/" + rel, fp)
+            return
+        except Exception:
+            if attempt == 2:
+                raise
+
+
+class CoverApplyResult(NamedTuple):
+    albums: int  # albums that got their cover
+    files: int  # files rewritten (yours and the HAP's)
+    failed: int  # files that could not be
+    backup: str  # where your originals were copied ('' when none was)
+
+
+def _apply_album(a, jpeg: bytes, where: str, ctx: dict) -> tuple[int, int]:
+    """Embed `jpeg` in one album's tracks. Returns (files done, files failed)."""
+    share, remote, state = a.target, ctx["remotes"][a.target], ctx["states"][a.target]
+    done = failed = 0
+    local_rels = {rel for rel, _ in a.local}
+
+    def hap(path: str, rel: str) -> None:
+        smb_replace(ctx["lazy"].smb, share, rel, path, rel in remote)
+        remote[rel] = os.path.getsize(path)
+
+    for rel, path in a.local:
+        try:
+            if hap_covers.read_file_tags(path).picture:
+                continue
+            if where in ("files", "both"):
+                backup = os.path.join(ctx["backup"], safe_name(share), *rel.split("/"))
+                hap_embed.embed_in_place(path, jpeg, backup=backup)
+                state["embedded"].pop(rel, None)
+                if where == "both":
+                    hap(path, rel)
+            else:  # the HAP's copy only: embed into a staged copy, send that
+                staged = os.path.join(ctx["staging"], "track" + os.path.splitext(rel)[1])
+                hap_embed.embed_file(path, staged, jpeg)
+                try:
+                    hap(staged, rel)
+                finally:
+                    os.remove(staged)
+                st = os.stat(path)
+                state["embedded"][rel] = [st.st_size, st.st_mtime, remote[rel]]
+            done += 1
+            ctx["emit"]("cover_file", rel=rel, share=share)
+        except Exception as e:  # one track's failure must not stop the others
+            failed += 1
+            ctx["emit"]("cover_file_failed", rel=rel, share=share, error=str(e))
+    for rel, _size in a.remote:
+        if rel in local_rels or where == "files":
+            continue
+        down = os.path.join(ctx["staging"], "down" + os.path.splitext(rel)[1])
+        staged = os.path.join(ctx["staging"], "track" + os.path.splitext(rel)[1])
+        try:
+            _download(ctx["lazy"].smb, share, rel, down)
+            if hap_covers.read_file_tags(down).picture:
+                continue
+            hap_embed.embed_file(down, staged, jpeg)
+            hap(staged, rel)
+            t = hap_covers.read_file_tags(staged)
+            state["art"][rel] = [remote[rel], True, t.artist, t.album_artist, t.album]
+            done += 1
+            ctx["emit"]("cover_file", rel=rel, share=share)
+        except Exception as e:  # one track's failure must not stop the others
+            failed += 1
+            ctx["emit"]("cover_file_failed", rel=rel, share=share, error=str(e))
+        finally:
+            for p in (down, staged):
+                with contextlib.suppress(OSError):
+                    os.remove(p)
+    return done, failed
+
+
+def apply_covers(
+    cfg: dict,
+    lazy: LazySmb,
+    report: CoverAudit,
+    chosen: list,
+    where: str,
+    on_event=None,
+    should_cancel=None,
+) -> CoverApplyResult:
+    """Embed each chosen album's cover, one file at a time.
+
+    where   'player': the HAP's copies only. Your files stay as they are; the plan
+                      remembers the pair so the next sync does not copy them back.
+            'files':  your files (each original copied first to
+                      `.hap_sync_cache/cover-backups/<date>/`); the next sync sends them.
+            'both':   your files as above, and the HAP's copies now.
+    An album only on the HAP has no file of yours: 'files' skips it ('cover_not_local').
+    Events: 'cover_album' (i, total, album), 'cover_file' / 'cover_file_failed',
+    'cover_not_local' (album), 'cover_album_failed' (album, error), 'cancelled'.
+    """
+    if where not in COVER_TARGETS:
+        raise ValueError(f"where must be one of {', '.join(COVER_TARGETS)}")
+    emit = on_event or (lambda *a, **k: None)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup = str(cache_dir(cfg) / "cover-backups" / stamp)
+    albums_done = files = failed = 0
+    with tempfile.TemporaryDirectory(dir=cache_dir(cfg), prefix="staging-") as staging:
+        ctx = {
+            "lazy": lazy,
+            "remotes": report.remotes,
+            "states": report.states,
+            "backup": backup,
+            "staging": staging,
+            "emit": emit,
+        }
+        for i, a in enumerate(chosen, 1):
+            if should_cancel and should_cancel():
+                emit("cancelled", i=i, total=len(chosen))
+                break
+            emit("cover_album", i=i, total=len(chosen), album=a)
+            if where == "files" and not a.local:
+                emit("cover_not_local", album=a)
+                continue
+            try:
+                jpeg = report.finder.image(a.look)
+            except (hap_covers.Offline, hap_covers.Transient, hap_covers.NotFound) as e:
+                emit("cover_album_failed", album=a, error=str(e) or "offline")
+                failed += 1
+                continue
+            d, f = _apply_album(a, jpeg, where, ctx)
+            files, failed = files + d, failed + f
+            albums_done += 1 if d and not f else 0
+            share = a.target
+            with contextlib.suppress(OSError):
+                save_cover_state(cfg, share, report.states[share])
+                if where != "files":
+                    save_cache(cfg, share, report.remotes[share])
+    used = os.path.isdir(backup)
+    return CoverApplyResult(albums_done, files, failed, backup if used else "")
+
+
 # ---------- commands ----------
 
 
@@ -1060,21 +1245,10 @@ def _print_event(kind: str, **d) -> None:
         print(f"  [{d['i']}/{d['total']}] FAILED to delete {where} — {d['error']}")
 
 
-def _print_cover_event(kind: str, **d) -> None:
-    if kind == "covers_offline":
-        print(
-            "  ! MusicBrainz cannot be reached (offline?): no covers this time, the sync goes on."
-        )
-    elif kind == "cover_lookup" and d["i"] == 1:
-        print(f"  Covers: looking up {d['total']} album folder(s) without one (1 per second)…")
-    elif kind == "cover_result" and d["result"].status != "offline":
-        print(f"    {hap_covers.describe(d['result'])}")
-
-
 def cmd_sync(cfg: dict, args: argparse.Namespace) -> int:
     lazy = LazySmb(cfg["host"])
     try:
-        scans = scan_all(cfg, lazy, args, dry_run=args.dry_run)
+        scans = scan_all(cfg, lazy, args)
         jobs = jobs_for(scans)
         local_work = [s for s in scans if is_local_scan(s) and pending(s)]
         if not jobs and not local_work:
@@ -1189,6 +1363,101 @@ def cmd_check(cfg: dict, args: argparse.Namespace) -> int:
     return 0 if s["transfer_ok"] else 1
 
 
+#: The three answers to "where should the covers go?", as the CLI words them.
+COVER_CHOICES = {
+    "p": ("player", "On the HAP only — your files stay exactly as they are."),
+    "f": ("files", "In your files — a backup is kept first; the next sync sends them to the HAP."),
+    "b": ("both", "Both — your files (backup first), and the HAP's copies now."),
+}
+
+
+def _print_audit_event(kind: str, **d) -> None:
+    if kind == "cover_check" and d["i"] == 1:
+        print(f"Checking the covers of {d['total']} album folder(s)…")
+    elif kind == "cover_lookup" and d["i"] == 1:
+        print(f"Looking up {d['total']} album(s) on MusicBrainz (one per second)…")
+    elif kind == "covers_offline":
+        print("! MusicBrainz cannot be reached (offline?): only what is already known is listed.")
+
+
+def _print_apply_event(kind: str, **d) -> None:
+    if kind == "cover_album":
+        a = d["album"]
+        print(f"  [{d['i']}/{d['total']}] {a.target}:/{a.rel}  ({a.found})")
+    elif kind == "cover_file_failed":
+        print(f"      FAILED {d['rel']} — {d['error']}")
+    elif kind == "cover_not_local":
+        print("      only on the HAP, not in your files: skipped (choose 'player' or 'both')")
+    elif kind == "cover_album_failed":
+        print(f"      FAILED — {d['error']}")
+
+
+def print_cover_report(report: CoverAudit, include_uncertain: bool) -> list:
+    """The audit in plain words; returns the albums that would get a cover."""
+    n = hap_covers.counts(report.albums, report.missing)
+    if not n["missing"]:
+        print(f"\nAll {n['have']} albums already have a cover. Nothing to do.")
+        return []
+    print(f"\n{n['have']} album(s) already have a cover. {n['missing']} don't:")
+    order = {s: i for i, s in enumerate(hap_covers.STATUSES)}
+    for i, a in enumerate(sorted(report.missing, key=lambda a: order.get(a.status, 99)), 1):
+        print(f"  {i:>3}. {a.target}:/{a.rel} — {hap_covers.describe(a)}")
+    chosen = [
+        a for a in report.missing if a.ticked_by_default or (include_uncertain and a.applicable)
+    ]
+    left = sum(a.status == "uncertain" and a.applicable for a in report.missing)
+    if left and not include_uncertain:
+        print(f"  ({left} uncertain album(s) left out: add --include-uncertain to take them too)")
+    return chosen
+
+
+def cmd_covers(cfg: dict, args: argparse.Namespace, ask: Callable[[str], str] = input) -> int:
+    lazy = LazySmb(cfg["host"])
+    try:
+        maps = selected_maps(cfg, getattr(args, "only", None))
+        report = audit_covers(cfg, lazy, maps, args.refresh, on_event=_print_audit_event)
+        chosen = print_cover_report(report, args.include_uncertain)
+        if not chosen:
+            return 0
+        where = args.apply or cfg.get("covers_apply") or ""
+        interactive = sys.stdin is not None and sys.stdin.isatty()
+        if not args.apply and not args.yes:
+            if not interactive and ask is input:
+                print("\nNothing written. Run again with --apply player|files|both (and --yes).")
+                return 0
+            print(f"\nWhere should the covers of these {len(chosen)} album(s) go?")
+            for key, (_target, text) in COVER_CHOICES.items():
+                print(f"  [{key}] {text}")
+            print("  [n] Nothing for now.")
+            default = next((k for k, v in COVER_CHOICES.items() if v[0] == where), "n")
+            answer = (ask(f"Your choice [{default}]: ").strip().lower() or default)[:1]
+            if answer not in COVER_CHOICES:
+                print("Nothing written.")
+                return 0
+            where = COVER_CHOICES[answer][0]
+        elif not where:
+            print("\nNothing written: say where with --apply player|files|both.")
+            return 2
+        elif not args.yes:
+            if not interactive and ask is input:
+                print("\nNothing written: add --yes to confirm without a prompt.")
+                return 0
+            reply = ask(f"Add the cover to {len(chosen)} album(s) ({where})? [y/N] ")
+            if reply.strip().lower()[:1] != "y":
+                print("Nothing written.")
+                return 0
+        print(f"\nAdding covers ({where})…")
+        r = apply_covers(cfg, lazy, report, chosen, where, on_event=_print_apply_event)
+        print(f"\nDone: {r.albums} album(s), {r.files} file(s) updated, {r.failed} failed.")
+        if r.backup:
+            print(f"Your original files were copied to {r.backup}")
+        if where == "files":
+            print("Run `hap_sync sync` to send your updated files to the HAP.")
+        return 1 if r.failed else 0
+    finally:
+        lazy.close()
+
+
 COMMANDS: dict[str, Callable[[dict, argparse.Namespace], int]] = {
     "plan": cmd_plan,
     "sync": cmd_sync,
@@ -1196,6 +1465,7 @@ COMMANDS: dict[str, Callable[[dict, argparse.Namespace], int]] = {
     "refresh": cmd_refresh,
     "wake": cmd_wake,
     "check": cmd_check,
+    "covers": cmd_covers,
 }
 
 
@@ -1228,18 +1498,6 @@ def build_parser() -> argparse.ArgumentParser:
             action="store_true",
             help="let a mirror delete even when that removes more than half of the copy",
         )
-        p.add_argument(
-            "--covers",
-            choices=COVER_MODES,
-            help="add a missing album cover (MusicBrainz) as cover.jpg: in the source folder "
-            "('source'), only on the HAP's copy ('player'), or not at all ('off'); "
-            "default: the config's 'covers', else off",
-        )
-        p.add_argument(
-            "--covers-existing",
-            action="store_true",
-            help="with --covers, also the albums already on the HAP",
-        )
         if name == "sync":
             p.add_argument("--dry-run", action="store_true")
     pl = sub.add_parser("list")
@@ -1247,6 +1505,23 @@ def build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--refresh", action="store_true", help="re-scan instead of using the cache")
     pr = sub.add_parser("refresh", help="rebuild the on-disk remote-index cache")
     pr.add_argument("--only", help="limit to one share")
+    pv = sub.add_parser(
+        "covers", help="which albums lack a cover; add it inside the files (asks where)"
+    )
+    pv.add_argument("--only", help="limit to one share")
+    pv.add_argument("--refresh", action="store_true", help="re-scan the HAP first")
+    pv.add_argument(
+        "--apply",
+        choices=COVER_TARGETS,
+        help="where the covers go: 'player' (the HAP's copies only), 'files' (yours, "
+        "backed up first) or 'both'; without it, you are asked",
+    )
+    pv.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    pv.add_argument(
+        "--include-uncertain",
+        action="store_true",
+        help="also apply the closest candidate for albums MusicBrainz is not sure about",
+    )
     sub.add_parser("wake")
     pc = sub.add_parser("check", help="diagnose SMB access (and optionally fix Windows issues)")
     pc.add_argument(

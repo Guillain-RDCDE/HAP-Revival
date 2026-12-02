@@ -1,41 +1,37 @@
 #!/usr/bin/env python3
 """
-hap_covers — a front cover for every album folder, before HAP Sync copies it.
+hap_covers — which albums lack a cover, and which cover MusicBrainz has for them.
 
 Sony switches Gracenote off for the HAP-Z1ES and the HAP-S1 on 28 February 2027,
-and with it the player's own way of fetching album covers. What still works is
-what is in the album folder: the indexer shows a `cover.jpg` / `folder.jpg` /
-`front.jpg` sitting next to the tracks, or art embedded in the files.
+and with it the player's own way of fetching album covers. The player shows only
+artwork embedded in the files' tags (a loose `cover.jpg` is ignored, as measured on
+a real unit, see hap_fixit.py), so a missing cover has to go *into* the files.
 
-So HAP Sync gains one step. For each album folder it is about to copy (and, on
-request, each album already on the player) that has neither a cover image nor
-embedded art, it
+This module is the looking part; hap_embed.py writes, hap_sync.py drives both.
 
-1. reads the artist and the album from the tags (album artist first), or from
-   the folder names (`Artist/Album (1994)/`) when the tags say nothing;
-2. asks MusicBrainz for that album, and keeps the answer only when both the
-   artist and the title match once case, accents and punctuation are set aside
-   (a near miss or two albums of the same name are logged, never guessed);
-3. takes its front cover from the Cover Art Archive, at the archive's 500-pixel
-   size, which is already a JPEG (the project has no image library to resize
-   with, and 500 px is plenty for the player's screen and its app);
-4. saves it as `cover.jpg` in the album folder, or, if you prefer, only on the
-   player's copy.
+1. **The audit** reads the first tracks of every album folder (the local copy, or
+   the player's over the share when it has no local copy) and counts the albums that
+   already carry a picture. Most libraries prepared with care do: those are left alone.
+2. For each album without one, it reads the artist and the album from the tags
+   (album artist first), or from the folder names (`Artist/Album (1994)/`), and asks
+   MusicBrainz. An answer is **found** only when the artist and the title both match
+   once case, accents and punctuation are set aside; a near miss or two albums of the
+   same name are **uncertain** (the closest candidate is shown, for the owner to tick
+   or not); otherwise **not found**.
+3. The cover is the Cover Art Archive's 500-pixel front thumbnail, already a JPEG
+   (the project has no image library to resize with; 500 px suits the player).
 
-It never touches an audio file and never replaces an image that is already
-there. An analysis (`plan`, `sync --dry-run`, the Analyze button) looks albums
-up but writes no cover anywhere.
+MusicBrainz asks for one request per second at most, and for a User-Agent that says
+who is calling: both are kept (one second between two requests to the same host, a
+project User-Agent with no personal address). Every request has a timeout. A 503 or
+429 ("slow down") is retried after 2, 5 then 10 seconds, or the server's Retry-After;
+then that album is skipped for this run. With no internet the audit says so once and
+lists what it knows. Answers are cached in `.hap_sync_cache/covers.json` (the images
+in `.hap_sync_cache/covers/`), so a second run asks nothing again; an album that found
+nothing is asked again after 30 days.
 
-MusicBrainz asks for one request per second at most, and for a User-Agent that
-says who is calling: both are kept here (one second between two requests to the
-same host, a project User-Agent with no personal address). Every request has a
-timeout; when the internet cannot be reached the step stops quietly for the run
-and the sync goes on. Answers are cached in `.hap_sync_cache/covers.json` (and
-the images in `.hap_sync_cache/covers/`), so a second run asks nothing again;
-an album that found no cover is asked again after 30 days.
-
-Tags are read with the standard library only: FLAC, MP3 (ID3v2 and v1), M4A /
-ALAC, DSF, WAV and AIFF. Other formats fall back on the folder names.
+Tags are read with the standard library only: FLAC, MP3 (ID3v2 and v1), M4A / ALAC,
+DSF, WAV and AIFF.
 """
 
 from __future__ import annotations
@@ -49,7 +45,7 @@ import posixpath
 import re
 import struct
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -62,7 +58,7 @@ import hap_update
 
 from hap_common import http_open, read_json_dict, write_json
 from hap_library import _fold
-from hap_media import COVER_NAMES, is_audio
+from hap_media import is_audio
 
 #: Who is asking, as MusicBrainz wants it: a name, a version, and where to find the project.
 USER_AGENT = f"HAP-Revival/{hap_update.VERSION} ( https://github.com/{hap_update.REPO} )"
@@ -72,10 +68,10 @@ CAA_INDEX_URL = "https://coverartarchive.org/release-group/{id}"
 TIMEOUT_SEC = 20.0
 #: At most one request per second to each host (MusicBrainz's rule; the archive gets the same).
 MIN_INTERVAL_SEC = 1.0
-#: After a 503 (MusicBrainz busy) or a 429, wait this long before the single retry.
-RETRY_PAUSE_SEC = 2.0
-#: The name a found cover is saved under: the first one the player's indexer looks for.
-COVER_FILE = "cover.jpg"
+#: After a 503 (MusicBrainz busy) or a 429, wait this long before each retry, then give up
+#: on that album for this run. A longer Retry-After from the server is honoured (up to a minute).
+BACKOFF_SEC = (2.0, 5.0, 10.0)
+RETRY_AFTER_MAX_SEC = 60.0
 #: An image larger than this is not a 500-pixel thumbnail; it is refused.
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 #: An album that found no cover is asked again after this long (the archive keeps growing).
@@ -88,12 +84,22 @@ SEARCH_LIMIT = 10
 NEAR_MISS = 0.8
 #: The cache is written every this many new answers, and at the end of the step.
 SAVE_EVERY = 25
-CACHE_VERSION = 1
+CACHE_VERSION = 2
+#: Report progress through the library every this many albums.
+PROGRESS_EVERY = 25
 
-#: What happened to one album folder.
-STATUSES = ("added", "would_add", "no_match", "uncertain", "no_art", "no_info", "offline", "error")
-#: The statuses that leave an album without a cover, for the summary line.
-SKIPPED = ("no_match", "uncertain", "no_art", "no_info", "offline", "error")
+#: What the audit says about one album folder. 'has_art': nothing to do. 'found' and
+#: 'uncertain' come with a cover to apply; the others are listed with their reason.
+STATUSES = (
+    "has_art",
+    "found",
+    "uncertain",
+    "not_found",
+    "no_info",
+    "unsupported",
+    "offline",
+    "error",
+)
 
 
 # ---------------------------------------------------------------- tags
@@ -561,6 +567,7 @@ def choose_group(artist: str, album: str, groups: list[dict]) -> tuple[str, dict
     are 'uncertain', unless exactly one of them is an album rather than a single or
     an EP. A close but imperfect best candidate is 'uncertain' too, and named in the
     detail ("Artist — Title") so the owner can check it; anything else is 'no_match'.
+    An uncertain answer still carries its best candidate, for the owner to accept or not.
     """
     a, t = norm(artist), norm(clean_album(album))
     if not a or not t:
@@ -578,7 +585,7 @@ def choose_group(artist: str, album: str, groups: list[dict]) -> tuple[str, dict
         albums = [g for g in exact if str(g.get("primary-type") or "").lower() == "album"]
         if len(albums) == 1:
             return "match", albums[0], ""
-        return "uncertain", None, ""
+        return "uncertain", (albums or exact)[0], ""
     best, best_score = None, 0.0
     for g in groups:
         if not isinstance(g, dict):
@@ -589,7 +596,7 @@ def choose_group(artist: str, album: str, groups: list[dict]) -> tuple[str, dict
             best, best_score = g, min(rt, ra)
     if best is not None and best_score >= NEAR_MISS:
         names = credit_names(best)
-        return "uncertain", None, f"{names[0] if names else '?'} — {best.get('title')}"
+        return "uncertain", best, f"{names[0] if names else '?'} — {best.get('title')}"
     return "no_match", None, ""
 
 
@@ -634,7 +641,21 @@ class NotFound(Exception):
 
 
 class Transient(Exception):
-    """A one-off failure (busy service, bad answer): the album is skipped, not cached."""
+    """A one-off failure (busy service, bad answer): the album is skipped, not cached.
+
+    `throttled` is set for a 503 or a 429 (MusicBrainz's "slow down"), with the
+    server's Retry-After in seconds when it sent one."""
+
+    def __init__(self, message: str, throttled: bool = False, retry_after: float | None = None):
+        super().__init__(message)
+        self.throttled, self.retry_after = throttled, retry_after
+
+
+def _retry_after(headers: Any) -> float | None:
+    try:
+        return float((headers or {}).get("Retry-After"))
+    except (TypeError, ValueError):
+        return None
 
 
 def http_get(url: str, accept: str, timeout: float = TIMEOUT_SEC) -> bytes:
@@ -647,7 +668,12 @@ def http_get(url: str, accept: str, timeout: float = TIMEOUT_SEC) -> bytes:
     except HTTPError as e:
         if e.code == 404:
             raise NotFound(url) from e
-        raise Transient(f"HTTP {e.code} from {urlsplit(url).hostname}") from e
+        throttled = e.code in (429, 503)
+        raise Transient(
+            f"HTTP {e.code} from {urlsplit(url).hostname}",
+            throttled=throttled,
+            retry_after=_retry_after(e.headers) if throttled else None,
+        ) from e
     except (URLError, OSError) as e:  # DNS, refused, timeout: no network, or the site is down
         raise Offline(str(getattr(e, "reason", e))) from e
     if len(data) > MAX_IMAGE_BYTES:
@@ -676,7 +702,7 @@ class RateLimiter:
 
 
 class Lookup(NamedTuple):
-    status: str  # 'match' | 'no_match' | 'uncertain' | 'no_art'
+    status: str  # 'match' | 'no_match' | 'uncertain' (a candidate, maybe) | 'no_art'
     group: str = ""  # MusicBrainz release-group id
     found: str = ""  # "Artist — Title" as MusicBrainz writes it
     image_url: str = ""
@@ -758,17 +784,18 @@ class CoverFinder:
         limiter = self.limiters.setdefault(
             host, RateLimiter(MIN_INTERVAL_SEC, self.clock, self.sleep)
         )
-        for attempt in (1, 2):
+        for pause in (*BACKOFF_SEC, None):
             limiter.wait()
             try:
                 return self.fetch(url, accept)
             except Offline:
                 self.offline = True
                 raise
-            except Transient:
-                if attempt == 2:
+            except Transient as e:
+                if pause is None or not e.throttled:
                     raise
-                self.sleep(RETRY_PAUSE_SEC)
+                wait = max(pause, min(e.retry_after or 0.0, RETRY_AFTER_MAX_SEC))
+                self.sleep(wait)
         raise Transient(url)  # pragma: no cover - the loop always returns or raises
 
     def _json(self, url: str) -> dict:
@@ -803,7 +830,9 @@ class CoverFinder:
                 url = front_image_url(index)
             except NotFound:
                 url = None
-            look = Lookup("match" if url else "no_art", str(group["id"]), found, url or "")
+            if status == "match" and not url:
+                status = "no_art"
+            look = Lookup(status, str(group["id"]), found, url or "", detail)
         self._remember(key, look)
         return look
 
@@ -831,232 +860,191 @@ class CoverFinder:
         return data
 
 
-# ---------------------------------------------------------------- albums
-
-
-def has_cover(names: Iterable[str]) -> bool:
-    """Does a folder holding these file names already have a cover image the player reads?"""
-    return any(n.lower() in COVER_NAMES for n in names)
+# ---------------------------------------------------------------- the audit
 
 
 @dataclass
-class Album:
-    """One album folder that has no cover image yet."""
+class AuditAlbum:
+    """One album folder of a HAP map: where its tracks are, and what the audit found."""
 
+    target: str  # the share it belongs to
     rel: str  # folder relative to the map root, POSIX separators
-    local: list[str] = field(default_factory=list)  # absolute paths of its local audio files
+    local: list[tuple[str, str]] = field(default_factory=list)  # (rel, abs path), audio only
     remote: list[tuple[str, int]] = field(default_factory=list)  # (rel, size) on the player
-    local_dir: str | None = None  # the folder on this machine, if it is here
+    artist: str = ""
+    album: str = ""
+    status: str = ""  # one of STATUSES ('' until checked)
+    detail: str = ""  # the candidate's name, the reason, or the unsupported extension
+    look: Lookup | None = None
+
+    @property
+    def applicable(self) -> bool:
+        """Is there a cover to apply? (found, or uncertain with a candidate's cover)"""
+        return self.status in ("found", "uncertain") and bool(self.look and self.look.image_url)
+
+    @property
+    def ticked_by_default(self) -> bool:
+        return self.status == "found" and self.applicable
+
+    @property
+    def found(self) -> str:
+        """MusicBrainz's name for it, when it has one."""
+        return self.look.found if self.look else ""
 
 
-def albums_to_cover(
-    local: Iterable[tuple[str, str]],
-    remote: dict[str, int],
-    sending: Iterable[str],
-    existing: bool,
-) -> list[Album]:
-    """The album folders that need a cover.
+def album_folders(
+    target: str, local: Iterable[tuple[str, str]], remote: dict[str, int]
+) -> list[AuditAlbum]:
+    """Every folder holding audio, on this machine or on the player, sorted by path.
 
-    `local` is every (rel, path) of the map's source folder, `remote` the player's
-    index, `sending` the files about to be copied. A folder counts when it holds a
-    track about to be copied (or, with `existing`, a track already on the player)
-    and neither copy of it has a cover image. Tracks at the very root of a share
-    have no album folder and are left alone.
+    Tracks at the root of a share have no album folder and are left out.
     """
-    local_by_dir: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    for rel, path in local:
-        local_by_dir[posixpath.dirname(rel)].append((posixpath.basename(rel), path))
-    remote_by_dir: dict[str, list[tuple[str, int]]] = defaultdict(list)
-    for rel, size in remote.items():
-        remote_by_dir[posixpath.dirname(rel)].append((rel, size))
-    wanted = {posixpath.dirname(r) for r in sending if is_audio(r)}
-    if existing:
-        wanted |= {d for d, files in remote_by_dir.items() if any(is_audio(r) for r, _ in files)}
-    out = []
-    for d in sorted(wanted, key=str.lower):
+    by_dir: dict[str, AuditAlbum] = {}
+
+    def album(rel: str) -> AuditAlbum | None:
+        d = posixpath.dirname(rel)
         if not d:
-            continue
-        names = [n for n, _ in local_by_dir.get(d, [])]
-        names += [posixpath.basename(r) for r, _ in remote_by_dir.get(d, [])]
-        if has_cover(names):
-            continue
-        tracks = sorted(p for n, p in local_by_dir.get(d, []) if is_audio(n))
-        out.append(
-            Album(
-                rel=d,
-                local=tracks,
-                remote=sorted((r, s) for r, s in remote_by_dir.get(d, []) if is_audio(r)),
-                local_dir=os.path.dirname(tracks[0]) if tracks else None,
-            )
-        )
+            return None
+        return by_dir.setdefault(d, AuditAlbum(target, d))
+
+    for rel, path in local:
+        a = album(rel) if is_audio(rel) else None
+        if a is not None:
+            a.local.append((rel, path))
+    for rel, size in remote.items():
+        a = album(rel) if is_audio(rel) else None
+        if a is not None:
+            a.remote.append((rel, size))
+    for a in by_dir.values():
+        a.local.sort()
+        a.remote.sort()
+    return [by_dir[d] for d in sorted(by_dir, key=str.lower)]
+
+
+def check_art(
+    album: AuditAlbum,
+    read_remote: Callable[[str, int], Tags] | None = None,
+    embedded_on_player: Callable[[str, int], bool] | None = None,
+) -> None:
+    """Does the album already show a cover? Sets `status` to 'has_art' or leaves it ''
+    (missing), and fills the artist and album the lookup will use.
+
+    The local copy decides when there is one: its first tracks are read. The player's
+    copy counts when HAP Sync embedded the art there itself (`embedded_on_player`), or
+    when the album is only on the player (then its tracks are read over the share).
+    """
+    from hap_embed import can_embed
+
+    tags = [read_file_tags(p) for _rel, p in album.local[:SAMPLE_TRACKS]]
+    has = bool(tags) and all(t.picture for t in tags)
+    if not has and album.remote and embedded_on_player is not None:
+        sample = album.remote[:SAMPLE_TRACKS]
+        has = all(embedded_on_player(rel, size) for rel, size in sample)
+    if not has and not album.local and album.remote and read_remote is not None:
+        tags = [read_remote(rel, size) for rel, size in album.remote[:SAMPLE_TRACKS]]
+        has = bool(tags) and all(t.picture for t in tags)
+    info = album_identity(tags, album.rel)
+    album.artist, album.album = info.artist, info.album
+    if has:
+        album.status = "has_art"
+        return
+    names = [rel for rel, _ in album.local] + [rel for rel, _ in album.remote]
+    odd = sorted({os.path.splitext(n.lower())[1] for n in names if not can_embed(n)})
+    if odd:
+        album.status, album.detail = "unsupported", ", ".join(odd)
+
+
+def look_up(album: AuditAlbum, finder: CoverFinder) -> None:
+    """Find the cover of an album without one; sets its status and `look`."""
+    if not album.artist or not album.album:
+        album.status = "no_info"
+        return
+    try:
+        look = finder.lookup(album.artist, album.album)
+    except Offline:
+        album.status = "offline"
+        return
+    except (Transient, NotFound) as e:
+        album.status, album.detail = "error", str(e)
+        return
+    album.look = look
+    if look.status == "match":
+        album.status = "found"
+    elif look.status == "uncertain":
+        album.status, album.detail = "uncertain", look.detail
+    else:
+        album.status = "not_found"
+        album.detail = "no_art" if look.status == "no_art" else "no_match"
+
+
+def audit(
+    albums: list[AuditAlbum],
+    finder: CoverFinder,
+    read_remote: Callable[[str, int], Tags] | None = None,
+    embedded_on_player: Callable[[str, int], bool] | None = None,
+    on_event: Callable[..., None] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
+) -> list[AuditAlbum]:
+    """Check every album's art, then look up the ones without. Writes nothing (but the
+    lookup cache). Returns the albums missing a cover, in path order.
+
+    `on_event(kind, **data)`: 'cover_check' (i, total, rel) every PROGRESS_EVERY albums,
+    'cover_lookup' (i, total, rel), 'covers_offline' once, 'cover_result' (album).
+    """
+    emit = on_event or (lambda *a, **k: None)
+    missing: list[AuditAlbum] = []
+    for i, a in enumerate(albums, 1):
+        if should_cancel and should_cancel():
+            return missing
+        if i == 1 or i % PROGRESS_EVERY == 0:
+            emit("cover_check", i=i, total=len(albums), rel=a.rel)
+        try:
+            check_art(a, read_remote, embedded_on_player)
+        except Exception as e:  # an SMB read of the player's copy failed
+            a.status, a.detail = "error", f"cannot read the tracks on the player ({e})"
+        if a.status != "has_art":
+            missing.append(a)
+    told_offline = False
+    try:
+        for i, a in enumerate(missing, 1):
+            if should_cancel and should_cancel():
+                break
+            if a.status:  # unsupported or unreadable: nothing to look up
+                emit("cover_result", album=a)
+                continue
+            emit("cover_lookup", i=i, total=len(missing), rel=a.rel)
+            look_up(a, finder)
+            if a.status == "offline" and not told_offline:
+                told_offline = True
+                emit("covers_offline")
+            emit("cover_result", album=a)
+    finally:
+        finder.save()
+    return missing
+
+
+def counts(albums: list[AuditAlbum], missing: list[AuditAlbum]) -> dict[str, int]:
+    """{'albums', 'have', 'missing', <each status>: n} for the summary sentence."""
+    out = {"albums": len(albums), "missing": len(missing)}
+    out["have"] = out["albums"] - out["missing"]
+    for status in STATUSES[1:]:
+        out[status] = sum(a.status == status for a in missing)
     return out
 
 
-class CoverResult(NamedTuple):
-    """What the cover step did for one album folder."""
-
-    rel: str
-    status: str  # one of STATUSES
-    artist: str = ""
-    album: str = ""
-    detail: str = ""  # MusicBrainz's name for it when found; the reason when not
-    upload: str = ""  # local file to send to the player as <rel>/cover.jpg ('' for none)
-    size: int = 0
-    in_source: bool = False  # saved in the source folder (else: only for the player's copy)
-
-
-@dataclass
-class CoverOptions:
-    """How the cover step runs.
-
-    mode      'source': save cover.jpg in the source album folder (the sync then carries
-              it); 'player': leave your folders alone, send it to the player's copy only.
-    existing  also albums already on the player, not only those about to be copied.
-    dry_run   look albums up, write nothing (the plan says what would be added).
-    """
-
-    mode: str
-    finder: CoverFinder
-    existing: bool = False
-    dry_run: bool = False
-    on_event: Callable[..., None] | None = None
-    should_cancel: Callable[[], bool] | None = None
-
-
-def write_cover(folder: str, data: bytes) -> str | None:
-    """Save `data` as cover.jpg in `folder`; None (nothing written) when the folder has
-    gained a cover image meanwhile. Written under a temporary name, then renamed."""
-    if has_cover(os.listdir(folder)):
-        return None
-    target = os.path.join(folder, COVER_FILE)
-    tmp = os.path.join(folder, "." + COVER_FILE + ".hapsync_part")
-    try:
-        with open(tmp, "wb") as fh:
-            fh.write(data)
-        if os.path.exists(target):  # never replace an image, even one that just appeared
-            return None
-        os.replace(tmp, target)
-    finally:
-        with contextlib.suppress(OSError):
-            os.remove(tmp)
-    return target
-
-
-def _sample_tags(album: Album, open_remote: Callable[[str, int], Any] | None) -> list[Tags]:
-    if album.local:
-        return [read_file_tags(p) for p in album.local[:SAMPLE_TRACKS]]
-    if open_remote is None:
-        return []
-    return [
-        read_tags(open_remote(rel, size), rel, size) for rel, size in album.remote[:SAMPLE_TRACKS]
-    ]
-
-
-def cover_album(  # noqa: C901 - one early return per way an album can end up without a cover
-    album: Album, opts: CoverOptions, open_remote: Callable[[str, int], Any] | None = None
-) -> CoverResult | None:
-    """Find, fetch and place the cover of one album; None when it needs none (embedded art)."""
-    rel = album.rel
-    try:
-        tags = _sample_tags(album, open_remote)
-    except Exception as e:  # an SMB read of the player's copy failed
-        return CoverResult(rel, "error", detail=f"cannot read the tracks on the player ({e})")
-    info = album_identity(tags, rel)
-    if info.picture:
-        return None
-    if not info.artist or not info.album:
-        return CoverResult(rel, "no_info", info.artist, info.album)
-    r = CoverResult(rel, "", info.artist, info.album)
-    try:
-        look = opts.finder.lookup(info.artist, info.album)
-    except Offline:
-        return r._replace(status="offline")
-    except (Transient, NotFound) as e:
-        return r._replace(status="error", detail=str(e))
-    if look.status != "match":
-        return r._replace(status=look.status, detail=look.detail or look.found)
-    r = r._replace(detail=look.found)
-    if opts.dry_run:
-        return r._replace(
-            status="would_add", in_source=opts.mode == "source" and bool(album.local_dir)
-        )
-    try:
-        data = opts.finder.image(look)
-    except Offline:
-        return r._replace(status="offline")
-    except NotFound:
-        return r._replace(status="no_art")
-    except Transient as e:
-        return r._replace(status="error", detail=str(e))
-    if opts.mode == "source" and album.local_dir:
-        try:
-            saved = write_cover(album.local_dir, data)
-        except OSError as e:
-            return r._replace(status="error", detail=f"cannot write in {album.local_dir} ({e})")
-        if saved is None:
-            return None  # a cover appeared meanwhile: nothing to do
-        return r._replace(status="added", upload=saved, size=len(data), in_source=True)
-    return r._replace(status="added", upload=str(opts.finder.image_path(look)), size=len(data))
-
-
-def run(
-    albums: list[Album], opts: CoverOptions, open_remote: Callable[[str, int], Any] | None = None
-) -> list[CoverResult]:
-    """The cover step over a list of album folders.
-
-    `opts.on_event(kind, **data)` reports 'cover_lookup' (i, total, rel) before each
-    album, 'cover_result' (result) after it, and 'covers_offline' once, the first
-    time the internet cannot be reached. `opts.should_cancel()` is polled between albums.
-    """
-    emit = opts.on_event or (lambda *a, **k: None)
-    results: list[CoverResult] = []
-    told_offline = False
-    try:
-        for i, album in enumerate(albums, 1):
-            if opts.should_cancel and opts.should_cancel():
-                break
-            emit("cover_lookup", i=i, total=len(albums), rel=album.rel)
-            r = cover_album(album, opts, open_remote)
-            if r is None:
-                continue
-            if r.status == "offline" and not told_offline:
-                told_offline = True
-                emit("covers_offline")
-            results.append(r)
-            emit("cover_result", result=r)
-    finally:
-        opts.finder.save()
-    return results
-
-
-def summary(results: Iterable[CoverResult]) -> dict[str, int]:
-    """{'added', 'would_add', 'skipped', 'uncertain'} counts for a summary line."""
-    results = list(results)
+def describe(a: AuditAlbum) -> str:
+    """One English line for an album missing its cover (the CLI's report)."""
+    who = f"{a.artist} — {a.album}" if a.artist or a.album else ""
     return {
-        "added": sum(r.status == "added" for r in results),
-        "would_add": sum(r.status == "would_add" for r in results),
-        "skipped": sum(r.status in SKIPPED for r in results),
-        "uncertain": sum(r.status == "uncertain" for r in results),
-    }
-
-
-def describe(r: CoverResult) -> str:
-    """One English line for a result (the CLI's log and the plan file)."""
-    who = f"{r.artist} — {r.album}" if r.artist or r.album else ""
-    if r.status == "added":
-        where = "saved in your folder" if r.in_source else "for the HAP's copy only"
-        return f"+ {r.rel}/{COVER_FILE}  ({r.detail}) — {where}"
-    if r.status == "would_add":
-        where = "in your folder" if r.in_source else "on the HAP's copy only"
-        return f"? {r.rel}: would get {COVER_FILE} {where} ({r.detail})"
-    reason = {
-        "no_match": f"no MusicBrainz album matches {who}",
-        "uncertain": f"not sure: the closest MusicBrainz album is {r.detail}"
-        if r.detail
-        else f"MusicBrainz has several albums called {who}",
-        "no_art": f"MusicBrainz knows {r.detail or who} but has no front cover for it",
-        "no_info": "no artist or album in the tags or the folder names",
+        "found": f"found: {a.found}",
+        "uncertain": f"uncertain: the closest is {a.found}"
+        if a.detail
+        else f"uncertain: MusicBrainz has several albums called {who}",
+        "not_found": f"MusicBrainz knows {a.found} but has no cover for it"
+        if a.detail == "no_art"
+        else f"not found on MusicBrainz ({who})",
+        "no_info": "no artist or album name in the tags or the folder names",
+        "unsupported": f"format not supported ({a.detail})",
         "offline": "MusicBrainz could not be reached",
-        "error": r.detail,
-    }.get(r.status, r.status)
-    return f"· {r.rel}: no cover — {reason}"
+        "error": f"error: {a.detail}",
+    }.get(a.status, a.status)

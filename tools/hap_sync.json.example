@@ -5,6 +5,5 @@
     {"local": "D:/Music/Internal", "share": "HAP_Internal"},
     {"local": "D:/Music/External", "share": "HAP_External"}
   ],
-  "covers": "off",
-  "covers_existing": false
+  "covers_apply": "player"
 }
