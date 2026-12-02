@@ -28,6 +28,7 @@ struct LibraryView: View {
     @State private var addTarget: AddTarget?
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 Section {
@@ -40,6 +41,8 @@ struct LibraryView: View {
                         .background(Theme.background.opacity(0.96))
                 }
             }
+        }
+        .task { await autoScroll(proxy) }
         }
         .background(Theme.background)
         .navigationTitle(Text("lib.title"))
@@ -87,6 +90,23 @@ struct LibraryView: View {
             AddToPlaylistSheet(trackIDs: target.ids, title: target.title)
                 .presentationDetents([.medium, .large])
         }
+    }
+
+    /// `-HAPAutoScroll`: fling through the album grid (timed scenarios: covers and memory).
+    private func autoScroll(_ proxy: ScrollViewProxy) async {
+        guard LaunchOptions.arguments.contains("-HAPAutoScroll") else { return }
+        for _ in 0..<40 where catalog.albums.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+        try? await Task.sleep(for: .seconds(2))
+        Perf.mark("autoscroll.start")
+        var i = 0
+        while !Task.isCancelled, i < 400 {
+            let albums = sortedAlbums
+            guard albums.indices.contains(i) else { break }
+            proxy.scrollTo(albums[i].id, anchor: .top)
+            i += 8
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        Perf.mark("autoscroll.end")
     }
 
     private var showsAlbums: Bool { filter == nil || filter == .albums }

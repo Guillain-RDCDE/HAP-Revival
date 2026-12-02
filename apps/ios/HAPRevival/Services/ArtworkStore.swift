@@ -120,9 +120,10 @@ struct CoverArt: View {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .task(id: url) {
             guard let url else { image = nil; return }
-            if let hit = ArtworkStore.shared.cached(url) { image = hit; return }
+            if let hit = ArtworkStore.shared.cached(url) { image = hit; Perf.coverShown(fromNetwork: false); return }
             let loaded = await ArtworkStore.shared.image(for: url, priority: priority)
             withAnimation(.easeOut(duration: 0.25)) { image = loaded }
+            if loaded != nil { Perf.coverShown(fromNetwork: true) }
         }
         .accessibilityHidden(true)
     }

@@ -68,6 +68,7 @@ final class CatalogStore {
     }
 
     private func applySnapshot(_ snap: CatalogSnapshot) {
+        Perf.mark("catalog.diskLoaded albums=\(snap.albums?.count ?? 0) artists=\(snap.artists?.count ?? 0)")
         snapshot = snap
         if let a = snap.artists { artists = a; artistsPhase = .loaded }
         if let a = snap.albums { albums = a; albumsPhase = .loaded }
@@ -89,6 +90,7 @@ final class CatalogStore {
         favoritesPhase = .loading
         do {
             favorites = try await library.favorites()
+            Perf.once("favorites.first", "n=\(favorites.count)")
             favoritesPhase = .loaded
         } catch {
             favoritesPhase = .failed(UserFacingError(error))
@@ -129,10 +131,12 @@ final class CatalogStore {
             do {
                 albums = try await library.allAlbums(onPage: { [weak self] items, total in
                     await MainActor.run {
+                        Perf.once("albums.first", "n=\(items.count)")
                         self?.albums = items
                         self?.progressNote = String(localized: "catalog.progress \(items.count) \(total)")
                     }
                 }, onRetry: retryNote)
+                Perf.mark("albums.complete n=\(albums.count)")
                 snap.albums = albums; snap.albumsAt = Date()
                 await cache.save(snap); snapshot = snap
                 albumsPhase = .loaded

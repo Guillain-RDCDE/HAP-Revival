@@ -178,8 +178,11 @@ struct AlbumDetailView: View {
 
     private func load() async {
         loading = true
+        let opened = Perf.elapsedMS
+        Perf.mark("album.open \(album.id)")
         do {
             tracks = try await catalog.albumTracks(album.id)
+            Perf.mark("album.tracks \(album.id) n=\(tracks.count) after \(Perf.elapsedMS - opened) ms")
             error = nil
         } catch {
             self.error = UserFacingError(error)

@@ -94,6 +94,7 @@ final class PlayerStore {
     }
 
     private func apply(_ np: NowPlaying) {
+        if np.hasContent { Perf.once("nowplaying.first", np.title) }
         nowPlaying = np
         readAt = Date()
         onChange?(np, readAt)

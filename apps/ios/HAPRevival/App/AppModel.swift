@@ -42,6 +42,7 @@ final class AppModel {
     }
 
     init() {
+        Perf.startMemorySampler()
         lockScreenEnabled = UserDefaults.standard.bool(forKey: Keys.lockScreen)
         lockScreen.store = player
         player.onChange = { [weak self] np, readAt in
