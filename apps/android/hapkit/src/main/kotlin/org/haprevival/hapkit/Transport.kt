@@ -21,8 +21,17 @@ data class HttpRequest(
     override fun hashCode(): Int = listOf(method, url, headers, bodyText, timeoutMs).hashCode()
 }
 
-data class HttpResult(val status: Int, val body: ByteArray, val contentType: String? = null) {
+data class HttpResult(
+    val status: Int,
+    val body: ByteArray,
+    val contentType: String? = null,
+    /** Response headers, names in lower case. Transports that do not know them give none. */
+    val headers: Map<String, String> = emptyMap(),
+) {
     val text: String get() = HapText.decode(body)
+
+    /** Case-insensitive header lookup. */
+    fun header(name: String): String? = headers[name.lowercase()]
 
     override fun equals(other: Any?): Boolean =
         other is HttpResult && status == other.status && body.contentEquals(other.body) &&
@@ -80,7 +89,10 @@ class UrlConnectionTransport(
             val status = conn.responseCode
             val stream = if (status >= 400) conn.errorStream else conn.inputStream
             val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
-            return HttpResult(status, bytes, conn.contentType)
+            val headers = conn.headerFields.orEmpty().entries
+                .filter { it.key != null && !it.value.isNullOrEmpty() }
+                .associate { it.key.lowercase() to it.value.last() }
+            return HttpResult(status, bytes, conn.contentType, headers)
         } finally {
             conn.disconnect()
         }

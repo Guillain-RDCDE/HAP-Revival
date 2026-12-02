@@ -217,9 +217,22 @@ class HapClient(
         call("audio", "setSoundSettings", "1.1", listOf(mapOf("settings" to listOf(mapOf("target" to target, "value" to value)))))
     }
 
-    /** HAP-S1 only (the Z1ES has no amplifier). The level goes as a string of digits. */
+    /**
+     * An absolute level, on an HAP-S1 (0–74 on the owner's S1; the range comes from
+     * [volume]). The level goes as a string of digits, with an empty target, as Sony's app
+     * sends it.
+     */
     suspend fun setVolume(volume: Int) {
-        call("audio", "setAudioVolume", "1.0", listOf(mapOf("volume" to volume.coerceAtLeast(0).toString())))
+        call("audio", "setAudioVolume", "1.0", listOf(mapOf("target" to "", "volume" to volume.coerceAtLeast(0).toString())))
+    }
+
+    /**
+     * One step up or down, `"+1"` / `"-1"`, as Sony's app sends it for a player without a
+     * level of its own (`CommonControl.createMsgForSetAudioVolume`, model type 2). A Z1ES
+     * reports no level (-1): the step goes to the amplifier through Amp Control.
+     */
+    suspend fun stepVolume(up: Boolean) {
+        call("audio", "setAudioVolume", "1.0", listOf(mapOf("target" to "", "volume" to if (up) "+1" else "-1")))
     }
 
     suspend fun muteToggle() {

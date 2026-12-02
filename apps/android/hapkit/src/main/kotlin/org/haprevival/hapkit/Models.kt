@@ -260,8 +260,15 @@ data class SleepTimer(
  * `toggle` mute; an S1 answers a real 0..74 range.
  */
 data class VolumeInfo(val volume: Int, val min: Int, val max: Int, val step: Int, val mute: String) {
+    /** An S1: a level of its own, set absolutely. */
     val hasAmp: Boolean get() = max > 0 && volume >= 0
+
+    /** Same as [hasAmp], in the iOS client's words. */
+    val isAdjustable: Boolean get() = volume >= 0 && max > min
     val muted: Boolean get() = mute == "on"
+
+    /** The level one step up or down, inside the player's range (an S1 answers step 0: one unit). */
+    fun stepped(up: Boolean): Int = (volume + (if (up) 1 else -1) * step.coerceAtLeast(1)).coerceIn(min.coerceAtLeast(0), max)
 
     companion object {
         val NONE = VolumeInfo(-1, -1, -1, 1, "toggle")
@@ -373,4 +380,43 @@ data class Playlist(val id: Long, val name: String, val trackCount: Int, val ver
 /** One page of a collection, plus what the device says about the rest. */
 data class Page<T>(val items: List<T>, val total: Int, val offset: Int, val limit: Int, val hasMore: Boolean) {
     fun <R> map(f: (T) -> R) = Page(items.map(f), total, offset, limit, hasMore)
+}
+
+/**
+ * The player's play state as it really is.
+ *
+ * A Z1ES can go on answering "PLAYING" for a track that ended long ago (seen 2026-12-02:
+ * the card said "now playing" with nothing playing). So "playing" also needs the position
+ * to move: a frozen position between two readings at least 4 s apart, a position at the
+ * end of the track, or a player in standby mean stopped.
+ */
+object PlayState {
+    /** A raw reading and when it was taken (ms, any monotonic clock). */
+    data class Reading(val np: NowPlaying, val atMillis: Long)
+
+    const val FROZEN_AFTER_MS = 4_000L
+
+    fun real(np: NowPlaying, previous: Reading?, power: String, nowMillis: Long): NowPlaying {
+        if (np.state != PlaybackState.PLAYING) return np
+        val stopped = when {
+            power == "standby" -> true
+            np.durationSec > 0 && np.positionSec >= np.durationSec - 0.5 -> true
+            np.isLibraryTrack && np.durationSec > 0 && previous != null && previous.np.uri == np.uri &&
+                nowMillis - previous.atMillis >= FROZEN_AFTER_MS &&
+                kotlin.math.abs(previous.np.positionSec - np.positionSec) < 0.01 -> true
+            else -> false
+        }
+        return if (stopped) np.copy(state = PlaybackState.STOPPED) else np
+    }
+
+    /**
+     * The reading to keep as "previous": the older one while the position has not moved
+     * (so a frozen position shows once readings 4 s apart agree), else the new one.
+     */
+    fun keep(previous: Reading?, raw: NowPlaying, nowMillis: Long): Reading =
+        if (previous != null && previous.np.uri == raw.uri && kotlin.math.abs(previous.np.positionSec - raw.positionSec) < 0.01) {
+            previous
+        } else {
+            Reading(raw, nowMillis)
+        }
 }
