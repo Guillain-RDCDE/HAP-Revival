@@ -235,6 +235,16 @@ class HapClient(
         call("audio", "setAudioVolume", "1.0", listOf(mapOf("target" to "", "volume" to if (up) "+1" else "-1")))
     }
 
+    /** Repeat: "off", "one" or "all", on library content (target "track"). */
+    suspend fun setRepeat(mode: String) {
+        call("avContent", "setRepeatType", "1.0", listOf(mapOf("target" to "track", "type" to mode)))
+    }
+
+    /** Shuffle: "off", "track", "album" or "folder", on library content. */
+    suspend fun setShuffle(mode: String) {
+        call("avContent", "setShuffleType", "1.0", listOf(mapOf("target" to "track", "type" to mode)))
+    }
+
     suspend fun muteToggle() {
         call("audio", "setAudioMute", "1.1", listOf(mapOf("mute" to "toggle")))
     }

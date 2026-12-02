@@ -280,4 +280,8 @@
     <string name="library_counts">%1$d albums · %2$d artists · %3$d tracks</string>
     <string name="library_rest_note">The player\'s library database did not answer, so the app reads the slower lists instead.</string>
     <string name="search_index_start_short">Build it now</string>
+    <string name="storage_paused_standby">Player in standby. The download goes on when it is switched on.</string>
+    <string name="storage_paused_unreachable">Player not answering. The download goes on when it is back.</string>
+    <string name="np_shuffle">Shuffle</string>
+    <string name="np_repeat">Repeat</string>
 </resources>

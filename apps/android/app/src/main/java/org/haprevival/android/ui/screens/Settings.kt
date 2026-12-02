@@ -316,6 +316,7 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
         // ------------------------------------------------------------ storage
         item {
             val download by remember { CoverDownloadWorker.progress(context) }.collectAsState(Triple(false, 0, 0))
+            val paused by CoverDownloadWorker.pause.collectAsState()
             val used by produceState(0L, coverRevision, cap, download.second / 20) { value = app.artwork.usedBytes() }
             var settled by remember { mutableLongStateOf(-1L) }
             var total by remember { mutableLongStateOf(0L) }
@@ -361,7 +362,13 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
                         }
                     }
                 }
-                if (download.first) {
+                if (paused.isNotEmpty()) {
+                    Text(
+                        stringResource(if (paused == CoverDownloadWorker.PAUSE_STANDBY) R.string.storage_paused_standby else R.string.storage_paused_unreachable),
+                        style = MaterialTheme.typography.bodySmall, color = Hap.Gold, modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                if (download.first && paused.isEmpty()) {
                     if (download.third > 0) {
                         LinearProgressIndicator(
                             progress = { download.second.toFloat() / download.third }, color = Hap.Gold, trackColor = Hap.SurfaceHighest,

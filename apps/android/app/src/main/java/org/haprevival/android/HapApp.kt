@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.haprevival.android.data.ArtworkLoader
+import org.haprevival.android.data.CoverDownloadWorker
 import org.haprevival.android.data.HapAppHooks
 import org.haprevival.android.ui.theme.ThemeId
 import org.haprevival.android.ui.theme.ThemeState
@@ -37,6 +38,7 @@ class HapApp : Application() {
         HapAppHooks.coversChanged = { ids -> artwork.invalidate(ids) }
         ThemeState.theme = ThemeId.fromName(prefs.theme)
         ThemeState.followSystem = prefs.followSystem
+        CoverDownloadWorker.restore(prefs)
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = session.setForeground(true)

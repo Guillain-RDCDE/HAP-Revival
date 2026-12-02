@@ -281,4 +281,8 @@
     <string name="library_counts">%1$d album · %2$d artisti · %3$d brani</string>
     <string name="library_rest_note">Il database della libreria non ha risposto: l\'app legge invece gli elenchi, più lenti.</string>
     <string name="search_index_start_short">Crealo ora</string>
+    <string name="storage_paused_standby">Lettore in standby. Il download riprenderà quando sarà acceso.</string>
+    <string name="storage_paused_unreachable">Lettore non raggiungibile. Il download riprenderà quando risponderà.</string>
+    <string name="np_shuffle">Casuale</string>
+    <string name="np_repeat">Ripeti</string>
 </resources>

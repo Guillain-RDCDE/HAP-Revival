@@ -277,4 +277,8 @@
     <string name="library_counts">%1$d アルバム・%2$d アーティスト・%3$d 曲</string>
     <string name="library_rest_note">プレーヤーのライブラリデータベースが応答しないため、代わりに時間のかかるリストを読み込みます。</string>
     <string name="search_index_start_short">今すぐ作成</string>
+    <string name="storage_paused_standby">プレーヤーはスタンバイ中です。電源が入るとダウンロードを再開します。</string>
+    <string name="storage_paused_unreachable">プレーヤーに接続できません。応答があればダウンロードを再開します。</string>
+    <string name="np_shuffle">シャッフル</string>
+    <string name="np_repeat">リピート</string>
 </resources>

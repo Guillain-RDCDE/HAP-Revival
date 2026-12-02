@@ -113,6 +113,10 @@ class PlayerSession(
     val fresh: StateFlow<Boolean> = _fresh.asStateFlow()
 
     val isStandby: Boolean get() = _power.value == "standby"
+
+    /** Back in front: the next power reading may resume a paused cover download. */
+    @Volatile
+    private var resumeCheck = false
     private var serviceActive = false
     private var pollJob: Job? = null
     private var gateJob: Job? = null
@@ -235,6 +239,7 @@ class PlayerSession(
         foreground = value
         if (value) {
             _fresh.value = false
+            resumeCheck = true
             pokeSoon()
         }
     }
@@ -280,6 +285,11 @@ class PlayerSession(
                 val was = _power.value
                 _power.value = h.client.powerStatus()
                 if (was == "standby" && _power.value != "standby") _sound.value = emptyList()
+                // Awake: a cover download paused by standby (or by silence) goes on now.
+                if (_power.value == "active" && (was != "active" || resumeCheck)) {
+                    resumeCheck = false
+                    CoverDownloadWorker.resumeIfPaused(context)
+                }
             }
             if (isStandby) {
                 // In standby nothing plays: show the last reading as stopped, and leave the player in peace.
@@ -467,6 +477,30 @@ class PlayerSession(
         launchAction { h -> h.client.stepVolume(up) }
     }
 
+    /** Repeat: off, then all, then one, as on the player's own remote. */
+    fun cycleRepeat() {
+        val next = when (_playing.value.np.repeat) {
+            "all" -> "one"
+            "one" -> "off"
+            else -> "all"
+        }
+        optimistic { it.copy(repeat = next) }
+        launchAction { h ->
+            h.client.setRepeat(next)
+            pokeSoon(1000)
+        }
+    }
+
+    /** Shuffle: off or every track. */
+    fun toggleShuffle() {
+        val next = if (_playing.value.np.shuffle.isNotEmpty() && _playing.value.np.shuffle != "off") "off" else "track"
+        optimistic { it.copy(shuffle = next) }
+        launchAction { h ->
+            h.client.setShuffle(next)
+            pokeSoon(1000)
+        }
+    }
+
     fun toggleMute() = launchAction { h ->
         h.client.muteToggle()
         delay(600)
@@ -487,6 +521,7 @@ class PlayerSession(
     fun wake() = launchAction { h ->
         h.client.wake()
         _power.value = "active"
+        CoverDownloadWorker.resumeIfPaused(context)
         _sound.value = runCatching { h.client.soundSettings() }.getOrDefault(_sound.value)
         pokeSoon(2000)
     }

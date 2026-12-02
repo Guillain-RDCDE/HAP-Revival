@@ -281,4 +281,8 @@
     <string name="library_counts">%1$d albums · %2$d artistes · %3$d titres</string>
     <string name="library_rest_note">La base de bibliothèque du lecteur n\'a pas répondu : l\'appli lit à la place les listes, plus lentes.</string>
     <string name="search_index_start_short">Le construire</string>
+    <string name="storage_paused_standby">Lecteur en veille — le téléchargement reprendra quand il sera allumé.</string>
+    <string name="storage_paused_unreachable">Lecteur injoignable — le téléchargement reprendra quand il répondra.</string>
+    <string name="np_shuffle">Aléatoire</string>
+    <string name="np_repeat">Répéter</string>
 </resources>

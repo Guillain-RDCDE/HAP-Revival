@@ -59,6 +59,16 @@ class Prefs(context: Context) {
         get() = sp.getString("appIcon", "EMBER").orEmpty()
         set(v) = sp.edit { putString("appIcon", v) }
 
+    /** "Download all now" was asked for and is not finished: it resumes on its own. */
+    var coverDownloadWanted: Boolean
+        get() = sp.getBoolean("coverDownloadWanted", false)
+        set(v) = sp.edit { putBoolean("coverDownloadWanted", v) }
+
+    /** Why that download waits: "", "standby" or "unreachable". */
+    var coverDownloadPause: String
+        get() = sp.getString("coverDownloadPause", "").orEmpty()
+        set(v) = sp.edit { putString("coverDownloadPause", v) }
+
     /** True while the app runs on its built-in demo player. */
     var demo: Boolean
         get() = sp.getBoolean("demo", false)

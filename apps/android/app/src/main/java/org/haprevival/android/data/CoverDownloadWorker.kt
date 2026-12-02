@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -22,6 +23,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.haprevival.hapkit.CoverBatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.map
 import org.haprevival.android.HapApp
 import org.haprevival.android.MainActivity
@@ -39,30 +44,48 @@ import org.haprevival.hapkit.LibraryReader
 class CoverDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = HapApp.instance
-        val host = app.prefs.host ?: return Result.failure()
-        val hap = app.session.hapFor(host, app.prefs.port)
+        val prefs = app.prefs
+        if (!prefs.coverDownloadWanted) return Result.success()
+        val host = prefs.host ?: return Result.failure()
+        val hap = app.session.hapFor(host, prefs.port)
         val ids = coverIds(app, host)
         if (ids.isEmpty()) return Result.retry()
-        var done = app.artwork.countSettled(ids, host)
-        setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to ids.size))
-        var failures = 0
-        for (id in ids) {
-            if (isStopped) return Result.retry()
-            if (app.artwork.isSettled(id, host)) continue
-            // The person is using the app: let their requests through first.
-            while (hap.gate.hasWaiters(org.haprevival.hapkit.Priority.IMAGE)) delay(200)
-            if (app.artwork.prefetch(id, hap)) {
-                failures = 0
-            } else if (!app.artwork.isSettled(id, host)) {
-                failures++
-                if (failures >= 8) return Result.retry() // the player went away: try again later
-                delay(1000)
+        val batch = CoverBatch(hap.client)
+        // The app's own power reading, while it is on screen and reading this player.
+        val standbyHint = { app.session.isForeground && app.session.isStandby && app.session.hap?.endpoint?.host == host }
+        val outcome = batch.run(
+            ids,
+            settled = { app.artwork.isSettled(it, host) },
+            fetch = { id ->
+                if (isStopped) throw kotlinx.coroutines.CancellationException("stopped")
+                // The person is using the app: let their requests through first.
+                while (hap.gate.hasWaiters(org.haprevival.hapkit.Priority.IMAGE)) delay(200)
+                app.artwork.prefetch(id, hap)
+            },
+            standbyHint = standbyHint,
+            progress = { done, total ->
+                if (pause.value.isNotEmpty()) setPause(prefs, "")
+                setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
+            },
+        )
+        return when (outcome) {
+            CoverBatch.Outcome.DONE -> {
+                prefs.coverDownloadWanted = false
+                setPause(prefs, "")
+                notifyDone(applicationContext)
+                Result.success(workDataOf(KEY_DONE to ids.size, KEY_TOTAL to ids.size))
             }
-            done++
-            setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to ids.size))
+            // Stop asking at once; WorkManager tries again later with a growing pause, and
+            // the app restarts it as soon as it sees the player awake.
+            CoverBatch.Outcome.STANDBY -> {
+                setPause(prefs, PAUSE_STANDBY)
+                Result.retry()
+            }
+            CoverBatch.Outcome.UNREACHABLE -> {
+                setPause(prefs, PAUSE_UNREACHABLE)
+                Result.retry()
+            }
         }
-        notifyDone(applicationContext)
-        return Result.success(workDataOf(KEY_DONE to ids.size, KEY_TOTAL to ids.size))
     }
 
     /** From the open library, or straight from the copy when the app was not running. */
@@ -86,14 +109,52 @@ class CoverDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         private const val CHANNEL = "covers"
         private const val NOTIFICATION_ID = 7
 
-        fun start(context: Context) {
-            val request = OneTimeWorkRequestBuilder<CoverDownloadWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
+        const val PAUSE_STANDBY = "standby"
+        const val PAUSE_UNREACHABLE = "unreachable"
+
+        private val _pause = MutableStateFlow("")
+
+        /** Why the download waits ("" when it does not), for Settings. */
+        val pause: StateFlow<String> get() = _pause
+
+        /** At start-up: the reason saved by the last run. */
+        fun restore(prefs: Prefs) {
+            _pause.value = if (prefs.coverDownloadWanted) prefs.coverDownloadPause else ""
         }
 
+        private fun setPause(prefs: Prefs, why: String) {
+            prefs.coverDownloadPause = why
+            _pause.value = why
+        }
+
+        private fun request() = OneTimeWorkRequestBuilder<CoverDownloadWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 2, TimeUnit.MINUTES)
+            .build()
+
+        fun start(context: Context) {
+            val prefs = HapApp.instance.prefs
+            prefs.coverDownloadWanted = true
+            setPause(prefs, "")
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request())
+        }
+
+        /**
+         * The player was seen awake (the app came to the front, or it was switched on): a
+         * paused download starts again now instead of waiting for its backoff.
+         */
+        fun resumeIfPaused(context: Context) {
+            val prefs = HapApp.instance.prefs
+            if (!prefs.coverDownloadWanted || prefs.coverDownloadPause.isEmpty()) return
+            setPause(prefs, "")
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request())
+        }
+
+        /** The person stopped it, or chose another player. */
         fun stop(context: Context) {
+            val prefs = HapApp.instance.prefs
+            prefs.coverDownloadWanted = false
+            setPause(prefs, "")
             WorkManager.getInstance(context).cancelUniqueWork(WORK)
         }
 

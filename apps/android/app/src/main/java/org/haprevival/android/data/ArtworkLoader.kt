@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.haprevival.hapkit.CoverBatch
 import org.haprevival.hapkit.Hap
 import org.haprevival.hapkit.HapEndpoint
 import org.haprevival.hapkit.HttpRequest
@@ -92,9 +93,14 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
     }
 
     /** Fetch one cover for the library download: stored, nothing decoded for display. */
-    suspend fun prefetch(coverId: String, hap: Hap): Boolean {
-        if (isSettled(coverId, hap.endpoint.host)) return true
-        return fetchAndStore(hap.endpoint.coverArtUrl(coverId), coverId, Priority.PREFETCH, hap)
+    suspend fun prefetch(coverId: String, hap: Hap): CoverBatch.Fetch {
+        if (isSettled(coverId, hap.endpoint.host)) return CoverBatch.Fetch.STORED
+        val ok = fetchAndStore(hap.endpoint.coverArtUrl(coverId), coverId, Priority.PREFETCH, hap)
+        return when {
+            ok -> CoverBatch.Fetch.STORED
+            isSettled(coverId, hap.endpoint.host) -> CoverBatch.Fetch.MISSING
+            else -> CoverBatch.Fetch.FAILED
+        }
     }
 
     /** One request at most per cover, ever: the per-cover lock, then the files decide. */

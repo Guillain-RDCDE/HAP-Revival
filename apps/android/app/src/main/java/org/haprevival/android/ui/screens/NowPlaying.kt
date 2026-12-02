@@ -35,6 +35,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
@@ -442,7 +445,20 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(4.dp))
-            VolumeSteps(volume, session::stepVolume, session::toggleMute, Modifier.fillMaxWidth(), enabled = !standby)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val shuffleOn = np.shuffle.isNotEmpty() && np.shuffle != "off"
+                IconButton(onClick = { session.toggleShuffle() }, enabled = controlsOn) {
+                    Icon(Icons.Rounded.Shuffle, stringResource(R.string.np_shuffle), tint = if (shuffleOn) Hap.Gold else Hap.OnSurface.copy(alpha = 0.7f))
+                }
+                VolumeSteps(volume, session::stepVolume, session::toggleMute, Modifier.weight(1f), enabled = !standby)
+                val repeatOn = np.repeat.isNotEmpty() && np.repeat != "off"
+                IconButton(onClick = { session.cycleRepeat() }, enabled = controlsOn) {
+                    Icon(
+                        if (np.repeat == "one") Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, stringResource(R.string.np_repeat),
+                        tint = if (repeatOn) Hap.Gold else Hap.OnSurface.copy(alpha = 0.7f),
+                    )
+                }
+            }
             Spacer(Modifier.weight(0.35f))
         }
     }
