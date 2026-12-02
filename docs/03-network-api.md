@@ -415,7 +415,39 @@ view still returned empty fields while the front panel was already playing.
 
 ### Cover art
 
-`http://<ip>:60200/sony/avContent/storage/cover_art/<8-hex-id>` returns the album art as JPEG (probably). The 8-hex ID is opaque — it does not match the album ID in `audio:album?id=NNN` directly.
+`http://<ip>:60200/sony/avContent/storage/cover_art/<8-hex-id>` returns the album art as JPEG (probably). The 8-hex ID is opaque — it does not match the album ID in `audio:album?id=NNN` directly. On the `contentdb` side, `audio/albums/images/cover_art/<id>` uses `A` followed by the album id in 7 hex digits (album 9907 → `A00026B3`, checked 2026-12-02).
+
+### The whole library in one download: the `database` service
+
+`POST /sony/database` hands over the player's library database — the same `hdd_browse.db` that
+sits on its disk ([`09-disk-layout.md`](09-disk-layout.md)) — as Sony's app gets it. Live
+2026-12-02: **one call and one GET, 61 MB in about 15 s** for an 80 000-track library, where the
+REST harvest takes 92 minutes.
+
+```json
+{"method":"downloadByDiff","params":[{"uri":"database:<udn>?dbType=hdd&dbSerial=0&originalVersion=-1"}],"id":1,"version":"1.0"}
+```
+
+`<udn>` is `hap.xml`'s `<UDN>` without `uuid:`. The answer is `{dbType, type, location}`:
+
+| `type` | `location` | What to do |
+|---|---|---|
+| `all` | `http://<ip>:60200/sony/database/storage/hdd_browse.db` | GET it: the whole SQLite catalogue |
+| `diff` / `diffAuto` | `…/storage/hdd_history.db` (~64 KB) | GET it and replay its statements newer than your version |
+| `none` | `""` | your copy is current |
+
+Next time send the copy's own serial and version: `FTF0FF` row 1 (`PROPFFF1`, e.g.
+`20191008090815`) and row 0 (`PROPFFF0`, a modify number). `checkSameDatabase` takes the same URI and
+answers `{isSameVersion, isSameName, type}` without a file; Sony's app polls it every 10 s.
+
+**The URI must contain `?dbType=hdd`.** Without it the player answers
+`{"dbType": "", "type": "all", "location": ""}` — the "empty location" this page recorded from
+2026-05 until 2026-12: the shell those tests ran in had eaten `<udn>?dbType` out of the string.
+Headers, `originalVersion` 0 or -1, and the UDN itself make no difference.
+
+[`tools/hap_db.py`](../tools/hap_db.py) downloads, caches, replays diffs and answers in the
+`contentdb` JSON shapes. Full trace of the app, numbers and the recipe for the phone apps:
+[`../research/notes/2026-12-02-database-download.md`](../research/notes/2026-12-02-database-download.md).
 
 ## Real-time updates — push notifications over UDP
 
@@ -493,7 +525,7 @@ and keep this as a fallback:
 | Volume + mute | `POST /sony/audio` | `getVolumeInformation` v1.1 | 5 s |
 | Now-playing | `POST /sony/avContent` | `getPlayingContentInfo` v1.2 | 5 s |
 | Power | `POST /sony/system` | `getPowerStatus` v1.1 | 5 s |
-| Library sync state | `POST /sony/database` | `checkSameDatabase` v1.0 | 5 s |
+| Library sync state | `POST /sony/database` | `checkSameDatabase` v1.0 | 10 s |
 
 Sony's "official example code" repo (`sonydevworld/audio_control_api_examples`) **does** demonstrate `switchNotifications` over WebSocket, but for *cousin* devices (BRAVIA TVs, STR-DN receivers, SRS speakers). The HAP family is a different generation and never picked up that capability.
 
