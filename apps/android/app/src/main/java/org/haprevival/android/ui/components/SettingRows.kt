@@ -47,17 +47,22 @@ fun InfoRow(
     var open by rememberSaveable(title) { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-            }
-            if (note != null) {
-                IconButton(onClick = { open = !open }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.Info, stringResource(R.string.common_info), tint = if (open) Hap.Gold else Hap.Muted, modifier = Modifier.size(18.dp))
+            // The name and its ⓘ take what the control leaves.
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
+                if (note != null) {
+                    IconButton(onClick = { open = !open }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Outlined.Info, stringResource(R.string.common_info), tint = if (open) Hap.Gold else Hap.Muted, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
-            Spacer(Modifier.weight(1f).width(8.dp))
-            trailing?.invoke()
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
         }
         AnimatedVisibility(open && note != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Text(note.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 10.dp))

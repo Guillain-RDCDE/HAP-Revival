@@ -337,14 +337,15 @@ fun TrackRow(
 
 /** A pill-shaped filter chip, gold when selected. */
 @Composable
-fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     val bg by androidx.compose.animation.animateColorAsState(if (selected) Hap.Gold else Hap.SurfaceHighest, label = "pill")
     val fg by androidx.compose.animation.animateColorAsState(if (selected) Hap.OnGold else Hap.OnSurface, label = "pillText")
     Box(
         modifier.clip(RoundedCornerShape(50)).background(bg)
-            .pressable(onClick, haptic = HapticFeedbackType.SegmentTick).padding(horizontal = 14.dp, vertical = 8.dp),
+            .pressable(onClick, haptic = HapticFeedbackType.SegmentTick)
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 6.dp else 8.dp),
     ) {
-        Text(text, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, color = fg, style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

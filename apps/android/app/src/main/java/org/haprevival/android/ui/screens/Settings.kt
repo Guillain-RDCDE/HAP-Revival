@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -222,8 +223,12 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
                         stringResource(R.string.library_counts, counts.albums, counts.artists, counts.tracks),
                         stringResource(R.string.library_database_note),
                         subtitle = if (lastSynced > 0) stringResource(R.string.library_updated) + " " + DateUtils.getRelativeTimeSpanString(lastSynced).toString() else null,
-                    ) { ActionText(stringResource(R.string.settings_refresh_library)) { app.library.refreshCatalog() } }
-                } else {
+                    ) {
+                        androidx.compose.material3.IconButton(onClick = { app.library.refreshCatalog() }) {
+                            Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, stringResource(R.string.settings_refresh_library), tint = Hap.Gold)
+                        }
+                    }
+                } else if (source == LibrarySource.REST) {
                     val c = catalog
                     if (c != null) {
                         InfoRow(
@@ -310,8 +315,8 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
         }
         // ------------------------------------------------------------ storage
         item {
-            val used by produceState(0L, coverRevision, cap) { value = app.artwork.usedBytes() }
             val download by remember { CoverDownloadWorker.progress(context) }.collectAsState(Triple(false, 0, 0))
+            val used by produceState(0L, coverRevision, cap, download.second / 20) { value = app.artwork.usedBytes() }
             var settled by remember { mutableLongStateOf(-1L) }
             var total by remember { mutableLongStateOf(0L) }
             LaunchedEffect(coverRevision, download.second, source) {
@@ -338,17 +343,14 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
                         })
                     }
                 }
-                if (total > 0) {
-                    InfoRow(stringResource(R.string.storage_covers), null) {
-                        Text(
-                            stringResource(R.string.storage_covers_ready, maxOf(settled, download.second.toLong()).coerceAtMost(total).toInt(), total.toInt()),
-                            style = MaterialTheme.typography.titleSmall, color = Hap.Muted,
-                        )
-                    }
-                }
                 InfoRow(
-                    stringResource(R.string.storage_download_all),
+                    stringResource(R.string.storage_covers),
                     stringResource(R.string.storage_download_all_note) + "\n" + stringResource(R.string.storage_notify_note),
+                    subtitle = if (total > 0) {
+                        stringResource(R.string.storage_covers_ready, maxOf(settled, download.second.toLong()).coerceAtMost(total).toInt(), total.toInt())
+                    } else {
+                        null
+                    },
                 ) {
                     if (download.first) {
                         ActionText(stringResource(R.string.storage_stop), color = Hap.Muted) { CoverDownloadWorker.stop(context) }

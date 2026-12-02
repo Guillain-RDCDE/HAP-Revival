@@ -202,6 +202,8 @@ class PlayerSession(
         _connection.value = Connection.Connected(candidate.endpoint.host, info)
         watchGate(candidate)
         if (changed) {
+            // "Download all now" belongs to the player it was started for.
+            CoverDownloadWorker.stop(context)
             _playing.value = PlayingSnapshot(NowPlaying.EMPTY, 0)
             _sound.value = emptyList()
             _volume.value = VolumeInfo.NONE

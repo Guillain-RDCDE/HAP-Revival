@@ -43,17 +43,17 @@ class CoverDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         val hap = app.session.hapFor(host, app.prefs.port)
         val ids = coverIds(app, host)
         if (ids.isEmpty()) return Result.retry()
-        var done = app.artwork.countSettled(ids)
+        var done = app.artwork.countSettled(ids, host)
         setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to ids.size))
         var failures = 0
         for (id in ids) {
             if (isStopped) return Result.retry()
-            if (app.artwork.isSettled(id)) continue
+            if (app.artwork.isSettled(id, host)) continue
             // The person is using the app: let their requests through first.
             while (hap.gate.hasWaiters(org.haprevival.hapkit.Priority.IMAGE)) delay(200)
             if (app.artwork.prefetch(id, hap)) {
                 failures = 0
-            } else if (!app.artwork.isSettled(id)) {
+            } else if (!app.artwork.isSettled(id, host)) {
                 failures++
                 if (failures >= 8) return Result.retry() // the player went away: try again later
                 delay(1000)

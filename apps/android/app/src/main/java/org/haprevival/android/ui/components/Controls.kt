@@ -191,8 +191,8 @@ fun SoundSettingsList(settings: List<SoundSetting>, onSet: (String, String) -> U
                     soundNote(s.target)?.let { stringResource(it) },
                     trailing = if (compact) {
                         {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                s.choices.forEach { c -> Pill(valueLabel(c), selected = c == s.value, onClick = { if (c != s.value) onSet(s.target, c) }) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                s.choices.forEach { c -> Pill(valueLabel(c), selected = c == s.value, onClick = { if (c != s.value) onSet(s.target, c) }, compact = true) }
                             }
                         }
                     } else {

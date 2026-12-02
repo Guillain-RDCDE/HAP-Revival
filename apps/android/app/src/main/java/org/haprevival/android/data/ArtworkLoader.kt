@@ -41,11 +41,18 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
     private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
-    private val thumbs = LruCache<Long, Bitmap>(600)
+    private val thumbs = LruCache<String, Bitmap>(600)
     private val colors = LruCache<String, Int>(512)
     private val locks = HashMap<String, Mutex>()
 
-    private val dir: File get() = File(context.filesDir, "covers").apply { mkdirs() }
+    private val root: File get() = File(context.filesDir, "covers").apply { mkdirs() }
+
+    /** One folder per player: two players (or the demo) number their albums alike. */
+    private fun dir(host: String?): File = File(root, (host ?: "_").replace(Regex("[^A-Za-z0-9._-]"), "_")).apply { mkdirs() }
+
+    private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
+
+    private val currentHost: String? get() = session.hap?.endpoint?.host
 
     private val _revision = MutableStateFlow(0)
 
@@ -55,23 +62,25 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
     private fun keyOf(url: String): String = HapEndpoint.coverIdOf(url) ?: MessageDigest.getInstance("SHA-1")
         .digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
 
-    private fun file(key: String, size: Int) = File(dir, "$key-$size.jpg")
-    private fun missing(key: String) = File(dir, "$key.none")
+    private fun file(host: String?, key: String, size: Int) = File(dir(host), "$key-$size.jpg")
+    private fun missing(host: String?, key: String) = File(dir(host), "$key.none")
 
-    fun cached(url: String, sizePx: Int): Bitmap? = memory.get("${keyOf(url)}@${bucket(sizePx)}")
+    fun cached(url: String, sizePx: Int): Bitmap? = memory.get("${hostOf(url)}/${keyOf(url)}@${bucket(sizePx)}")
 
     /** True when this cover is on the phone (or known to be missing): no request needed. */
-    fun isSettled(coverId: String): Boolean = file(coverId, SIZES.last()).isFile || missing(coverId).isFile
+    fun isSettled(coverId: String, host: String? = currentHost): Boolean =
+        file(host, coverId, SIZES.last()).isFile || missing(host, coverId).isFile
 
     /** The cover at about [sizePx], or null when the player has none. */
     suspend fun load(url: String, sizePx: Int, priority: Priority = Priority.IMAGE): Bitmap? {
         val b = bucket(sizePx)
         val key = keyOf(url)
-        val memKey = "$key@$b"
+        val host = hostOf(url)
+        val memKey = "$host/$key@$b"
         memory.get(memKey)?.let { return it }
-        val onDisk = file(key, b)
+        val onDisk = file(host, key, b)
         if (!onDisk.isFile) {
-            if (missing(key).isFile) return null
+            if (missing(host, key).isFile) return null
             if (!fetchAndStore(url, key, priority)) return null
         }
         val bmp = withContext(Dispatchers.IO) {
@@ -84,17 +93,19 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
 
     /** Fetch one cover for the library download: stored, nothing decoded for display. */
     suspend fun prefetch(coverId: String, hap: Hap): Boolean {
-        if (isSettled(coverId)) return true
+        if (isSettled(coverId, hap.endpoint.host)) return true
         return fetchAndStore(hap.endpoint.coverArtUrl(coverId), coverId, Priority.PREFETCH, hap)
     }
 
     /** One request at most per cover, ever: the per-cover lock, then the files decide. */
     private suspend fun fetchAndStore(url: String, key: String, priority: Priority, via: Hap? = null): Boolean {
-        val lock = synchronized(locks) { locks.getOrPut(key) { Mutex() } }
+        val hap0 = via ?: session.hap ?: return false
+        val host = hap0.endpoint.host
+        val lock = synchronized(locks) { locks.getOrPut("$host/$key") { Mutex() } }
         return lock.withLock {
-            if (file(key, SIZES.last()).isFile) return@withLock true
-            if (missing(key).isFile) return@withLock false
-            val hap = via ?: session.hap ?: return@withLock false
+            if (file(host, key, SIZES.last()).isFile) return@withLock true
+            if (missing(host, key).isFile) return@withLock false
+            val hap = hap0
             val target = hap.endpoint.normalizeArtUrl(url) ?: return@withLock false
             val host = runCatching { java.net.URI(target).host }.getOrNull() ?: return@withLock false
             if (host != org.haprevival.hapkit.DemoPlayer.HOST && !HapEndpoint.isLocalHost(host)) return@withLock false
@@ -108,19 +119,19 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
                 return@withLock false // the player did not answer: ask again another time
             }
             if (reply.status == 404 || (reply.status == 200 && reply.body.size <= 64)) {
-                withContext(Dispatchers.IO) { missing(key).createNewFile() }
+                withContext(Dispatchers.IO) { missing(host, key).createNewFile() }
                 return@withLock false
             }
             if (reply.status != 200) return@withLock false
-            val ok = withContext(Dispatchers.Default) { storeSizes(key, reply.body) }
-            if (!ok) withContext(Dispatchers.IO) { missing(key).createNewFile() }
+            val ok = withContext(Dispatchers.Default) { storeSizes(host, key, reply.body) }
+            if (!ok) withContext(Dispatchers.IO) { missing(host, key).createNewFile() }
             enforceCap()
             ok
         }
     }
 
     /** Decode the original once and write the three sizes; the original is then dropped. */
-    private fun storeSizes(key: String, bytes: ByteArray): Boolean {
+    private fun storeSizes(host: String, key: String, bytes: ByteArray): Boolean {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0) return false
@@ -137,9 +148,9 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
                 } else {
                     original
                 }
-                val tmp = File(dir, "$key-$size.tmp")
+                val tmp = File(dir(host), "$key-$size.tmp")
                 FileOutputStream(tmp).use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-                tmp.renameTo(file(key, size))
+                tmp.renameTo(file(host, key, size))
                 if (scaled !== original) scaled.recycle()
             }
         } finally {
@@ -150,18 +161,19 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
 
     /** The player's 46 px thumbnail of an album, from the database copy (no request). */
     suspend fun thumbnail(albumId: Long, library: LibraryRepository): Bitmap? {
-        thumbs.get(albumId)?.let { return it }
+        val key = "$currentHost/$albumId"
+        thumbs.get(key)?.let { return it }
         val bytes = library.thumbnail(albumId) ?: return null
         val bmp = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) } ?: return null
-        thumbs.put(albumId, bmp)
+        thumbs.put(key, bmp)
         return bmp
     }
 
-    fun cachedThumbnail(albumId: Long): Bitmap? = thumbs.get(albumId)
+    fun cachedThumbnail(albumId: Long): Bitmap? = thumbs.get("$currentHost/$albumId")
 
     /** A dark-friendly dominant colour of a cover, for gradients. */
     suspend fun colorOf(url: String): Int? {
-        val key = keyOf(url)
+        val key = hostOf(url) + "/" + keyOf(url)
         colors.get(key)?.let { return it }
         val bmp = load(url, 160) ?: return null
         val c = withContext(Dispatchers.Default) {
@@ -177,35 +189,37 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
     /** The player changed these albums: their covers will be fetched again, once. */
     fun invalidate(coverIds: Collection<String>) {
         if (coverIds.isEmpty()) return
+        val host = currentHost
         coverIds.forEach { id ->
-            SIZES.forEach { s -> file(id, s).delete(); memory.remove("$id@$s") }
-            missing(id).delete()
-            colors.remove(id)
+            SIZES.forEach { s -> file(host, id, s).delete(); memory.remove("$host/$id@$s") }
+            missing(host, id).delete()
+            colors.remove("$host/$id")
         }
         _revision.value++
     }
 
     /** How many of [coverIds] need no request any more. */
-    suspend fun countSettled(coverIds: List<String>): Int = withContext(Dispatchers.IO) { coverIds.count(::isSettled) }
+    suspend fun countSettled(coverIds: List<String>, host: String? = currentHost): Int =
+        withContext(Dispatchers.IO) { coverIds.count { isSettled(it, host) } }
 
-    suspend fun usedBytes(): Long = withContext(Dispatchers.IO) { dir.listFiles()?.sumOf { it.length() } ?: 0L }
+    suspend fun usedBytes(): Long = withContext(Dispatchers.IO) { root.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
     /** With a size limit, the least recently shown covers go first (all three sizes together). */
     private suspend fun enforceCap() {
         val capMb = prefs.coverCapMb
         if (capMb <= 0) return
         withContext(Dispatchers.IO) {
-            val files = dir.listFiles { f -> f.name.endsWith(".jpg") }?.toList() ?: return@withContext
+            val files = root.walkTopDown().filter { it.isFile && it.name.endsWith(".jpg") }.toList()
             var total = files.sumOf { it.length() }
             val cap = capMb.toLong() shl 20
             if (total <= cap) return@withContext
-            val byCover = files.groupBy { it.name.substringBeforeLast('-') }
+            val byCover = files.groupBy { it.parentFile?.name + "/" + it.name.substringBeforeLast('-') }
                 .entries.sortedBy { (_, fs) -> fs.maxOf { it.lastModified() } }
-            for ((id, fs) in byCover) {
+            for ((_, fs) in byCover) {
                 if (total <= cap) break
                 fs.forEach { total -= it.length(); it.delete() }
-                SIZES.forEach { memory.remove("$id@$it") }
             }
+            memory.evictAll()
         }
     }
 
@@ -218,7 +232,7 @@ class ArtworkLoader(private val context: Context, private val session: PlayerSes
         memory.evictAll()
         thumbs.evictAll()
         colors.evictAll()
-        dir.listFiles()?.forEach { it.delete() }
+        root.deleteRecursively()
         _revision.value++
     }
 
