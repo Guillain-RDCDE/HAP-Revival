@@ -37,6 +37,9 @@ enum Perf {
         if [1, 10, 50].contains(n) { mark("covers.shown \(n)") }
     }
 
+    /// Albums whose real cover reached the screen (for the scroll scenario).
+    @MainActor static var shownAlbums = Set<Int>()
+
     static func startMemorySampler() {
         guard enabled else { return }
         mark("launch")

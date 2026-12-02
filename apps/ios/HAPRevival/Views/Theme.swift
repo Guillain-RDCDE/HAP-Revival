@@ -131,7 +131,8 @@ final class ThemeStore {
     var albumColor: RGB?
 
     init() {
-        theme = UserDefaults.standard.string(forKey: "theme.id").flatMap(ThemeID.init(rawValue:)) ?? .ember
+        theme = LaunchOptions.value("-HAPTheme").flatMap(ThemeID.init(rawValue:))
+            ?? UserDefaults.standard.string(forKey: "theme.id").flatMap(ThemeID.init(rawValue:)) ?? .ember
         followSystem = UserDefaults.standard.bool(forKey: "theme.followSystem")
     }
 

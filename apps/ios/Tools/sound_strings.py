@@ -67,7 +67,7 @@ SOUND = {
         'Wandelt das Wiedergabesignal in DSD um. Auf Aus wird jede Quelle ohne Umwandlung in DSD wiedergegeben.',
         'Convierte la señal reproducida a DSD. En Desactivado, cada fuente se reproduce sin conversión a DSD.',
         'Converte il segnale riprodotto in DSD. Su Disattivato, ogni sorgente viene riprodotta senza conversione in DSD.',
-        '再生信号をDSD信号に変換して再生します。［Off］にすると、DSD信号に変換せずに再生します。',
+        '再生信号をDSD信号に変換して再生します。［オフ］にすると、DSD信号に変換せずに再生します。',
     ],
     'sound.gapless': [
         'Gapless Playback',
@@ -131,7 +131,7 @@ SOUND = {
         'Regelt den Basspegel von −10 bis +10; die Frequenz ist fest. Nicht verfügbar, solange die Klangregelung umgangen wird.',
         'Ajusta el nivel de graves de −10 a +10; la frecuencia es fija. No disponible mientras la omisión del control de tono está activada.',
         'Regola il livello dei bassi da −10 a +10; la frequenza è fissa. Non disponibile quando il bypass del controllo toni è attivo.',
-        '低音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［On］のときは設定できません。',
+        '低音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［オン］のときは設定できません。',
     ],
     'sound.treble': [
         'Treble',
@@ -147,7 +147,7 @@ SOUND = {
         'Regelt den Höhenpegel von −10 bis +10; die Frequenz ist fest. Nicht verfügbar, solange die Klangregelung umgangen wird.',
         'Ajusta el nivel de agudos de −10 a +10; la frecuencia es fija. No disponible mientras la omisión del control de tono está activada.',
         'Regola il livello degli alti da −10 a +10; la frequenza è fissa. Non disponibile quando il bypass del controllo toni è attivo.',
-        '高音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［On］のときは設定できません。',
+        '高音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［オン］のときは設定できません。',
     ],
     'sound.toneBypass': [
         'Tone Control Bypass',
@@ -163,7 +163,7 @@ SOUND = {
         'Eingeschaltet ist die Klangregelung deaktiviert und der Originalklang wird unverändert wiedergegeben. Ausgeschaltet gelten die Bass- und Höheneinstellungen.',
         'Activada, el control de tono queda desactivado y se reproduce el sonido original tal cual. Desactivada, se aplican los ajustes de graves y agudos.',
         "Se attivo, il controllo toni è disabilitato e il suono originale viene riprodotto così com'è. Se disattivo, si applicano le regolazioni di bassi e alti.",
-        '［On］にするとトーンコントロールを使わず、原音そのままを再生します。［Off］のときは、低音と高音の設定が適用されます。',
+        '［オン］にするとトーンコントロールを使わず、原音そのままを再生します。［オフ］のときは、低音と高音の設定が適用されます。',
     ],
     'sound.value.precision': [
         'Precision',

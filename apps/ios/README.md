@@ -21,7 +21,19 @@ directly over your home network; no helper computer, no web view.
 - Home shelves, a library with filter chips, album / artist / playlist pages, favourites. *Play all* on
   an album or a playlist plays the whole list as the player's queue (disc and track order for an album);
   tapping a track in one plays the list from there. Now Playing shows "2 of 10"; next / previous move in it.
-- Search over the cached catalogue, plus an optional full track index (long; asked for explicitly).
+- **The library is the player's own database**, downloaded once (`downloadByDiff`, ~60 MB, about
+  15 s on an 80,000-track library, in 4 MB byte ranges so a tap never waits behind it) and kept
+  current with the player's diffs (`checkSameDatabase` every 10 s while the app is in front). Albums,
+  artists, an album's tracks, playlists, favourites and search all open from the local SQLite copy
+  (`PlayerDatabase`, `LibraryReader`). Only the four automatic lists (-1…-4, not in the file) come
+  over REST, cached on disk. If the database service does not answer, the old REST harvest is the fallback.
+- First run: a record that fills as the file arrives (bytes, percent, time left); the app stays usable.
+- Covers: the 46 px thumbnail from the database at once (blurred), then the cover at the size drawn
+  (180 / 400 / 1000 px, downscaled with ImageIO, JPEG on disk under a size cap with LRU; the
+  original is never stored), fetched only for cells on screen plus a screenful ahead, one at a time.
+  The player has no size parameter (Sony's app subsamples on the phone too).
+- Thirteen themes (Settings › Display › Appearance), light/dark following the system, an album-colour
+  theme; WCAG AA contrast checked in a test. In-app language choice.
 - Playlists: create, add (one track per call, paced), delete; swipe to remove a track, *Edit* to drag one
   elsewhere. Each change takes about half a minute on the player; if it fails the list goes back as it was.
 - Optional lock-screen and Control Center controls (Player tab › This app).
@@ -44,6 +56,13 @@ swift test --package-path HAPKit
 xcodebuild test -project HAPRevival.xcodeproj -scheme HAPRevival \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
+
+Timing against a player of the owner's size and slowness (5,833 albums, ~80,000 tracks, root listings
+of minutes, 0.2 s per cover, one request at a time, the database service with ranges and diffs):
+`python3 Tools/slow_player.py` (`--scale 0.1` for quick runs), then
+`Tools/time_scenario.sh <udid> <app> cold|warm <seconds> [-HAPTab library -HAPScreen album:1018 -HAPAutoScroll]`
+prints the app's `PERF` marks (ms since launch, memory) and the player's request statistics.
+`curl 127.0.0.1:60200/_add?n=3` adds albums on the "player"; the next launch replays the diff.
 
 Run against the mock without a player: `python3 Tools/demo_player.py`, then launch the app in the
 simulator with the argument `-HAPHost 127.0.0.1` (or type `127.0.0.1` on the connect screen).

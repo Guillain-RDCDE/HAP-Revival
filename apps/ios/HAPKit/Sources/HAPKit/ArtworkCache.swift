@@ -219,7 +219,22 @@ public actor ArtworkCache {
             .appendingPathComponent("HAPCovers", isDirectory: true)
     }
 
-    public func setFetcher(_ fetcher: Fetcher?) { self.fetcher = fetcher }
+    public func setFetcher(_ fetcher: Fetcher?, promoter: Promoter? = nil) {
+        self.fetcher = fetcher
+        self.promoter = promoter
+    }
+
+    public typealias Promoter = @Sendable (URL, RequestPriority) async -> Void
+    private var promoter: Promoter?
+    private var flightPriority: [String: RequestPriority] = [:]
+
+    /// A cover waiting for its turn is wanted sooner (its cell came on screen).
+    public func promote(_ url: URL, size: ArtworkSize, to priority: RequestPriority) async {
+        let flightKey = Self.key(for: url) + size.rawValue
+        guard inFlight[flightKey] != nil, (flightPriority[flightKey] ?? .prefetch) < priority else { return }
+        flightPriority[flightKey] = priority
+        await promoter?(url, priority)
+    }
 
     /// The cover's name, the same whatever address the player had: its path.
     public nonisolated static func key(for url: URL) -> String {
@@ -253,7 +268,12 @@ public actor ArtworkCache {
         let task: Task<CoverImage?, Never>
         if let existing = inFlight[flightKey] {
             task = existing
+            if priority > (flightPriority[flightKey] ?? .prefetch) {
+                flightPriority[flightKey] = priority
+                await promoter?(url, priority)
+            }
         } else {
+            flightPriority[flightKey] = priority
             task = Task<CoverImage?, Never> { await self.load(url, key: key, size: size, priority: priority) }
             inFlight[flightKey] = task
         }
@@ -263,7 +283,7 @@ public actor ArtworkCache {
         } onCancel: {
             Task { await self.giveUp(flightKey) }
         }
-        if inFlight[flightKey] == task { inFlight[flightKey] = nil; interest[flightKey] = nil }
+        if inFlight[flightKey] == task { inFlight[flightKey] = nil; interest[flightKey] = nil; flightPriority[flightKey] = nil }
         return result
     }
 
@@ -277,6 +297,14 @@ public actor ArtworkCache {
         } else {
             interest[flightKey] = n - 1
         }
+    }
+
+    /// From memory or disk only: never asks the player.
+    public func local(_ url: URL, size: ArtworkSize) -> CoverImage? {
+        let key = Self.key(for: url)
+        if let hit = memory.get(key + size.rawValue) { return hit }
+        guard let data = disk.read(key, size), let cg = ImageCodec.decode(data) else { return nil }
+        return remember(CoverImage(image: cg, size: size), key + size.rawValue)
     }
 
     private func load(_ url: URL, key: String, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {

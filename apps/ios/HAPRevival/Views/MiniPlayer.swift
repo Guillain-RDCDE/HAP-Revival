@@ -45,7 +45,7 @@ struct MiniPlayerBar: View {
                 } label: {
                     Image(systemName: np.favorite == .favorite ? "heart.fill" : "heart")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(np.favorite == .favorite ? Theme.ember : .white.opacity(0.85))
+                        .foregroundStyle(np.favorite == .favorite ? Theme.ember : (style == .floating ? Color.white.opacity(0.85) : Theme.secondaryText))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 36, height: 36)
                 }
@@ -62,7 +62,7 @@ struct MiniPlayerBar: View {
             .accessibilityLabel(Text(player.isPlaying ? "np.pause" : "np.play"))
             .disabled(!np.state.isActive)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(style == .floating ? Color.white : Theme.text)
         .padding(.leading, style == .accessory ? 10 : 8)
         .padding(.trailing, style == .accessory ? 8 : 6)
         .padding(.vertical, style == .accessory ? 0 : 8)

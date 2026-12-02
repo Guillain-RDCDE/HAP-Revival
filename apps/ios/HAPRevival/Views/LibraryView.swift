@@ -92,19 +92,26 @@ struct LibraryView: View {
         }
     }
 
-    /// `-HAPAutoScroll`: fling through the album grid (timed scenarios: covers and memory).
+    /// `-HAPAutoScroll`: jump through the album grid and time how long each
+    /// screenful takes to show all its real covers (timed scenarios).
     private func autoScroll(_ proxy: ScrollViewProxy) async {
         guard LaunchOptions.arguments.contains("-HAPAutoScroll") else { return }
         for _ in 0..<40 where catalog.albums.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
         try? await Task.sleep(for: .seconds(2))
         Perf.mark("autoscroll.start")
-        var i = 0
-        while !Task.isCancelled, i < 400 {
+        for stop in 1...6 {
             let albums = sortedAlbums
-            guard albums.indices.contains(i) else { break }
+            let i = stop * 300
+            guard albums.indices.contains(i + 6) else { break }
             proxy.scrollTo(albums[i].id, anchor: .top)
-            i += 8
-            try? await Task.sleep(for: .milliseconds(400))
+            let visible = Set(albums[i..<(i + 6)].map(\.id))
+            let t0 = ContinuousClock.now
+            while !visible.isSubset(of: Perf.shownAlbums), ContinuousClock.now - t0 < .seconds(15) {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            let ms = Int((ContinuousClock.now - t0).components.attoseconds / 1_000_000_000_000_000 + (ContinuousClock.now - t0).components.seconds * 1000)
+            Perf.mark("screen.covered stop=\(stop) covers=6 after \(ms) ms")
+            try? await Task.sleep(for: .seconds(1))
         }
         Perf.mark("autoscroll.end")
     }

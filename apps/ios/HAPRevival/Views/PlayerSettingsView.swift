@@ -8,6 +8,7 @@ struct PlayerSettingsView: View {
     @Environment(CatalogStore.self) private var catalog
     @State private var confirmStandby = false
     @State private var confirmForget = false
+    @State private var showAppearance = LaunchOptions.screen == "appearance"
 
     var body: some View {
         @Bindable var model = model
@@ -96,6 +97,7 @@ struct PlayerSettingsView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationTitle(Text("tab.player"))
+        .navigationDestination(isPresented: $showAppearance) { AppearanceView() }
         .refreshable { await player.refreshSettings() }
         .task { await player.refreshSettings() }
         .confirmationDialog("power.standby.confirm", isPresented: $confirmStandby, titleVisibility: .visible) {

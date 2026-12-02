@@ -28,15 +28,18 @@ final class ArtworkStore {
     var connection: HAPConnection? {
         didSet {
             let fetcher: ArtworkCache.Fetcher?
+            var promoter: ArtworkCache.Promoter?
             if let c = connection {
                 fetcher = { url, priority in try await c.getData(url, priority: priority) }
+                promoter = { url, priority in await c.gate.promote(key: url.absoluteString, to: priority) }
                 prefetcher = ArtworkPrefetcher(cache: cache, gate: c.gate)
             } else {
                 fetcher = nil
                 prefetcher = nil
             }
             let cache = self.cache
-            Task { await cache.setFetcher(fetcher) }
+            let p = promoter
+            Task { await cache.setFetcher(fetcher, promoter: p) }
         }
     }
 
@@ -107,12 +110,13 @@ struct CoverArt: View {
     var cornerRadius: CGFloat = 6
     var symbol: String = "music.note"
     var size: ArtworkSize = .grid
-    var priority: RequestPriority = .background
+    var priority: RequestPriority = .prefetch
     /// The player's colour for the playing track, while nothing else is there.
     var tint: Color?
 
     @State private var image: UIImage?
     @State private var thumb: UIImage?
+    @State private var onScreen = false
 
     var body: some View {
         Color.clear
@@ -152,21 +156,51 @@ struct CoverArt: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .task(id: url) { await load() }
+            .task(id: url) { await loadLocal() }
+            // List and grid cells ask the player only once actually on screen
+            // (cells built ahead of the screen wait), and stop asking when they
+            // leave it; a header or Now Playing asks at once.
+            .onScrollVisibilityChange(threshold: 0.2) { onScreen = $0 }
+            .task(id: FetchKey(url: url, wanted: onScreen || priority >= .normal)) { await fetch() }
             .accessibilityHidden(true)
     }
 
-    private func load() async {
-        guard let url else { image = nil; return }
+    private struct FetchKey: Hashable {
+        let url: URL?
+        let wanted: Bool
+    }
+
+    private func loadLocal() async {
+        image = nil
+        guard let url else { return }
         let store = ArtworkStore.shared
-        if let hit = store.cached(url, size) { image = hit; Perf.coverShown(fromNetwork: false); return }
-        if let albumID {
-            if let t = store.thumbnail(albumID: albumID) { thumb = t } else { thumb = await store.loadThumbnail(albumID: albumID) }
+        if let hit = store.cached(url, size) {
+            shown(hit, network: false)
+            return
         }
-        // Cancelled when the cell scrolls away: a request not yet sent leaves the line.
-        let loaded = await store.image(for: url, size: size, priority: priority)
-        guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: 0.25)) { image = loaded }
-        if loaded != nil { Perf.coverShown(fromNetwork: true) }
+        if let albumID {
+            thumb = store.thumbnail(albumID: albumID)
+            if thumb == nil { thumb = await store.loadThumbnail(albumID: albumID) }
+        }
+        if let disk = await store.cache.local(url, size: size), !Task.isCancelled {
+            shown(UIImage(cgImage: disk.image), network: false)
+        }
+    }
+
+    private func fetch() async {
+        guard let url, image == nil, onScreen || priority >= .normal else { return }
+        try? await Task.sleep(for: .milliseconds(30))  // let the local read win first
+        guard image == nil, !Task.isCancelled else { return }
+        // Cancelled when the cell leaves the screen: a request not yet sent leaves the line.
+        let p = max(priority, onScreen ? .normal : priority)
+        let loaded = await ArtworkStore.shared.image(for: url, size: size, priority: p)
+        guard !Task.isCancelled, let loaded else { return }
+        withAnimation(.easeOut(duration: 0.25)) { shown(loaded, network: true) }
+    }
+
+    private func shown(_ img: UIImage, network: Bool) {
+        image = img
+        Perf.coverShown(fromNetwork: network)
+        if Perf.enabled, let albumID { Perf.shownAlbums.insert(albumID) }
     }
 }

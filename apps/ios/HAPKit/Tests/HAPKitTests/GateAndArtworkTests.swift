@@ -134,6 +134,21 @@ struct ArtworkTests {
         #expect(c.r > 150)
     }
 
+    @Test func aCoverWhoseCellLeftBeforeItsTurnIsNeverRequested() async throws {
+        let (connection, stub) = makeConnection(firstDelay: .seconds(1))
+        let cache = ArtworkCache(directory: tempDir()) { url, priority in try await connection.getData(url, priority: priority) }
+        let blocker = Task { _ = try await HAPClient(connection: connection).nowPlaying() }
+        await eventually { await connection.gate.isBusy }
+        let url = URL(string: "http://192.0.2.10:60200/sony/contentdb/v100/audio/albums/images/cover_art/A0000077")!
+        let cell = Task { await cache.image(url, size: .grid, priority: .prefetch) }
+        await eventually { await connection.gate.queueLength == 1 }
+        cell.cancel()  // scrolled away
+        #expect(await cell.value == nil)
+        _ = await blocker.result
+        await eventually { await connection.gate.queueLength == 0 }
+        #expect(!stub.seen.contains { $0.url.path.contains("cover_art") })
+    }
+
     @Test func diskCacheEvictsTheLeastRecentlyUsed() throws {
         let dir = tempDir()
         let store = ArtworkDiskStore(directory: dir, capBytes: 10_000)
