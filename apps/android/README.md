@@ -13,7 +13,7 @@ computer, no account.
   player advertises `_spotify-connect._tcp` on port 60200) and a scan of the local /24. Or type its
   address. Only local addresses are accepted.
 - **Now playing**: cover, title, artist, codec and resolution (`FLAC · 24-bit / 96 kHz`, `DSD64`),
-  source disk, play/pause, previous/next, seek, favourite. The title and cover open the album, the
+  source disk, play/pause, previous/next, seek, shuffle, repeat, favourite. The title and cover open the album, the
   artist opens the artist. The real play state: a Z1ES that keeps answering "PLAYING" for a track
   that ended is shown stopped ("Last played"). A player in standby says so, with a *Switch on*
   button, and its controls are off. Volume −, mute and + with Sony's own calls
@@ -38,7 +38,9 @@ computer, no account.
   when it is on screen, stored at 180 / 400 / 1400 px (the original is never kept) and never asked
   for twice. Storage is unlimited unless a limit is set. *Download all now* (Settings › Storage)
   runs in WorkManager, one cover at a time through the same request line, goes on when the app is
-  left, and sends a notification when done.
+  left, and sends a notification when done. It pauses at once when the player goes to standby or
+  stops answering (3 errors in a row), says so in Settings, and resumes when the player is seen
+  awake again (the app back in front, *Switch on*, or WorkManager's own retry with a growing pause).
 - **Library**: Home shelves (recently played, recently added, favourites, most played, playlists,
   artists), albums, artists, playlists and favourites with codec badges; play any track; the
   current one is highlighted. **An album or a playlist plays as a whole**, as the player's queue:
