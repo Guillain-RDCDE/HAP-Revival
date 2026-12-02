@@ -52,6 +52,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import socket
 import sys
 import threading
 import time
@@ -869,6 +870,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+class RemoteServer(ThreadingHTTPServer):
+    """The web remote's server when HAP Manager starts it.
+
+    Windows lets two programs bind the same port when SO_REUSEADDR is set, which
+    `http.server` does: the remote would then share a port another program
+    holds instead of moving to the next one. So there it claims the port
+    exclusively, and elsewhere keeps the usual reuse (a quick restart works).
+    """
+
+    allow_reuse_address = not sys.platform.startswith("win")
+    daemon_threads = True
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows only
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def start_server(
     ip: str,
     *,
@@ -876,7 +895,7 @@ def start_server(
     port: int = DEFAULT_HTTP_PORT,
     tries: int = 10,
     push: bool = True,
-) -> tuple[ThreadingHTTPServer, threading.Thread]:
+) -> tuple[RemoteServer, threading.Thread]:
     """Serve the web remote for `ip` on a background thread (HAP Manager's Player tab).
 
     Takes the first free port from `port` on, up to `tries` ports. The caller
@@ -894,7 +913,7 @@ def start_server(
     last: OSError | None = None
     for candidate in range(port, port + max(1, tries)):
         try:
-            server = ThreadingHTTPServer((bind, candidate), HAPHandler)
+            server = RemoteServer((bind, candidate), HAPHandler)
         except OSError as e:
             last = e
             continue
