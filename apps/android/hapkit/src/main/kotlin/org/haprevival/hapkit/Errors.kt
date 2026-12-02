@@ -23,4 +23,11 @@ class HapTransportException(message: String, cause: Throwable? = null) : HapExce
 class HapLibraryException(message: String, cause: Throwable? = null) : HapException(message, cause)
 
 /** A playlist write was refused or the player did not come back. */
-class HapPlaylistException(message: String, cause: Throwable? = null) : HapException(message, cause)
+open class HapPlaylistException(message: String, cause: Throwable? = null) : HapException(message, cause)
+
+/**
+ * The playlist is not what the edit expected: the player refused the version
+ * (`[1, "Any"]` on `updatePlaylist`), or the track is no longer at that position.
+ * Read the playlist again; never resend the same edit.
+ */
+class HapPlaylistChangedException(message: String, cause: Throwable? = null) : HapPlaylistException(message, cause)

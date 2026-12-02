@@ -320,6 +320,8 @@ data class Track(
     val format: AudioFormat? = null,
     val favoriteType: String = "normal",
     val plays: Int = 0,
+    /** The player can list tracks it cannot play (`"playable": "false"`). */
+    val playable: Boolean = true,
 ) {
     val isFavorite: Boolean get() = favoriteType == "favorite"
 
@@ -340,6 +342,7 @@ data class Track(
                 format = AudioFormat.fromCatalog(o.obj("codec")),
                 favoriteType = o.str("favorite_type", "normal"),
                 plays = o.int("number_of_plays"),
+                playable = o.bool("playable") != false,
             )
         }
 

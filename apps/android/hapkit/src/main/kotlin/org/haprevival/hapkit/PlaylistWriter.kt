@@ -3,25 +3,34 @@ package org.haprevival.hapkit
 import kotlinx.coroutines.delay
 
 /**
- * Playlist writes, paced the way the player can take them (docs/21-playlists-and-hap-list.md).
+ * Playlist writes, the way the player can take them (docs/21-playlists-and-hap-list.md,
+ * research/notes/2026-12-02-album-queue-and-playlist-edit.md).
  *
- * - **One track per call.** Several in one `updatePlaylist` are accepted, bump the
- *   version, and add nothing.
- * - **A pause between two writes.** Sent back to back, the player took four tracks, then
- *   dropped the connection and restarted its services for about a minute. Sony's page
- *   waits 400 ms; we wait [pauseMs] (500 ms, like hap_playlists.py).
- * - **Resumable.** If the player drops out anyway, wait for it to answer again, read the
- *   playlist back, and go on from where the player actually is.
+ * - **Several tracks in one call**, under ONE `types=4`. (A repeated type, `types=4,4`,
+ *   is accepted and adds nothing: that is what made "one track per call" look necessary.)
+ * - **A pause between two writes**: [HapClient] keeps half a second between them. Sent
+ *   back to back, they make the player restart its services for about a minute.
+ * - **Each edit checks first.** It reads the playlist's version and tracks, and refuses
+ *   if the track is no longer where the caller saw it. A stale version answers
+ *   `[1, "Any"]`, turned into [HapPlaylistChangedException]: read again, never resend.
+ * - **Slow answers.** An edit takes 20 to 30 s to answer; the client waits up to 90 s.
+ * - **Resumable appends.** If the player drops out anyway, wait for it to answer again,
+ *   read the playlist back, and go on from where the player actually is.
+ * - **User playlists only** (ids from 1): the automatic ones (-1..-4) are read-only.
  */
 class PlaylistWriter(
     private val client: HapClient,
     private val library: HapLibrary,
-    private val pauseMs: Long = 500,
     private val comebackMs: Long = 300_000,
     private val pollMs: Long = 10_000,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    companion object {
+        /** Tracks per append call. Ten went in at once on a real player; an album rarely has more than this. */
+        const val APPEND_CHUNK = 100
+    }
+
     /** A new, empty playlist. */
     suspend fun create(name: String): Long {
         require(name.isNotBlank()) { "a playlist needs a name" }
@@ -44,7 +53,7 @@ class PlaylistWriter(
     }
 
     /**
-     * Append [trackIds] at the end of a playlist, one call each, paced.
+     * Append [trackIds] at the end of a playlist, up to [APPEND_CHUNK] per call.
      *
      * @return the playlist's version after the last write.
      */
@@ -53,21 +62,23 @@ class PlaylistWriter(
         trackIds: List<Long>,
         progress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Int {
-        if (playlistId < 0) throw HapPlaylistException("the player's automatic playlists cannot be edited")
+        refuseAutomatic(playlistId)
         if (trackIds.isEmpty()) return currentVersion(playlistId)
         val original = trackIdsOf(playlistId)
         var version = currentVersion(playlistId)
         var done = 0
         var retried = false
         while (done < trackIds.size) {
+            val chunk = trackIds.subList(done, minOf(done + APPEND_CHUNK, trackIds.size))
             try {
-                version = client.addToPlaylist(playlistId, version, trackIds[done], original.size + done)
+                version = client.appendToPlaylist(playlistId, version, chunk)
             } catch (e: HapException) {
-                // Usually the player dropping out mid-write. Wait for it, read back what it
-                // really holds, and resume from there — once; twice in a row is a refusal.
+                // Usually the player dropping out mid-write, or a version that moved. Wait
+                // for it if needed, read back what it really holds, and resume from there —
+                // once; twice in a row is a refusal.
                 if (retried) throw HapPlaylistException("the player refused the playlist twice in a row: ${e.message}", e)
                 retried = true
-                waitUntilBack(playlistId)
+                if (e !is HapPlaylistChangedException) waitUntilBack(playlistId)
                 val have = trackIdsOf(playlistId)
                 done = resumePoint(original, trackIds, have)
                 version = currentVersion(playlistId)
@@ -75,11 +86,52 @@ class PlaylistWriter(
                 continue
             }
             retried = false
-            done++
+            done += chunk.size
             progress(done, trackIds.size)
-            if (done < trackIds.size) sleep(pauseMs)
         }
         return version
+    }
+
+    /**
+     * Remove the track at [position] (0-based) from a user playlist.
+     *
+     * @param expectedTrackId the track the caller saw there; the edit is refused if the
+     *   playlist moved under it.
+     * @return the playlist's new version.
+     */
+    suspend fun remove(playlistId: Long, position: Int, expectedTrackId: Long?): Int {
+        refuseAutomatic(playlistId)
+        val version = currentVersion(playlistId)
+        checked(playlistId, position, expectedTrackId)
+        return client.editPlaylist(playlistId, version, PlaylistEdits.remove(position))
+    }
+
+    /**
+     * Move the track at [from] to [to] (both 0-based; [to] is where it ends up), in one call.
+     *
+     * @return the playlist's new version.
+     */
+    suspend fun move(playlistId: Long, from: Int, to: Int, expectedTrackId: Long?): Int {
+        refuseAutomatic(playlistId)
+        val version = currentVersion(playlistId)
+        val ids = checked(playlistId, from, expectedTrackId)
+        if (to !in ids.indices) throw HapPlaylistChangedException("position $to is outside the playlist (${ids.size} tracks)")
+        if (to == from) return version
+        return client.editPlaylist(playlistId, version, PlaylistEdits.move(from, to, ids[from]))
+    }
+
+    /** The playlist as the player holds it now; refuses if [position] is not [expectedTrackId]. */
+    private suspend fun checked(playlistId: Long, position: Int, expectedTrackId: Long?): List<Long> {
+        val ids = trackIdsOf(playlistId)
+        if (position !in ids.indices) throw HapPlaylistChangedException("position $position is outside the playlist (${ids.size} tracks)")
+        if (expectedTrackId != null && ids[position] != expectedTrackId) {
+            throw HapPlaylistChangedException("the playlist changed: that track is no longer at that position")
+        }
+        return ids
+    }
+
+    private fun refuseAutomatic(playlistId: Long) {
+        if (playlistId < 1) throw HapPlaylistException("the player's automatic playlists cannot be edited")
     }
 
     /** How many of [ours] are already in [have], which must be [original] then a prefix of ours. */

@@ -1,6 +1,9 @@
 package org.haprevival.hapkit
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -21,11 +24,40 @@ class HapClient(
     private val transport: HttpTransport,
     val gate: HapGate,
     private val clientId: String = DEFAULT_CLIENT_ID,
+    private val writeGapMs: Long = WRITE_GAP_MS,
+    private val sleep: suspend (Long) -> Unit = { delay(it) },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
         const val DEFAULT_CLIENT_ID = "HAP-Revival:0.1:android"
         const val CONTROL_TIMEOUT_MS = 20_000
         const val STATUS_TIMEOUT_MS = 15_000
+
+        /**
+         * Queue and playlist writes: a quick-play can take 25-30 s to answer, a playlist
+         * edit 20-26 s (research/notes/2026-12-02-album-queue-and-playlist-edit.md).
+         */
+        const val WRITE_TIMEOUT_MS = 90_000
+
+        /** At least this long between two queue or playlist writes (docs/21). */
+        const val WRITE_GAP_MS = 500L
+    }
+
+    private val writeLock = Mutex()
+    private var lastWriteEnd = 0L
+
+    /**
+     * One queue or playlist write, at least [writeGapMs] after the previous one ended:
+     * back-to-back writes make the player restart its services (docs/21).
+     */
+    private suspend fun write(method: String, params: List<Any?>, data: String?): JsonElement = writeLock.withLock {
+        val wait = lastWriteEnd + writeGapMs - clock()
+        if (lastWriteEnd > 0 && wait > 0) sleep(wait)
+        try {
+            call("avContent", method, "1.0", params, data = data, timeoutMs = WRITE_TIMEOUT_MS, sendClientId = false)
+        } finally {
+            lastWriteEnd = clock()
+        }
     }
 
     /**
@@ -143,14 +175,41 @@ class HapClient(
     }
 
     /**
-     * Play one library track. The player queues that track alone: no call is known
-     * that queues a whole album (docs/03-network-api.md).
+     * Play one library track, alone in the queue. To play an album or a playlist as a
+     * queue, use [ListPlayer] (two calls: [quickPlay], then [fillPlayingList]).
      */
     suspend fun playTrack(trackId: Long) {
         call(
             "avContent", "createPlayingListAndQuickPlay", "1.0",
             listOf(mapOf("uri" to "audio:track?id=$trackId", "listIndex" to 0, "listCount" to 1, "playbackControlMode" to "folder")),
         )
+    }
+
+    // ---------------------------------------------------------------- a list as the play queue
+    //
+    // Sony's app plays any list in two calls (research/notes/2026-12-02-album-queue-and-playlist-edit.md):
+    // a quick-play of the track to start with, which answers the new queue's id, then a
+    // createPlaylist that fills that queue with every track of the list. Use ListPlayer.
+
+    /**
+     * Start [trackId], the track at [listIndex] of a [listCount]-track list, in a new
+     * queue. Alone, the queue then holds that one track. Returns the queue's id.
+     */
+    suspend fun quickPlay(trackId: Long, listIndex: Int, listCount: Int): Long {
+        val r = write(
+            "createPlayingListAndQuickPlay",
+            listOf(mapOf("uri" to "audio:track?id=$trackId", "listIndex" to listIndex, "listCount" to listCount, "playbackControlMode" to "track")),
+            null,
+        )
+        val uri = r.objectOrEmpty().str("uri")
+        val id = Regex("[?&]id=(-?\\d+)").find(uri)?.groupValues?.get(1)?.toLongOrNull()
+        if (id == null || id == 0L) throw HapException("createPlayingListAndQuickPlay: no play queue in $r")
+        return id
+    }
+
+    /** Fill the queue [quickPlay] made with the whole list, the playing track included. */
+    suspend fun fillPlayingList(listId: Long, trackIds: List<Long>) {
+        write("createPlaylist", emptyList(), PlaylistEdits.fillQueue(listId, trackIds))
     }
 
     /** Valid pairs come from [soundSettings]: each setting lists its own choices. */
@@ -197,34 +256,45 @@ class HapClient(
 
     // ---------------------------------------------------------------- playlists (writes)
     //
-    // The recipe from the player's own HAP_app.html (docs/21-playlists-and-hap-list.md):
-    // a top-level `data` string next to `params`, and no x-hap-device-id. Use
-    // PlaylistWriter rather than these directly: it paces the writes.
+    // A top-level `data` string next to `params`, and no x-hap-device-id, as Sony's app
+    // sends them (docs/21-playlists-and-hap-list.md). Use PlaylistWriter rather than
+    // these directly: it reads the version and checks the list before an edit.
 
     /** A new, empty playlist; returns its id. */
     suspend fun createPlaylist(name: String): Long {
-        val r = call("avContent", "createPlaylist", "1.0", listOf(mapOf("name" to name)), data = "", sendClientId = false)
+        val r = write("createPlaylist", listOf(mapOf("name" to name)), "")
         val uri = r.objectOrEmpty().str("uri")
         if (uri.isEmpty()) throw HapPlaylistException("createPlaylist: no uri in $r")
         return parseListUri(uri).first
     }
 
-    /** Insert ONE track at [position]; returns the playlist's new version. */
-    suspend fun addToPlaylist(playlistId: Long, version: Int, trackId: Long, position: Int): Int {
-        val r = call(
-            "avContent", "updatePlaylist", "1.0",
-            listOf(mapOf("uri" to listUri(playlistId, version))),
-            data = "types=4&ids=$trackId&positions=$position",
-            sendClientId = false,
-        )
+    /**
+     * One `updatePlaylist` on user playlist [playlistId] at [version], with the edit in
+     * [data] (see [PlaylistEdits]). Returns the playlist's new version.
+     *
+     * @throws HapPlaylistChangedException when the player refuses with `[1, "Any"]`:
+     *   [version] is no longer the current one. Read the playlist again; never resend.
+     */
+    suspend fun editPlaylist(playlistId: Long, version: Int, data: String): Int {
+        if (playlistId < 1) throw HapPlaylistException("the player's automatic playlists cannot be edited")
+        val r = try {
+            write("updatePlaylist", listOf(mapOf("uri" to listUri(playlistId, version))), data)
+        } catch (e: HapMethodException) {
+            if (e.code == 1) throw HapPlaylistChangedException("the playlist changed on the player (version $version is out of date)", e)
+            throw e
+        }
         val uri = r.objectOrEmpty().str("uri")
         if (uri.isEmpty()) throw HapPlaylistException("updatePlaylist: no uri in $r")
         return parseListUri(uri).second
     }
 
+    /** Append [trackIds] in ONE call (one type 4 for all of them); returns the new version. */
+    suspend fun appendToPlaylist(playlistId: Long, version: Int, trackIds: List<Long>): Int =
+        editPlaylist(playlistId, version, PlaylistEdits.append(trackIds))
+
     suspend fun deletePlaylist(playlistId: Long) {
-        if (playlistId < 0) throw HapPlaylistException("the player's automatic playlists cannot be deleted")
-        call("avContent", "deletePlaylist", "1.0", listOf(mapOf("uri" to listUri(playlistId, 0))), sendClientId = false)
+        if (playlistId < 1) throw HapPlaylistException("the player's automatic playlists cannot be deleted")
+        write("deletePlaylist", listOf(mapOf("uri" to listUri(playlistId, 0))), null)
     }
 }
 

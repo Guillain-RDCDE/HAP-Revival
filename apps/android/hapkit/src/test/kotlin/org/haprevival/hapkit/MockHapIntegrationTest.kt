@@ -71,6 +71,8 @@ class MockHapIntegrationTest {
         val hap = z1()
         assertEquals("HAP-Z1ES", hap.identify().model)
         assertEquals("active", hap.client.powerStatus())
+        // Other tests leave the mock's queue as they please: start from a known one.
+        hap.queue.playTracks(hap.library.tracks().items.map { it.id })
         val before = hap.client.nowPlaying()
         assertTrue(before.title.isNotEmpty())
         assertNotNull(before.format)
@@ -121,7 +123,7 @@ class MockHapIntegrationTest {
     @Test
     fun `create, fill, read back and delete a playlist`() = runBlocking {
         val hap = z1()
-        val writer = PlaylistWriter(hap.client, hap.library, pauseMs = 20)
+        val writer = hap.playlists
         val ids = hap.library.tracks().items.map { it.id }
         assertTrue(ids.size >= 2)
         val pid = writer.write("Android test", ids)
@@ -131,6 +133,51 @@ class MockHapIntegrationTest {
         assertEquals(ids + ids.take(1), hap.library.playlistTracks(pid).items.map { it.id })
         writer.delete(pid)
         assertTrue(hap.library.playlists(refresh = true).items.none { it.id == pid })
+    }
+
+    @Test
+    fun `a playlist plays as a queue, and its tracks can be removed and moved`() = runBlocking {
+        val hap = z1()
+        val ids = hap.library.tracks().items.map { it.id }
+        assertTrue(ids.size >= 3)
+        val pid = hap.playlists.write("Queue test", ids)
+        try {
+            val played = hap.queue.playPlaylist(pid, startTrackId = ids[1])
+            assertEquals(PlayedList(played.listId, ids.size, 1), played)
+            var np = hap.client.nowPlaying()
+            assertEquals(ids[1], np.trackId)
+            assertEquals(1 to ids.size, np.listIndex to np.listCount)
+            hap.client.next()
+            np = hap.client.nowPlaying()
+            assertEquals(ids[2], np.trackId)
+            assertEquals(2, np.listIndex)
+            hap.client.previous()
+            assertEquals(ids[1], hap.client.nowPlaying().trackId)
+
+            val v0 = hap.library.playlist(pid)!!.version
+            hap.playlists.move(pid, 0, ids.size - 1, expectedTrackId = ids[0])
+            assertEquals(ids.drop(1) + ids[0], hap.library.playlistTracks(pid).items.map { it.id })
+            hap.playlists.remove(pid, ids.size - 1, expectedTrackId = ids[0])
+            assertEquals(ids.drop(1), hap.library.playlistTracks(pid).items.map { it.id })
+            assertEquals(v0 + 2, hap.library.playlist(pid)!!.version)
+            // A version that is out of date is refused by the player and changes nothing.
+            assertTrue(runCatching { hap.client.editPlaylist(pid, v0, PlaylistEdits.remove(0)) }.exceptionOrNull() is HapPlaylistChangedException)
+            assertEquals(ids.drop(1), hap.library.playlistTracks(pid).items.map { it.id })
+        } finally {
+            hap.playlists.delete(pid)
+        }
+    }
+
+    @Test
+    fun `an album plays as a queue in track order`() = runBlocking {
+        val hap = z1()
+        val album = hap.library.albums().items.first()
+        val ids = hap.queue.albumTrackIds(album.id)
+        val played = hap.queue.playAlbum(album.id)
+        assertEquals(ids.size, played.count)
+        val np = hap.client.nowPlaying()
+        assertEquals(ids.first(), np.trackId)
+        assertEquals(0 to ids.size, np.listIndex to np.listCount)
     }
 
     @Test
