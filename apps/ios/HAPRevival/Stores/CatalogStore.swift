@@ -32,6 +32,7 @@ final class CatalogStore {
     enum Sync: Equatable {
         case idle
         case checking
+        case waitingForFile
         case downloading(received: Int64, total: Int64)
         case indexing
         case done
@@ -39,13 +40,13 @@ final class CatalogStore {
     }
 
     private(set) var artists: [Artist] = [] { didSet { artistIndexDirty = true } }
-    private(set) var albums: [Album] = [] { didSet { albumIndexDirty = true } }
+    private(set) var albums: [Album] = [] { didSet { albumIndexDirty = true; mostPlayedByArtistDirty = true } }
     private(set) var playlists: [Playlist] = []
     private(set) var tracks: [Track] = []  // REST fallback's optional full index only
     private(set) var favorites: [Track] = []
     private(set) var newlyAdded: [Track] = []
     private(set) var recentlyPlayed: [Track] = []
-    private(set) var mostPlayed: [Track] = []
+    private(set) var mostPlayed: [Track] = [] { didSet { mostPlayedByArtistDirty = true } }
 
     private(set) var artistsPhase: Phase = .idle
     private(set) var albumsPhase: Phase = .idle
@@ -102,9 +103,13 @@ final class CatalogStore {
                 Perf.mark("catalog.copyOpened albums=\(self.albums.count) artists=\(self.artists.count)")
             } else {
                 self.isFirstRun = true
+                self.sync = .checking
             }
-            await self.refreshAutoLists()
+            // The database first: on the real player a cold contentdb request
+            // (the automatic lists) can take 20–57 s each, and the download
+            // used to wait behind three of them.
             await self.syncDatabase()
+            await self.refreshAutoLists()
             if self.source != .database {
                 await self.startRESTFallback()
             }
@@ -210,6 +215,8 @@ final class CatalogStore {
         switch stage {
         case .checking:
             if case .downloading = sync {} else { sync = .checking }
+        case .waitingForFile:
+            sync = .waitingForFile
         case .downloading(let r, let t):
             if r == 0 { Perf.mark("catalog.download.start") }
             sync = .downloading(received: r, total: t)
@@ -599,6 +606,48 @@ final class CatalogStore {
     var mostPlayedAlbums: [Album] { albums(from: mostPlayed) }
 
     var userPlaylists: [Playlist] { playlists.filter { !$0.isAutomatic } }
+
+    // MARK: Pictures for things the player has no picture for
+
+    @ObservationIgnored private var mosaicCache: [Int: [Album]] = [:]
+    private var mosaicVersion = 0
+
+    /// The first four albums of a playlist (fewer if it has fewer), for its mosaic.
+    func mosaic(for playlist: Playlist) -> [Album] {
+        _ = mosaicVersion
+        return mosaicCache[playlist.id] ?? []
+    }
+
+    func loadMosaic(for playlist: Playlist) async {
+        guard mosaicCache[playlist.id] == nil else { return }
+        var tracks: [Track] = restTracks[playlist.id] ?? []
+        if tracks.isEmpty, playlist.id > 0, let reader {
+            tracks = (try? await reader.tracks(playlistID: playlist.id)) ?? []
+        }
+        let picked = Array(albums(from: tracks).filter { $0.imageURL != nil || album(id: $0.id) != nil }.prefix(4))
+        guard !picked.isEmpty else { return }  // ask again later (the automatic lists may not be read yet)
+        mosaicCache[playlist.id] = picked
+        mosaicVersion += 1
+    }
+
+    /// The album that stands for an artist: their most played one, else their first.
+    func artistCoverAlbum(_ artist: Artist) -> Album? {
+        rebuildAlbumIndex()
+        if mostPlayedByArtistDirty {
+            mostPlayedByArtistDirty = false
+            var map: [Int: Album] = [:]
+            for t in mostPlayed {
+                guard let aid = t.artistID, map[aid] == nil, let albumID = t.albumID else { continue }
+                map[aid] = _albumByID[albumID] ?? t.albumStub
+            }
+            _mostPlayedByArtist = map
+        }
+        _ = mostPlayed
+        return _mostPlayedByArtist[artist.id] ?? coverAlbum(forArtist: artist.name)
+    }
+
+    @ObservationIgnored private var mostPlayedByArtistDirty = true
+    @ObservationIgnored private var _mostPlayedByArtist: [Int: Album] = [:]
 
     func coverAlbum(forArtist name: String) -> Album? {
         rebuildAlbumIndex()

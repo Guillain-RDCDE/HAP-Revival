@@ -247,9 +247,8 @@ struct CategoryTile: View {
                     .lineLimit(2)
                 Image(systemName: symbol)
                     .font(.system(size: 44, weight: .bold))
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(Theme.ember.opacity(0.55))
                     .rotationEffect(.degrees(22))
-                    .shadow(color: .black.opacity(0.25), radius: 6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .offset(x: 10, y: 6)
             }

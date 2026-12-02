@@ -76,26 +76,29 @@ struct ArtistCircle: View {
     }
 }
 
-/// The player has no artist pictures: show one of the artist's covers, else initials.
+/// The player keeps no artist pictures, and none are invented: an artist is
+/// shown by the cover of their most played album (else their first), cropped
+/// round, or by a quiet monogram in the theme's colours.
 struct ArtistAvatar: View {
     let artist: Artist
     @Environment(CatalogStore.self) private var catalog
 
     var body: some View {
-        let album = catalog.coverAlbum(forArtist: artist.name)
+        let album = catalog.artistCoverAlbum(artist)
         ZStack {
             if let album {
                 CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: artist.name, cornerRadius: 0, size: .grid)
             } else {
-                Theme.gradient(for: artist.name)
+                Theme.tile
                 Text(initials)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.text.opacity(0.9))
+                    .font(.system(size: 30, weight: .semibold, design: .serif))
+                    .foregroundStyle(Theme.ember)
                     .minimumScaleFactor(0.4)
-                    .padding(8)
+                    .padding(10)
             }
         }
         .clipShape(Circle())
+        .overlay(Circle().strokeBorder(Theme.hairline))
     }
 
     private var initials: String {
@@ -104,24 +107,42 @@ struct ArtistAvatar: View {
     }
 }
 
-/// Playlists have no art on the player: a gradient tile with an icon.
+/// A playlist shows its music: the covers of its first four albums in a 2×2
+/// mosaic, as streaming apps do; one cover if it spans fewer albums; a sober
+/// tile with its symbol when it has none.
 struct PlaylistTile: View {
     let playlist: Playlist
     var cornerRadius: CGFloat = 6
+    @Environment(CatalogStore.self) private var catalog
 
     var body: some View {
+        let albums = catalog.mosaic(for: playlist)
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
-                ZStack {
-                    Theme.gradient(for: playlist.name + String(playlist.id))
-                    Image(systemName: icon)
-                        .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .shadow(color: .black.opacity(0.2), radius: 4)
+                if albums.count >= 4 {
+                    Grid(horizontalSpacing: 1, verticalSpacing: 1) {
+                        GridRow { cover(albums[0]); cover(albums[1]) }
+                        GridRow { cover(albums[2]); cover(albums[3]) }
+                    }
+                } else if let first = albums.first {
+                    cover(first)
+                } else {
+                    ZStack {
+                        Theme.tile
+                        Image(systemName: icon)
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(Theme.ember)
+                    }
                 }
             }
+            .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .task(id: playlist.id) { await catalog.loadMosaic(for: playlist) }
+    }
+
+    private func cover(_ album: Album) -> some View {
+        CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, cornerRadius: 0, size: .row)
     }
 
     var icon: String {

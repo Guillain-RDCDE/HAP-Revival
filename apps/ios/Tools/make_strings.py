@@ -98,6 +98,8 @@ OWN = {
     # now playing
     "np.nothing": ["Not playing", "Rien en lecture", "Keine Wiedergabe", "Nada en reproducción", "Nessuna riproduzione", "再生していません"],
     "np.nowPlaying": ["Now playing", "En lecture", "Läuft gerade", "Sonando ahora", "In riproduzione", "再生中"],
+    "np.lastPlayed": ["Last played", "Dernière écoute", "Zuletzt gespielt", "Última escucha", "Ultimo ascolto", "最後に再生"],
+    "catalog.checking": ["Checking the player for changes…", "Recherche de changements sur le lecteur…", "Änderungen auf dem Player werden gesucht …", "Buscando cambios en el reproductor…", "Ricerca di modifiche sul lettore…", "プレーヤーの変更を確認中…"],
     "np.paused": ["Paused", "En pause", "Pausiert", "En pausa", "In pausa", "一時停止中"],
     "np.playingFrom": ["Playing from", "Lecture depuis", "Wiedergabe von", "Reproduciendo desde", "In riproduzione da", "再生元"],
     "np.readingLibrary": ["Reading your library…", "Lecture de votre bibliothèque…", "Mediathek wird gelesen …", "Leyendo tu biblioteca…", "Lettura della libreria…", "ライブラリを読み込み中…"],
@@ -264,18 +266,18 @@ NEW = {
     "language.system": ["iPhone language", "Langue de l'iPhone", "iPhone-Sprache", "Idioma del iPhone", "Lingua dell'iPhone", "iPhoneの言語"],
     "language.restart": ["The new language applies the next time HAP Revival opens.", "La nouvelle langue s'applique à la prochaine ouverture de HAP Revival.", "Die neue Sprache gilt ab dem nächsten Start von HAP Revival.", "El nuevo idioma se aplicará la próxima vez que abra HAP Revival.", "La nuova lingua si applica alla prossima apertura di HAP Revival.", "新しい言語は、次にHAP Revivalを開いたときに反映されます。"],
     "discovery.title": ["Getting to know your library", "Découverte de votre bibliothèque", "Ihre Musiksammlung wird eingelesen", "Conociendo su biblioteca", "Scoperta della tua libreria", "ライブラリを読み込んでいます"],
-    "discovery.asking": ["Asking the player for its library…", "Demande de la bibliothèque à la platine…", "Sammlung wird beim Player angefragt …", "Pidiendo la biblioteca al reproductor…", "Richiesta della libreria al lettore…", "プレーヤーにライブラリを問い合わせ中…"],
-    "discovery.indexing": ["Arranging albums and artists…", "Classement des albums et des artistes…", "Alben und Interpreten werden geordnet …", "Ordenando álbumes y artistas…", "Ordinamento di album e artisti…", "アルバムとアーティストを整理中…"],
+    "discovery.indexing": ["Preparing…", "Préparation…", "Vorbereitung …", "Preparando…", "Preparazione…", "準備中…"],
     "discovery.failed": ["The library could not be read", "La bibliothèque n'a pas pu être lue", "Die Sammlung konnte nicht gelesen werden", "No se pudo leer la biblioteca", "Impossibile leggere la libreria", "ライブラリを読み込めませんでした"],
     "discovery.ready": ["Everything opens instantly from now on.", "Tout s'ouvre désormais instantanément.", "Ab jetzt öffnet sich alles sofort.", "A partir de ahora, todo se abre al instante.", "D'ora in poi tutto si apre all'istante.", "これからは、すべてがすぐに開きます。"],
-    "discovery.usable": ["A single download, about 15 seconds. You can play and browse meanwhile.", "Un seul téléchargement, environ 15 secondes. Vous pouvez écouter et parcourir pendant ce temps.", "Ein einziger Download, etwa 15 Sekunden. Sie können währenddessen hören und stöbern.", "Una sola descarga, unos 15 segundos. Mientras tanto puede escuchar y explorar.", "Un solo download, circa 15 secondi. Nel frattempo puoi ascoltare e sfogliare.", "1回のダウンロードで約15秒。その間も再生や閲覧ができます。"],
+    "discovery.usable": ["You can play and browse meanwhile.", "Vous pouvez écouter et parcourir pendant ce temps.", "Sie können währenddessen hören und stöbern.", "Mientras tanto puede escuchar y explorar.", "Nel frattempo puoi ascoltare e sfogliare.", "その間も再生や閲覧ができます。"],
+    "discovery.connecting": ["Connecting to the player…", "Connexion au lecteur…", "Verbindung zum Player …", "Conectando con el reproductor…", "Connessione al lettore…", "プレーヤーに接続中…"],
+    "discovery.preparing": ["The player is preparing your library…", "Le lecteur prépare votre bibliothèque…", "Der Player bereitet Ihre Sammlung vor …", "El reproductor está preparando su biblioteca…", "Il lettore sta preparando la tua libreria…", "プレーヤーがライブラリを準備しています…"],
     "catalog.footer.database": ["The player's own library database, kept on this iPhone and updated with its latest changes.", "La base de bibliothèque de la platine, conservée sur cet iPhone et mise à jour avec ses dernières modifications.", "Die Bibliotheksdatenbank des Players, auf diesem iPhone gespeichert und mit seinen letzten Änderungen aktualisiert.", "La base de datos de la biblioteca del reproductor, guardada en este iPhone y actualizada con sus últimos cambios.", "Il database della libreria del lettore, conservato su questo iPhone e aggiornato con le ultime modifiche.", "プレーヤーのライブラリデータベースをこのiPhoneに保存し、最新の変更を反映しています。"],
     "home.mostPlayed": ["Most Played", "Les plus écoutés", "Meistgespielt", "Lo más escuchado", "I più ascoltati", "よく再生した曲"],
 }
 
 NEW_FORMATS = {
-    "discovery.percent %lld": ["%lld %% received", "%lld %% reçus", "%lld %% empfangen", "%lld %% recibido", "%lld %% ricevuto", "%lld%% 受信済み"],
-    "discovery.secondsLeft %lld": ["about %lld s left", "encore %lld s environ", "noch etwa %lld s", "quedan unos %lld s", "circa %lld s rimanenti", "残り約%lld秒"],
+    "discovery.percent %lld": ["Downloading · %lld %%", "Téléchargement · %lld %%", "Download · %lld %%", "Descargando · %lld %%", "Download · %lld %%", "ダウンロード中・%lld%%"],
     "discovery.done %lld %lld %lld": ["%1$lld albums · %2$lld artists · %3$lld tracks", "%1$lld albums · %2$lld artistes · %3$lld pistes", "%1$lld Alben · %2$lld Interpreten · %3$lld Titel", "%1$lld álbumes · %2$lld artistas · %3$lld pistas", "%1$lld album · %2$lld artisti · %3$lld tracce", "%1$lldアルバム・%2$lldアーティスト・%3$lld曲"],
 }
 

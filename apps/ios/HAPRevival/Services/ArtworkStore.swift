@@ -130,7 +130,7 @@ struct CoverArt: View {
                             if thumb == nil {
                                 Image(systemName: symbol)
                                     .font(.system(size: 28, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.55))
+                                    .foregroundStyle(Theme.ember.opacity(0.7))
                             }
                         }
                 }

@@ -62,6 +62,28 @@ struct AppTests {
         #expect(catalog.search("so what").tracks.map(\.id) == [9])
     }
 
+    @Test func aTrackThatStoppedMovingIsNotPlaying() {
+        let t0 = Date()
+        let playing = NowPlaying(state: .playing, title: "Voyage, voyage", uri: "audio:track?id=7", positionSec: 120, durationSec: 260)
+        let earlier = PlayerStore.Reading(np: playing, raw: .playing, at: t0)
+        // Same position 10 s later: the player says PLAYING, but nothing moves.
+        #expect(PlayerStore.realState(playing, previous: earlier, power: "active", now: t0.addingTimeInterval(10)).state == .stopped)
+        // Moving: playing.
+        var later = playing
+        later.positionSec = 130
+        #expect(PlayerStore.realState(later, previous: earlier, power: "active", now: t0.addingTimeInterval(10)).state == .playing)
+        // At the end of the track, or in standby: stopped.
+        var ended = playing
+        ended.positionSec = 260
+        #expect(PlayerStore.realState(ended, previous: nil, power: "active").state == .stopped)
+        #expect(PlayerStore.realState(playing, previous: nil, power: "standby").state == .stopped)
+        // Too soon to tell: trusted.
+        #expect(PlayerStore.realState(playing, previous: earlier, power: "active", now: t0.addingTimeInterval(2)).state == .playing)
+        // A stream without a library id or duration is never second-guessed.
+        let radio = NowPlaying(state: .playing, title: "FIP", uri: "netradio:x", positionSec: 0, durationSec: 0)
+        #expect(PlayerStore.realState(radio, previous: .init(np: radio, raw: .playing, at: t0), power: "active", now: t0.addingTimeInterval(30)).state == .playing)
+    }
+
     @Test func durations() {
         #expect(Format.duration(0) == "0:00")
         #expect(Format.duration(61.9) == "1:01")

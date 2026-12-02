@@ -20,7 +20,7 @@ struct MiniPlayerBar: View {
                 .frame(width: style == .accessory ? 32 : 40, height: style == .accessory ? 32 : 40)
                 .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
             VStack(alignment: .leading, spacing: 1) {
-                Text(np.hasContent ? np.title : String(localized: "np.nothing"))
+                Text(player.isFresh && !np.title.isEmpty ? np.title : String(localized: "np.nothing"))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Group {
@@ -29,7 +29,9 @@ struct MiniPlayerBar: View {
                     } else if case .unreachable = model.state {
                         Text("conn.unreachable.short")
                     } else {
-                        Text(np.hasContent ? np.artist : model.systemInfo?.model ?? "HAP")
+                        Text(player.isFresh && !np.title.isEmpty
+                             ? (np.state.isActive ? np.artist : String(localized: "np.lastPlayed") + " · " + np.artist)
+                             : model.systemInfo?.model ?? "HAP")
                     }
                 }
                 .font(.system(size: 12))

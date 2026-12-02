@@ -12,7 +12,8 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
-                if player.nowPlaying.hasContent {
+                // Only once the player has answered since launch or since the app came back.
+                if player.isFresh && !player.nowPlaying.title.isEmpty {
                     NowPlayingHero()
                         .padding(.horizontal, 16)
                 }
@@ -151,8 +152,8 @@ struct HomeView: View {
                 NavigationLink(value: item.2) {
                     HStack(spacing: 10) {
                         ZStack {
-                            Theme.gradient(for: "\(item.1)")
-                            Image(systemName: item.1).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
+                            Theme.tile
+                            Image(systemName: item.1).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ember)
                         }
                         .frame(width: 48, height: 48)
                         Text(item.0)
@@ -239,7 +240,7 @@ struct NowPlayingHero: View {
 
     var body: some View {
         let np = player.nowPlaying
-        let tint = Theme.color(np.background) ?? Theme.elevated
+        let tint = (np.state.isActive ? Theme.color(np.background) : nil) ?? Theme.elevated
         Button {
             model.showNowPlaying = true
         } label: {
@@ -249,8 +250,13 @@ struct NowPlayingHero: View {
                     .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        EqualizerBars(playing: player.isPlaying, color: .white)
-                        Text(player.isPlaying ? "np.nowPlaying" : "np.paused")
+                        if player.isPlaying {
+                            EqualizerBars(playing: true, color: .white)
+                        } else {
+                            Image(systemName: np.state == .paused ? "pause.fill" : "clock.arrow.circlepath")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        Text(player.isPlaying ? "np.nowPlaying" : np.state == .paused ? "np.paused" : "np.lastPlayed")
                             .font(.system(size: 11, weight: .bold))
                             .textCase(.uppercase)
                             .tracking(1)
@@ -267,14 +273,16 @@ struct NowPlayingHero: View {
                 }
                 .foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button { player.togglePlayPause() } label: {
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 44))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.black, .white)
-                        .contentTransition(.symbolEffect(.replace))
+                if np.state.isActive {
+                    Button { player.togglePlayPause() } label: {
+                        Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 44))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.black, .white)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .accessibilityLabel(Text(player.isPlaying ? "np.pause" : "np.play"))
                 }
-                .accessibilityLabel(Text(player.isPlaying ? "np.pause" : "np.play"))
             }
             .padding(14)
             .background {

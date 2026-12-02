@@ -601,6 +601,46 @@
         }
       }
     },
+    "catalog.checking": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the player for changes…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de changements sur le lecteur…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen auf dem Player werden gesucht …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando cambios en el reproductor…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricerca di modifiche sul lettore…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーの変更を確認中…"
+          }
+        }
+      }
+    },
     "catalog.failedShort": {
       "localizations": {
         "en": {
@@ -2507,42 +2547,42 @@
         }
       }
     },
-    "discovery.asking": {
+    "discovery.connecting": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Asking the player for its library…"
+            "value": "Connecting to the player…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demande de la bibliothèque à la platine…"
+            "value": "Connexion au lecteur…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sammlung wird beim Player angefragt …"
+            "value": "Verbindung zum Player …"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pidiendo la biblioteca al reproductor…"
+            "value": "Conectando con el reproductor…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Richiesta della libreria al lettore…"
+            "value": "Connessione al lettore…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレーヤーにライブラリを問い合わせ中…"
+            "value": "プレーヤーに接続中…"
           }
         }
       }
@@ -2632,37 +2672,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arranging albums and artists…"
+            "value": "Preparing…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Classement des albums et des artistes…"
+            "value": "Préparation…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alben und Interpreten werden geordnet …"
+            "value": "Vorbereitung …"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ordenando álbumes y artistas…"
+            "value": "Preparando…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ordinamento di album e artisti…"
+            "value": "Preparazione…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アルバムとアーティストを整理中…"
+            "value": "準備中…"
           }
         }
       }
@@ -2672,37 +2712,77 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %% received"
+            "value": "Downloading · %lld %%"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %% reçus"
+            "value": "Téléchargement · %lld %%"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %% empfangen"
+            "value": "Download · %lld %%"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %% recibido"
+            "value": "Descargando · %lld %%"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %% ricevuto"
+            "value": "Download · %lld %%"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld%% 受信済み"
+            "value": "ダウンロード中・%lld%%"
+          }
+        }
+      }
+    },
+    "discovery.preparing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The player is preparing your library…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le lecteur prépare votre bibliothèque…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Player bereitet Ihre Sammlung vor …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El reproductor está preparando su biblioteca…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il lettore sta preparando la tua libreria…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーがライブラリを準備しています…"
           }
         }
       }
@@ -2743,46 +2823,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "これからは、すべてがすぐに開きます。"
-          }
-        }
-      }
-    },
-    "discovery.secondsLeft %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "about %lld s left"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "encore %lld s environ"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "noch etwa %lld s"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "quedan unos %lld s"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "circa %lld s rimanenti"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "残り約%lld秒"
           }
         }
       }
@@ -2832,37 +2872,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A single download, about 15 seconds. You can play and browse meanwhile."
+            "value": "You can play and browse meanwhile."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un seul téléchargement, environ 15 secondes. Vous pouvez écouter et parcourir pendant ce temps."
+            "value": "Vous pouvez écouter et parcourir pendant ce temps."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein einziger Download, etwa 15 Sekunden. Sie können währenddessen hören und stöbern."
+            "value": "Sie können währenddessen hören und stöbern."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una sola descarga, unos 15 segundos. Mientras tanto puede escuchar y explorar."
+            "value": "Mientras tanto puede escuchar y explorar."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un solo download, circa 15 secondi. Nel frattempo puoi ascoltare e sfogliare."
+            "value": "Nel frattempo puoi ascoltare e sfogliare."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1回のダウンロードで約15秒。その間も再生や閲覧ができます。"
+            "value": "その間も再生や閲覧ができます。"
           }
         }
       }
@@ -4849,6 +4889,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "ハイレゾ"
+          }
+        }
+      }
+    },
+    "np.lastPlayed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last played"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière écoute"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt gespielt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última escucha"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimo ascolto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に再生"
           }
         }
       }

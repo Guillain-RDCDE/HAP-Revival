@@ -47,6 +47,12 @@ struct Palette: Hashable, Sendable {
     /// Text and icons drawn on the accent (play buttons).
     var onAccent: RGB
     var isLight = false
+
+    /// Quick-access tiles and placeholders: the raised surface with a breath of
+    /// the accent — never a rainbow.
+    var tile: RGB { elevated.mixed(with: accent, by: isLight ? 0.10 : 0.12) }
+    /// A second, quieter tile shade, so neighbouring placeholders differ a little.
+    var tileAlt: RGB { surface.mixed(with: accent, by: isLight ? 0.06 : 0.07) }
 }
 
 /// The ready-made themes (Settings › Appearance).
@@ -171,20 +177,21 @@ enum Theme {
         LinearGradient(colors: [ember, amber], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
-    /// A stable, pleasant gradient for things without artwork (playlists, artists without albums).
-    nonisolated static func gradient(for seed: String) -> LinearGradient {
-        let palettes: [[Color]] = [
-            [Color(red: 0.95, green: 0.42, blue: 0.27), Color(red: 0.55, green: 0.16, blue: 0.36)],
-            [Color(red: 0.27, green: 0.52, blue: 0.95), Color(red: 0.16, green: 0.20, blue: 0.48)],
-            [Color(red: 0.99, green: 0.72, blue: 0.30), Color(red: 0.80, green: 0.30, blue: 0.20)],
-            [Color(red: 0.36, green: 0.80, blue: 0.70), Color(red: 0.10, green: 0.34, blue: 0.40)],
-            [Color(red: 0.70, green: 0.45, blue: 0.95), Color(red: 0.25, green: 0.15, blue: 0.50)],
-            [Color(red: 0.95, green: 0.45, blue: 0.62), Color(red: 0.40, green: 0.12, blue: 0.30)],
-        ]
+    static var tile: Color { palette.tile.color }
+
+    /// A sober placeholder for things without artwork, in the theme's own
+    /// colours: the raised surface lit by a breath of the accent, varied a
+    /// little by `seed` so a row of them is not identical.
+    static func gradient(for seed: String) -> LinearGradient {
         var hash: UInt64 = 1469598103934665603
         for b in seed.utf8 { hash = (hash ^ UInt64(b)) &* 1099511628211 }
-        let p = palettes[Int(hash % UInt64(palettes.count))]
-        return LinearGradient(colors: p, startPoint: .topLeading, endPoint: .bottomTrailing)
+        let p = palette
+        let lift = Double(hash % 5) * 0.025
+        let top = p.tile.mixed(with: p.accent, by: lift).color
+        let bottom = p.tileAlt.color
+        let corner: [(UnitPoint, UnitPoint)] = [(.topLeading, .bottomTrailing), (.top, .bottom), (.topTrailing, .bottomLeading)]
+        let c = corner[Int((hash >> 8) % 3)]
+        return LinearGradient(colors: [top, bottom], startPoint: c.0, endPoint: c.1)
     }
 
     nonisolated static func color(_ rgba: RGBA?) -> Color? {

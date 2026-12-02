@@ -34,6 +34,8 @@ public actor PlayerDatabase {
 
     public enum Stage: Sendable, Equatable {
         case checking
+        /// The player said "all" and is producing the file: no byte yet.
+        case waitingForFile
         case downloading(received: Int64, total: Int64)
         case applyingChanges
         case indexing
@@ -143,7 +145,7 @@ public actor PlayerDatabase {
     private func call(_ method: String, serial: String, version: Int) async throws -> JSON {
         let uri = Self.databaseURI(udn: await deviceUDN(), serial: serial, version: version)
         return try await connection.rpc(
-            "database", method, version: "1.0", params: [["uri": .string(uri)]], priority: .background,
+            "database", method, version: "1.0", params: [["uri": .string(uri)]], priority: .normal,
             sendClientID: false, timeout: 30)
     }
 
@@ -229,7 +231,7 @@ public actor PlayerDatabase {
         var total: Int64?
         var validator: String?
         var restarts = 0
-        progress(.downloading(received: 0, total: 0))
+        progress(.waitingForFile)
         while total == nil || offset < total! {
             try Task.checkCancellation()
             var headers = ["Range": "bytes=\(offset)-\(offset + Int64(chunkSize) - 1)"]

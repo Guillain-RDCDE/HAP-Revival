@@ -107,6 +107,13 @@ struct ThemeTests {
                 #expect(ratio >= 4.5, "\(name): \(label) on \(bgName) is \(String(format: "%.2f", ratio)):1")
             }
         }
+        // Quick-access tiles and placeholders: their title in the text colour, their symbol in the accent.
+        for (label, tile) in [("tile", p.tile), ("tileAlt", p.tileAlt)] {
+            let text = p.text.contrast(with: tile)
+            #expect(text >= 4.5, "\(name): text on \(label) is \(String(format: "%.2f", text)):1")
+            let symbol = p.accent.contrast(with: tile)
+            #expect(symbol >= 3.0, "\(name): accent symbol on \(label) is \(String(format: "%.2f", symbol)):1")
+        }
         for (label, accent) in [("accent", p.accent), ("accent2", p.accent2)] {
             let ratio = p.onAccent.contrast(with: accent)
             #expect(ratio >= 4.5, "\(name): text on \(label) is \(String(format: "%.2f", ratio)):1")

@@ -43,6 +43,8 @@ final class PlayerStore {
     func start(client: HAPClient, usePush: Bool = true) {
         stop()
         self.client = client
+        isFresh = false
+        lastReading = nil
         pollTask = Task { [weak self] in await self?.pollLoop() }
         if usePush {
             let events = push.start(client: client)
@@ -82,7 +84,16 @@ final class PlayerStore {
         refreshRequested = true
         defer { refreshRequested = false }
         do {
-            let np = try await client.nowPlaying()
+            let raw = try await client.nowPlaying()
+            let np = Self.realState(raw, previous: lastReading, power: power)
+            // Remember when the position last moved (or the track changed), so a
+            // frozen position shows up once readings 4 s apart agree.
+            if let last = lastReading, last.np.uri == raw.uri, abs(last.np.positionSec - raw.positionSec) < 0.01 {
+                // unchanged: keep the older reading
+            } else {
+                lastReading = Reading(np: raw, raw: raw.state, at: Date())
+            }
+            isFresh = true
             if let e = expected, Date() < e.until {
                 let trackOK = e.trackID == nil || np.trackID == e.trackID
                 let stateOK = e.state == nil || np.state == e.state
@@ -94,6 +105,46 @@ final class PlayerStore {
         } catch {
             lastError = UserFacingError(error)
         }
+    }
+
+    /// True once a reading has come in since launch or since the app came back
+    /// to the front: before that, nothing claims the player is playing.
+    private(set) var isFresh = false
+
+    struct Reading {
+        var np: NowPlaying
+        var raw: PlaybackState
+        var at: Date
+    }
+
+    private var lastReading: Reading?
+
+    /// The player's state as it really is. A Z1ES can go on answering
+    /// "PLAYING" for a track that ended long ago (seen 2026-12-02: the card
+    /// said "now playing" with nothing playing). So "playing" also needs the
+    /// position to move: a frozen position between two readings at least 4 s
+    /// apart, a position at the end of the track, or a player in standby
+    /// means stopped.
+    static func realState(_ np: NowPlaying, previous: Reading?, power: String, now: Date = Date()) -> NowPlaying {
+        guard np.state == .playing else { return np }
+        var out = np
+        if power == "standby" {
+            out.state = .stopped
+        } else if np.durationSec > 0 && np.positionSec >= np.durationSec - 0.5 {
+            out.state = .stopped
+        } else if np.isLibraryTrack, np.durationSec > 0, let p = previous, p.np.uri == np.uri,
+                  now.timeIntervalSince(p.at) >= 4, abs(p.np.positionSec - np.positionSec) < 0.01 {
+            out.state = .stopped
+        }
+        return out
+    }
+
+    /// The app came back to the front: nothing shown as playing until the
+    /// player has answered.
+    func becameActive() async {
+        isFresh = false
+        await refresh()
+        if let client, let p = try? await client.powerStatus() { power = p }
     }
 
     func refreshSettings() async {

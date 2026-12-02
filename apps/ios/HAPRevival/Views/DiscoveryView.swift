@@ -21,6 +21,7 @@ struct LibraryDiscoveryCard: View {
                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(Theme.ember)
                     .contentTransition(.numericText())
+                .animation(.easeInOut, value: stageLine)
                 Text(detailLine)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondaryText)
@@ -37,25 +38,27 @@ struct LibraryDiscoveryCard: View {
 
     private var fraction: Double {
         switch catalog.sync {
-        case .downloading(let r, let t): return t > 0 ? min(1, Double(r) / Double(t)) * 0.92 : 0.02
+        case .downloading(let r, let t): return t > 0 ? min(1, Double(r) / Double(t)) * 0.92 : 0
         case .indexing: return 0.96
         case .done: return 1
-        default: return 0.02
+        default: return 0
         }
     }
 
+    /// The record turns in every phase but the last two: never a still screen.
     private var spinning: Bool {
         switch catalog.sync {
-        case .checking, .downloading, .indexing: return true
-        default: return false
+        case .done, .failed: return false
+        default: return true
         }
     }
 
     private var stageLine: String {
         switch catalog.sync {
-        case .idle, .checking: return String(localized: "discovery.asking")
+        case .idle, .checking: return String(localized: "discovery.connecting")
+        case .waitingForFile: return String(localized: "discovery.preparing")
         case .downloading(let r, let t):
-            guard t > 0 else { return String(localized: "discovery.asking") }
+            guard t > 0 else { return String(localized: "discovery.preparing") }
             let pct = Int((Double(r) / Double(t) * 100).rounded(.down))
             return String(localized: "discovery.percent \(pct)")
         case .indexing: return String(localized: "discovery.indexing")
@@ -66,17 +69,13 @@ struct LibraryDiscoveryCard: View {
         }
     }
 
+    /// Bytes when there are some; never a duration (the player's own wait
+    /// before the first byte cannot be predicted).
     private var detailLine: String {
         switch catalog.sync {
         case .downloading(let r, let t) where t > 0:
-            let bytes = ByteCountFormatter.string(fromByteCount: r, countStyle: .file) + " / "
+            return ByteCountFormatter.string(fromByteCount: r, countStyle: .file) + " / "
                 + ByteCountFormatter.string(fromByteCount: t, countStyle: .file)
-            if let started = catalog.syncStartedAt, r > 0 {
-                let elapsed = Date().timeIntervalSince(started)
-                let left = max(1, Int((elapsed / Double(r) * Double(t - r)).rounded()))
-                return bytes + " · " + String(localized: "discovery.secondsLeft \(left)")
-            }
-            return bytes
         case .failed(let e): return e.message
         case .done: return String(localized: "discovery.ready")
         default: return String(localized: "discovery.usable")
@@ -131,9 +130,14 @@ struct VinylProgress: View {
                 label.rotate(by: .degrees(angle))
                 label.draw(Text(Image(systemName: "music.note")).font(.system(size: r * 0.32, weight: .bold)).foregroundStyle(Theme.onAccent.opacity(0.85)), at: .zero)
                 ctx.fill(circle(r * 0.04), with: .color(Color(white: 0.06)))
-                // Progress ring around the rim.
+                // Progress ring around the rim; a sweeping arc while no byte has come yet.
                 let ring = Path { p in
-                    p.addArc(center: c, radius: r - 1, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
+                    if fraction > 0 {
+                        p.addArc(center: c, radius: r - 1, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
+                    } else {
+                        let start = angle * 0.6
+                        p.addArc(center: c, radius: r - 1, startAngle: .degrees(start), endAngle: .degrees(start + 70), clockwise: false)
+                    }
                 }
                 ctx.stroke(ring, with: .color(Theme.amber), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }

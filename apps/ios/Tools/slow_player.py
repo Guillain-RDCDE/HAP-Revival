@@ -69,6 +69,8 @@ DB_RATE = 4.2e6  # bytes per second, measured on the real player
 SERIAL = "20191008090815"
 UDN = "00000000-0000-1010-8000-5CF3709E0001"
 SCHEMA = HERE / "db-schema"
+PREPARE = 0.0  # --prepare: the player's own wait before a full download's first byte
+_PREPARED = False
 
 
 class Stats:
@@ -452,6 +454,10 @@ def install() -> None:
                 if name != "hdd_browse.db":
                     handler.send_error(404)
                     return
+                global _PREPARED
+                if not _PREPARED and PREPARE > 0:
+                    time.sleep(PREPARE)  # unscaled: it is the scenario being shown
+                    _PREPARED = True
                 data = LIB.db_path.read_bytes()
                 etag = f'"{LIB.version:x}-{len(data):x}"'
                 rng = handler.headers.get("Range")
@@ -554,8 +560,12 @@ def main() -> int:
     p.add_argument("--port", type=int, default=60200)
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--scale", type=float, default=1.0, help="multiply every delay (0.1 = ten times faster)")
+    p.add_argument("--prepare", type=float, default=0.0,
+                   help="seconds the player takes before the first byte of a full database download")
     a = p.parse_args()
     SCALE = a.scale
+    global PREPARE
+    PREPARE = a.prepare
     mock_hap.STATE = mock_hap.DeviceState(mock_hap.MODELS[0])
     demo_player.build()
     LIB = Library()

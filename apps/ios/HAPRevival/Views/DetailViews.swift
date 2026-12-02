@@ -211,7 +211,7 @@ struct ArtistDetailView: View {
             VStack(spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     GeometryReader { geo in
-                        if let album = catalog.coverAlbum(forArtist: artist.name) ?? albums.first {
+                        if let album = catalog.artistCoverAlbum(artist) ?? albums.first {
                             // Square art, wider than tall: fill the width and crop.
                             CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: artist.name, cornerRadius: 0, size: .large, priority: .interactive)
                                 .frame(width: geo.size.width, height: geo.size.width)

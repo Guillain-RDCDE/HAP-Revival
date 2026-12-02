@@ -16,8 +16,11 @@ struct HAPRevivalApp: App {
                 .environment(themes)
                 .preferredColorScheme(themes.colorScheme)
                 .tint(Theme.ember)
-                .onChange(of: scenePhase, initial: true) {
+                .onChange(of: scenePhase, initial: true) { old, new in
                     themes.systemIsDark = UIScreen.main.traitCollection.userInterfaceStyle != .light
+                    if new == .active && old != .active && model.isConnected {
+                        Task { await model.player.becameActive() }
+                    }
                 }
         }
     }

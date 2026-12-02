@@ -51,7 +51,7 @@ struct PlayerSettingsView: View {
                 } label: { Label("catalog.readAt", systemImage: "clock") }
                 Button {
                     catalog.refreshAll()
-                    model.showToast(String(localized: "catalog.refreshing"))
+                    model.showToast(catalog.source == .rest ? String(localized: "catalog.refreshing") : String(localized: "catalog.checking"))
                 } label: { Label("catalog.refresh", systemImage: "arrow.clockwise") }
                 .disabled(catalog.isReadingRoots)
             } header: {
