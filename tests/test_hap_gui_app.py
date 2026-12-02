@@ -413,6 +413,98 @@ def test_sync_transfers_through_the_engine(app, monkeypatch, tmp_path):
     assert "Done: 1 transferred, 1 failed" in text and saved == ["HAP_Internal"]
 
 
+def _flac(artist, album):
+    """A FLAC file with just enough of a header for its tags to be read."""
+    import struct
+
+    comments = [f"ARTIST={artist}".encode(), f"ALBUM={album}".encode()]
+    body = struct.pack("<I", 0) + struct.pack("<I", len(comments))
+    body += b"".join(struct.pack("<I", len(c)) + c for c in comments)
+    return b"fLaC" + bytes([0x84]) + len(body).to_bytes(3, "big") + body
+
+
+def _fake_musicbrainz(monkeypatch):
+    """MusicBrainz and the archive, answering for Portishead's Dummy only."""
+    import hap_covers
+
+    asked = []
+
+    def fetch(url, accept):
+        asked.append(url)
+        if url.startswith(hap_covers.MB_SEARCH_URL):
+            group = {
+                "id": "rg-1",
+                "title": "Dummy",
+                "primary-type": "Album",
+                "artist-credit": [{"name": "Portishead"}],
+            }
+            return json.dumps({"release-groups": [group]}).encode()
+        if "/release-group/" in url:
+            thumbs = {"500": "https://coverartarchive.org/r/1-500.jpg"}
+            return json.dumps({"images": [{"front": True, "thumbnails": thumbs}]}).encode()
+        return b"\xff\xd8\xff\xe0cover"
+
+    monkeypatch.setattr(hap_covers, "http_get", fetch)
+    monkeypatch.setattr(hap_covers, "MIN_INTERVAL_SEC", 0.0)
+    return asked
+
+
+def test_covers_are_analysed_then_added_and_remembered(app, monkeypatch, tmp_path):
+    import hap_gui
+
+    import hap_sync
+
+    music = _ready_to_sync(app, monkeypatch, tmp_path)
+    (music / "01.flac").write_bytes(_flac("Portishead", "Dummy"))
+    (music / "02.flac").write_bytes(_flac("Portishead", "Dummy"))
+    monkeypatch.setattr(hap_sync, "get_remote", lambda *a, **k: ({}, "cache"))
+    asked = _fake_musicbrainz(monkeypatch)
+    app.covers_var.set(True)
+    app.covers_player_var.set(False)
+    app.covers_existing_var.set(False)
+    try:
+        app.on_plan()
+        drain(app)
+        text = log_text(app.transfer_log)
+        assert "Covers: looking up 1 album folder(s)" in text
+        assert "? Artist/Album: would get a cover.jpg in your folder (Portishead — Dummy)" in text
+        assert "Covers: 1 found, 0 album(s) left without one" in text
+        assert not (music / "cover.jpg").exists(), "an analysis writes no cover"
+        saved = json.loads(hap_gui.CONFIG_PATH.read_text(encoding="utf-8"))
+        assert saved["covers"] == "source" and saved["covers_existing"] is False
+
+        sent = []
+
+        class Session:
+            conn = None
+
+            def reconnect(self):
+                pass
+
+            def close(self):
+                pass
+
+        monkeypatch.setattr(hap_sync, "Smb", lambda host: Session())
+        monkeypatch.setattr(hap_sync, "unreachable_shares", lambda smb, shares: [])
+
+        def fake_transfer(smb, jobs, index, on_event=None, should_cancel=None):
+            sent.extend(j.rel for j in jobs)
+            return len(jobs), 0
+
+        monkeypatch.setattr(hap_sync, "transfer", fake_transfer)
+        monkeypatch.setattr(hap_sync, "save_cache", lambda *a: None)
+        app.on_sync()
+        drain(app)
+        assert (music / "cover.jpg").read_bytes().startswith(b"\xff\xd8\xff")
+        assert sent[0] == "Artist/Album/cover.jpg", "the cover goes before the tracks"
+        assert "+ Artist/Album/cover.jpg (Portishead — Dummy) — saved in your folder" in log_text(
+            app.transfer_log
+        )
+        assert len(asked) == 3, "the sync reused the analysis' answer, then fetched the image"
+    finally:
+        app.covers_var.set(False)
+
+
 def test_sync_when_nothing_changed(app, monkeypatch, tmp_path):
     import hap_sync
 
