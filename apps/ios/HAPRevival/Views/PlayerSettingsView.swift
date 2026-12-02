@@ -23,84 +23,75 @@ struct PlayerSettingsView: View {
                 SoundSettingsRows()
                     .disabled(player.isStandby)
             } header: {
-                Text("sound.title")
-            } footer: {
-                Text("sound.footer")
-            }
-
-            Section("playback.title") {
-                if let volume = player.volume, volume.isAdjustable {
-                    VolumeRow(volume: volume)
-                } else if player.volume != nil {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("vol.amp", systemImage: "speaker.wave.2")
-                        VolumeStepRow(light: false)
-                        Text("vol.amp.note")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.vertical, 4)
-                }
-                SleepTimerRow()
+                SettingHeader(title: String(localized: "sound.title"), icon: "waveform", info: String(localized: "sound.footer"))
             }
 
             Section {
-                LabeledContent { Text(count(catalog.albums.count, catalog.albumsPhase)) } label: { Label("lib.albums", systemImage: "square.stack") }
-                LabeledContent { Text(count(catalog.artists.count, catalog.artistsPhase)) } label: { Label("lib.artists", systemImage: "music.mic") }
-                LabeledContent { Text(count(catalog.playlists.count, catalog.playlistsPhase)) } label: { Label("lib.playlists", systemImage: "music.note.list") }
-                LabeledContent {
-                    Text(catalog.source == .database ? "\(catalog.counts.tracks)"
-                         : catalog.tracks.isEmpty ? String(localized: "catalog.notIndexed") : "\(catalog.tracks.count)")
-                } label: { Label("search.tracks", systemImage: "music.note") }
-                if catalog.coversTotal > 0 {
-                    LabeledContent {
-                        Text(String(localized: "catalog.coversReady \(catalog.coversReady) \(catalog.coversTotal)"))
-                            .monospacedDigit()
-                    } label: { Label("catalog.covers", systemImage: "photo.stack") }
+                if let volume = player.volume, volume.isAdjustable {
+                    VolumeRow(volume: volume)
+                } else if player.volume != nil {
+                    SettingRow(icon: "speaker.wave.2", title: String(localized: "vol.amp"), info: String(localized: "vol.amp.note")) {
+                        EmptyView()
+                    }
+                    VolumeStepRow(light: false)
                 }
-                LabeledContent {
-                    Text(Format.ago(catalog.source == .database ? catalog.lastSyncedAt : catalog.snapshot?.albumsAt))
-                } label: { Label("catalog.readAt", systemImage: "clock") }
+                SleepTimerRow()
+            } header: {
+                SettingHeader(title: String(localized: "playback.title"), icon: "play.circle")
+            }
+
+            Section {
+                SettingRow(icon: "square.stack", title: String(localized: "lib.albums")) { value(count(catalog.albums.count, catalog.albumsPhase)) }
+                SettingRow(icon: "music.mic", title: String(localized: "lib.artists")) { value(count(catalog.artists.count, catalog.artistsPhase)) }
+                SettingRow(icon: "music.note", title: String(localized: "search.tracks")) {
+                    value(catalog.source == .database ? "\(catalog.counts.tracks)"
+                          : catalog.tracks.isEmpty ? String(localized: "catalog.notIndexed") : "\(catalog.tracks.count)")
+                }
+                SettingRow(icon: "music.note.list", title: String(localized: "lib.playlists")) { value(count(catalog.playlists.count, catalog.playlistsPhase)) }
+                SettingRow(icon: "clock", title: String(localized: "catalog.readAt")) {
+                    value(Format.ago(catalog.source == .database ? catalog.lastSyncedAt : catalog.snapshot?.albumsAt))
+                }
                 Button {
                     catalog.refreshAll()
                     model.showToast(catalog.source == .rest ? String(localized: "catalog.refreshing") : String(localized: "catalog.checking"))
-                } label: { Label("catalog.refresh", systemImage: "arrow.clockwise") }
+                } label: {
+                    SettingRow(icon: "arrow.clockwise", title: String(localized: "catalog.refresh")) { EmptyView() }
+                }
                 .disabled(catalog.isReadingRoots)
             } header: {
-                Text("catalog.title")
-            } footer: {
-                Text(catalog.source == .rest ? "catalog.footer" : "catalog.footer.database")
+                SettingHeader(title: String(localized: "catalog.title"), icon: "books.vertical",
+                              info: String(localized: catalog.source == .rest ? "catalog.footer" : "catalog.footer.database"))
             }
+
+            StorageSection()
 
             Section {
                 NavigationLink {
                     AppearanceView()
                 } label: {
-                    LabeledContent {
-                        Text(ThemeStore.shared.theme.title)
-                    } label: { Label("appearance.title", systemImage: "paintpalette") }
+                    SettingRow(icon: "paintpalette", title: String(localized: "appearance.title")) { value(ThemeStore.shared.theme.title) }
                 }
-                ListDisplayPicker()
+                SettingRow(icon: "list.bullet.below.rectangle", title: String(localized: "display.lists")) {
+                    ListDisplayPicker().labelsHidden().pickerStyle(.menu)
+                }
                 NavigationLink {
                     AppIconPicker()
                 } label: {
-                    Label("appicon.title", systemImage: "app.badge")
+                    SettingRow(icon: "app.badge", title: String(localized: "appicon.title")) { EmptyView() }
                 }
-                LanguagePicker()
+                SettingRow(icon: "globe", title: String(localized: "language.title")) {
+                    LanguagePicker().labelsHidden().pickerStyle(.menu)
+                }
             } header: {
-                Text("appearance.section")
+                SettingHeader(title: String(localized: "appearance.section"), icon: "eye")
             }
 
             Section {
-                Toggle(isOn: $model.lockScreenEnabled) {
-                    Label("lockscreen.title", systemImage: "lock.iphone")
+                SettingRow(icon: "lock.iphone", title: String(localized: "lockscreen.title"), info: String(localized: "lockscreen.footer")) {
+                    Toggle("", isOn: $model.lockScreenEnabled).labelsHidden().tint(Theme.ember)
                 }
-                .tint(Theme.ember)
             } header: {
-                Text("app.title")
-            } footer: {
-                Text("lockscreen.footer")
+                SettingHeader(title: String(localized: "app.title"), icon: "iphone")
             }
 
             Section("about.title") {
@@ -125,6 +116,10 @@ struct PlayerSettingsView: View {
         .confirmationDialog("conn.forget.confirm", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("conn.change", role: .destructive) { model.forgetPlayer() }
         }
+    }
+
+    private func value(_ text: String) -> some View {
+        Text(text).monospacedDigit().foregroundStyle(Theme.secondaryText).lineLimit(1)
     }
 
     private func count(_ n: Int, _ phase: CatalogStore.Phase) -> String {
@@ -202,29 +197,25 @@ struct SoundSettingRow: View {
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        SettingRow(icon: SoundNames.icon(setting.target), title: SoundNames.title(setting.target), info: SoundNames.note(setting.target)) {
             if setting.isToggle {
-                Toggle(isOn: Binding(
+                Toggle("", isOn: Binding(
                     get: { setting.isOn },
                     set: { player.setSound(setting.target, $0 ? setting.onValue : "off") }
-                )) {
-                    Text(SoundNames.title(setting.target))
-                }
+                ))
+                .labelsHidden()
                 .tint(Theme.ember)
             } else if let range = setting.range {
-                Stepper(value: Binding(
-                    get: { Int(setting.currentValue) ?? 0 },
-                    set: { player.setSound(setting.target, String($0)) }
-                ), in: range, step: setting.step) {
-                    HStack {
-                        Text(SoundNames.title(setting.target))
-                        Spacer()
-                        Text(signed(setting.currentValue)).monospacedDigit().foregroundStyle(Theme.secondaryText)
-                    }
+                HStack(spacing: 6) {
+                    Text(signed(setting.currentValue)).monospacedDigit().foregroundStyle(Theme.secondaryText)
+                    Stepper("", value: Binding(
+                        get: { Int(setting.currentValue) ?? 0 },
+                        set: { player.setSound(setting.target, String($0)) }
+                    ), in: range, step: setting.step)
+                    .labelsHidden()
                 }
             } else {
-                Text(SoundNames.title(setting.target))
-                Picker(SoundNames.title(setting.target), selection: Binding(
+                Picker("", selection: Binding(
                     get: { setting.currentValue },
                     set: { player.setSound(setting.target, $0) }
                 )) {
@@ -232,17 +223,11 @@ struct SoundSettingRow: View {
                         Text(SoundNames.value(choice)).tag(choice)
                     }
                 }
-                .pickerStyle(.segmented)
                 .labelsHidden()
-            }
-            if let note = SoundNames.note(setting.target) {
-                Text(note)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                .pickerStyle(.menu)
+                .fixedSize()
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func signed(_ v: String) -> String {
@@ -252,6 +237,21 @@ struct SoundSettingRow: View {
 }
 
 enum SoundNames {
+    static func icon(_ target: String) -> String {
+        switch target {
+        case "dsee": return "waveform.badge.plus"
+        case "dseeHX": return "waveform.path.badge.plus"
+        case "dsdRemastering": return "dot.radiowaves.left.and.right"
+        case "gaplessPlayback": return "arrow.right.to.line"
+        case "volumeNormalization": return "speaker.wave.2"
+        case "oversampling": return "waveform"
+        case "toneControlBass": return "dial.low"
+        case "toneControlTreble": return "dial.high"
+        case "toneControlBypass": return "arrow.uturn.right"
+        default: return "slider.horizontal.3"
+        }
+    }
+
     static func title(_ target: String) -> String {
         switch target {
         case "dsee": return String(localized: "sound.dsee")
@@ -269,7 +269,11 @@ enum SoundNames {
 
     static func note(_ target: String) -> String? {
         switch target {
-        case "dsee", "dseeHX": return String(localized: "sound.dsee.note")
+        case "dsee": return String(localized: "sound.dsee.note")
+        case "dseeHX": return String(localized: "sound.dseeHX.note")
+        case "toneControlBass": return String(localized: "sound.bass.note")
+        case "toneControlTreble": return String(localized: "sound.treble.note")
+        case "toneControlBypass": return String(localized: "sound.toneBypass.note")
         case "dsdRemastering": return String(localized: "sound.dsd.note")
         case "gaplessPlayback": return String(localized: "sound.gapless.note")
         case "volumeNormalization": return String(localized: "sound.volnorm.note")

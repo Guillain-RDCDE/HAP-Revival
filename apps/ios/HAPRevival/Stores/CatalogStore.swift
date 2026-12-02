@@ -196,6 +196,11 @@ final class CatalogStore {
                 if isFirstRun { sync = .indexing }
                 await openCopy()
                 if result.changed { await refreshAutoLists() }
+                if !result.changedAlbums.isEmpty, let library {
+                    // The player changed these albums: their covers are fetched again, once.
+                    let urls = result.changedAlbums.compactMap { album(id: $0) }.map { library.coverURL(for: $0) }
+                    await ArtworkStore.shared.cache.invalidate(urls)
+                }
                 if !isFirstRun, albums.count > before {
                     updateNote = String(localized: "catalog.newAlbums \(albums.count - before)")
                 }
@@ -648,7 +653,20 @@ final class CatalogStore {
     /// The covers of every album, most played and newest first, then the rest
     /// in library order: fetched only while the app sits idle in front (or in a
     /// background task on Wi-Fi and power), never ahead of a tap.
-    func startCoverPrefetch(background: Bool = false) {
+    /// "Download all now": every cover, while the app stays open, without waiting for quiet.
+    private(set) var isDownloadingAll = false
+
+    func downloadAllCovers() {
+        isDownloadingAll = true
+        startCoverPrefetch(force: true)
+    }
+
+    func stopDownloadingAll() {
+        isDownloadingAll = false
+        Task { await ArtworkStore.shared.libraryPrefetcher?.stop() }
+    }
+
+    func startCoverPrefetch(background: Bool = false, force: Bool = false) {
         guard let reader, let library else { return }
         Task {
             let withArt = (try? await reader.albumIDsWithArtwork()) ?? []
@@ -662,7 +680,7 @@ final class CatalogStore {
             coversTotal = coverURLs.count
             coversReady = await ArtworkStore.shared.countOnDisk(coverURLs)
             let start = coversReady
-            ArtworkStore.shared.prefetchLibrary(coverURLs, background: background)
+            ArtworkStore.shared.prefetchLibrary(coverURLs, background: background, force: force)
             coverProgressTask?.cancel()
             coverProgressTask = Task { [weak self] in
                 while !Task.isCancelled {
@@ -670,7 +688,7 @@ final class CatalogStore {
                     guard let p = ArtworkStore.shared.libraryPrefetcher else { continue }
                     let fetched = await p.fetched
                     self?.coversReady = min(self?.coversTotal ?? 0, start + fetched)
-                    if await !p.isRunning { break }
+                    if await !p.isRunning { self?.isDownloadingAll = false; break }
                 }
             }
         }

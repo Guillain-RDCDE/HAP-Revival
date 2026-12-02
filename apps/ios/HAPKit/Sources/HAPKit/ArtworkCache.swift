@@ -10,21 +10,27 @@ public enum ArtworkSize: String, Sendable, CaseIterable, Comparable {
     case row
     /// Grid cells and shelves (up to ~150 pt).
     case grid
-    /// Album header and Now Playing (up to ~330 pt).
+    /// Album header (up to ~330 pt).
     case large
+    /// Now Playing at full width: 1400 px on the long side is pixel-sharp at
+    /// 3× on the largest iPhone and on an iPad or a Mac running the app. Never
+    /// upscaled beyond the source. Kept for good; every smaller size can be made
+    /// again from it without asking the player. The player's original is not kept.
+    case hd
 
     public var maxPixels: Int {
         switch self {
         case .row: return 180
         case .grid: return 400
         case .large: return 1000
+        case .hd: return 1400
         }
     }
 
     /// The smallest size that is sharp at `points` on a `scale`× screen.
     public static func fitting(points: Double, scale: Double = 3) -> ArtworkSize {
         let px = points * scale
-        return allCases.first { Double($0.maxPixels) >= px * 0.9 } ?? .large
+        return allCases.first { Double($0.maxPixels) >= px * 0.9 } ?? .hd
     }
 
     public static func < (a: ArtworkSize, b: ArtworkSize) -> Bool { a.maxPixels < b.maxPixels }
@@ -86,14 +92,25 @@ public enum ImageCodec {
 /// relaunches; the index is read from the directory once, lazily.
 final class ArtworkDiskStore: @unchecked Sendable {
     let directory: URL
-    let capBytes: Int
+    /// nil: no limit, nothing is ever evicted (the default).
+    var capBytes: Int? {
+        get { lock.withLock { _cap } }
+        set {
+            lock.withLock {
+                _cap = newValue
+                loadIndex()
+                if let cap = newValue, total > cap { evict(to: cap * 8 / 10) }
+            }
+        }
+    }
+    private var _cap: Int?
     private let lock = NSLock()
     private var index: [String: (size: Int, used: Date)]?
     private var total = 0
 
-    init(directory: URL, capBytes: Int) {
+    init(directory: URL, capBytes: Int?) {
         self.directory = directory
-        self.capBytes = capBytes
+        _cap = capBytes
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
@@ -152,7 +169,7 @@ final class ArtworkDiskStore: @unchecked Sendable {
             if let old = index?[name] { total -= old.size }
             index?[name] = (data.count, Date())
             total += data.count
-            if total > capBytes { evict(to: capBytes * 8 / 10) }
+            if let cap = _cap, total > cap { evict(to: cap * 8 / 10) }
         }
     }
 
@@ -169,6 +186,20 @@ final class ArtworkDiskStore: @unchecked Sendable {
 
     var totalBytes: Int { lock.withLock { loadIndex(); return total } }
     var count: Int { lock.withLock { loadIndex(); return index?.count ?? 0 } }
+
+    /// Forget every size of one cover (the player changed it).
+    func remove(_ key: String) {
+        lock.withLock {
+            loadIndex()
+            for s in ArtworkSize.allCases {
+                let name = fileName(key, s)
+                if let old = index?.removeValue(forKey: name) {
+                    total -= old.size
+                    try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+                }
+            }
+        }
+    }
 
     func removeAll() {
         lock.withLock {
@@ -208,15 +239,40 @@ public actor ArtworkCache {
     /// Instrumentation: covers fetched from the player.
     public private(set) var downloads = 0
 
-    public init(directory: URL, diskCapBytes: Int = 300 << 20, memoryCapBytes: Int = 48 << 20, fetcher: Fetcher? = nil) {
+    public init(directory: URL, diskCapBytes: Int? = nil, memoryCapBytes: Int = 64 << 20, fetcher: Fetcher? = nil) {
         disk = ArtworkDiskStore(directory: directory, capBytes: diskCapBytes)
         memory = MemoryCache(costLimit: memoryCapBytes)
         self.fetcher = fetcher
     }
 
+    /// Application Support (iOS never purges it), excluded from backups. Covers
+    /// kept in Caches by earlier builds are moved over once.
     public static func defaultDirectory() -> URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
+        let fm = FileManager.default
+        var url = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
             .appendingPathComponent("HAPCovers", isDirectory: true)
+        let old = fm.urls(for: .cachesDirectory, in: .userDomainMask).first!.appendingPathComponent("HAPCovers", isDirectory: true)
+        if !fm.fileExists(atPath: url.path) {
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: old.path) { try? fm.moveItem(at: old, to: url) }
+            try? fm.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        return url
+    }
+
+    /// nil: unlimited (the default). A limit evicts the least recently used.
+    public func setDiskCap(_ bytes: Int?) { disk.capBytes = bytes }
+
+    /// The player changed these covers: forget them, the next display fetches them again.
+    public func invalidate(_ urls: [URL]) {
+        for url in urls {
+            let key = Self.key(for: url)
+            disk.remove(key)
+            for s in ArtworkSize.allCases { memory.remove(key + s.rawValue) }
+        }
     }
 
     public func setFetcher(_ fetcher: Fetcher?, promoter: Promoter? = nil) {
@@ -255,7 +311,11 @@ public actor ArtworkCache {
         return nil
     }
 
-    public func isOnDisk(_ url: URL, _ size: ArtworkSize = .grid) -> Bool { disk.contains(Self.key(for: url), size) }
+    /// On disk at this size, or derivable from the HD original without the player.
+    public func isOnDisk(_ url: URL, _ size: ArtworkSize = .grid) -> Bool {
+        let key = Self.key(for: url)
+        return disk.contains(key, size) || disk.contains(key, .hd)
+    }
 
     /// The cover at `size`: from memory, else disk, else the player at `priority`.
     ///
@@ -303,27 +363,46 @@ public actor ArtworkCache {
     public func local(_ url: URL, size: ArtworkSize) -> CoverImage? {
         let key = Self.key(for: url)
         if let hit = memory.get(key + size.rawValue) { return hit }
-        guard let data = disk.read(key, size), let cg = ImageCodec.decode(data) else { return nil }
-        return remember(CoverImage(image: cg, size: size), key + size.rawValue)
+        return fromDisk(key: key, size: size)
     }
 
-    private func load(_ url: URL, key: String, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {
+    /// The size from disk, else made from the HD original on disk (and stored).
+    private func fromDisk(key: String, size: ArtworkSize) -> CoverImage? {
         if let data = disk.read(key, size), let cg = ImageCodec.decode(data) {
             return remember(CoverImage(image: cg, size: size), key + size.rawValue)
         }
-        guard let fetcher, let original = try? await fetcher(url, priority) else { return nil }
-        downloads += 1
-        // The size asked for and the smaller ones, from the one download; the
-        // original is dropped right after, never stored.
+        guard size != .hd, let original = disk.read(key, .hd) else { return nil }
+        var made: CoverImage?
+        autoreleasepool {
+            if let cg = ImageCodec.downsample(original, maxPixels: size.maxPixels) {
+                if let jpeg = ImageCodec.jpeg(cg) { disk.write(jpeg, key, size) }
+                made = CoverImage(image: cg, size: size)
+            }
+        }
+        return made.map { remember($0, key + size.rawValue) }
+    }
+
+    /// Store what the player sent at the sizes drawn: the large one (1400 px,
+    /// high quality) and the list sizes. The original itself is dropped.
+    private func store(_ original: Data, key: String, upTo size: ArtworkSize) -> CoverImage? {
         var wanted: CoverImage?
         autoreleasepool {
-            for s in ArtworkSize.allCases where s <= size {
+            for s in ArtworkSize.allCases where s == .hd || s <= .grid || s <= size {
+                // ImageIO never enlarges: a 600 px source stays 600 px.
                 guard let cg = ImageCodec.downsample(original, maxPixels: s.maxPixels) else { continue }
-                if let jpeg = ImageCodec.jpeg(cg) { disk.write(jpeg, key, s) }
+                if let jpeg = ImageCodec.jpeg(cg, quality: s == .hd ? 0.92 : 0.85) { disk.write(jpeg, key, s) }
                 if s == size { wanted = CoverImage(image: cg, size: s) }
             }
         }
-        return wanted.map { remember($0, key + size.rawValue) }
+        return wanted
+    }
+
+    private func load(_ url: URL, key: String, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {
+        // Never ask the player for a cover the disk has, at any size.
+        if let local = fromDisk(key: key, size: size) { return local }
+        guard let fetcher, let original = try? await fetcher(url, priority) else { return nil }
+        downloads += 1
+        return store(original, key: key, upTo: size).map { remember($0, key + size.rawValue) }
     }
 
     private func remember(_ image: CoverImage, _ key: String) -> CoverImage {
@@ -336,17 +415,11 @@ public actor ArtworkCache {
     @discardableResult
     public func prefetch(_ url: URL, size: ArtworkSize = .grid, priority: RequestPriority = .prefetch) async -> Bool {
         let key = Self.key(for: url)
-        if disk.contains(key, size) { return true }
+        if disk.contains(key, .hd) || disk.contains(key, size) { return true }
         if let task = inFlight[key + size.rawValue] { return await task.value != nil }
         guard let fetcher, let original = try? await fetcher(url, priority) else { return false }
         downloads += 1
-        autoreleasepool {
-            for s in ArtworkSize.allCases where s <= size {
-                if let cg = ImageCodec.downsample(original, maxPixels: s.maxPixels), let jpeg = ImageCodec.jpeg(cg) {
-                    disk.write(jpeg, key, s)
-                }
-            }
-        }
+        _ = store(original, key: key, upTo: size)
         return true
     }
 
@@ -401,6 +474,12 @@ final class MemoryCache: @unchecked Sendable {
         lock.withLock {
             items = [:]
             totalCost = 0
+        }
+    }
+
+    func remove(_ key: String) {
+        lock.withLock {
+            if let e = items.removeValue(forKey: key) { totalCost -= e.1 }
         }
     }
 }

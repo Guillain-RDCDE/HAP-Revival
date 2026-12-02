@@ -307,6 +307,7 @@ struct LibraryDatabaseTests {
         let result = try await db.sync()
         let took = ContinuousClock.now - started
         #expect(result.applied == 20)
+        #expect(result.changedAlbums.isEmpty)  // new albums only: no cover to forget
         #expect(result.fullDownloads == 0)
         #expect(fake.rangeRequests == before)
         #expect(await db.localState().version == hid)

@@ -157,7 +157,7 @@ struct NowPlayingView: View {
     }
 
     private func artwork(_ np: NowPlaying, width: CGFloat) -> some View {
-        CoverArt(url: player.coverURL(using: model.connection), albumID: np.albumID, seed: np.album, cornerRadius: 10, size: .large, priority: .interactive, tint: Theme.color(np.background))
+        CoverArt(url: player.coverURL(using: model.connection), albumID: np.albumID, seed: np.album, cornerRadius: 10, size: .hd, priority: .interactive, tint: Theme.color(np.background))
             .frame(width: width, height: width)
             .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
             .scaleEffect(player.isPlaying || !np.state.isActive ? 1 : 0.86)

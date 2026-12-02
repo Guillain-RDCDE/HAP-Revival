@@ -50,6 +50,8 @@ public actor PlayerDatabase {
         public var applied = 0
         public var rounds = 0
         public var fullDownloads = 0
+        /// Albums whose record (and so possibly cover) a replayed diff changed.
+        public var changedAlbums: Set<Int> = []
     }
 
     public struct SyncError: Error, Sendable, CustomStringConvertible {
@@ -194,7 +196,9 @@ public actor PlayerDatabase {
                 out.downloadedBytes += bytes
                 progress(.applyingChanges)
                 do {
-                    out.applied += try Self.applyDiff(copy: fileURL, history: history)
+                    let (n, albums) = try Self.applyDiffReportingAlbums(copy: fileURL, history: history)
+                    out.applied += n
+                    out.changedAlbums.formUnion(albums)
                     out.changed = true
                 } catch {
                     forceFull = true
@@ -348,6 +352,13 @@ public actor PlayerDatabase {
     /// as it was. Only INSERT / UPDATE / DELETE / REPLACE are run, and an
     /// authorizer refuses ATTACH, DETACH and PRAGMA inside them.
     static func applyDiff(copy: URL, history: URL) throws -> Int {
+        try applyDiffReportingAlbums(copy: copy, history: history).0
+    }
+
+    /// The same, also naming the albums an `UPDATE`/`REPLACE`/`DELETE` of
+    /// `FT000A` touched (its last parameter is the album id in the player's
+    /// statements), so their covers can be fetched again.
+    static func applyDiffReportingAlbums(copy: URL, history: URL) throws -> (Int, Set<Int>) {
         let (serial, version) = state(of: copy)
         let hist = try SQLiteDB(path: history.path, readOnly: true)
         let histSerial = try hist.rows("SELECT PROPFFF1 FROM FTF0FF WHERE PROP3601 = 1") { $0.text(0) }.first
@@ -391,6 +402,13 @@ public actor PlayerDatabase {
             sqlite3_set_authorizer(db.handle, nil, nil)
             try rebuildDerived(db)
         }
-        return work.count
+        var albums = Set<Int>()
+        for (_, sql, params) in work {
+            let upper = sql.uppercased()
+            guard upper.contains("FT000A"), !upper.trimmingCharacters(in: .whitespaces).hasPrefix("INSERT") else { continue }
+            if case .text(let t)? = params.last, let id = Int(t) { albums.insert(id) }
+            if case .int(let id)? = params.last { albums.insert(id) }
+        }
+        return (work.count, albums)
     }
 }

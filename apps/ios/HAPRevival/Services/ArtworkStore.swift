@@ -43,8 +43,12 @@ final class ArtworkStore {
         }
     }
 
+    /// Settings › Storage: 0 = unlimited (the default), else megabytes.
+    static let capKey = "covers.capMB"
+
     init() {
-        cache = ArtworkCache(directory: ArtworkCache.defaultDirectory())
+        let capMB = UserDefaults.standard.integer(forKey: Self.capKey)
+        cache = ArtworkCache(directory: ArtworkCache.defaultDirectory(), diskCapBytes: capMB > 0 ? capMB << 20 : nil)
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 ArtworkStore.shared.cache.trimMemory()
@@ -82,7 +86,7 @@ final class ArtworkStore {
     /// (`background: true`: a background processing task, which the system only
     /// grants on Wi-Fi and power). Covers already on disk are skipped, so it
     /// resumes where it stopped.
-    func prefetchLibrary(_ urls: [URL], background: Bool = false) {
+    func prefetchLibrary(_ urls: [URL], background: Bool = false, force: Bool = false) {
         guard let connection else { return }
         let prefetcher = libraryPrefetcher ?? ArtworkPrefetcher(cache: cache, gate: connection.gate, pause: .milliseconds(100))
         libraryPrefetcher = prefetcher
@@ -94,6 +98,7 @@ final class ArtworkStore {
                     !ProcessInfo.processInfo.isLowPowerModeEnabled && UIApplication.shared.applicationState == .active
                 }
                 guard foreground else { return false }
+                if force { return true }  // "Download all now": no waiting for a quiet moment
                 return await gate.isQuiet(for: .seconds(10))
             }
         }
@@ -127,6 +132,12 @@ final class ArtworkStore {
                            blue: min(1, Double(rgba.b) / 255 * boost))
         colours[key] = colour
         return colour
+    }
+
+    func setCap(megabytes: Int) {
+        UserDefaults.standard.set(megabytes, forKey: Self.capKey)
+        let cache = self.cache
+        Task { await cache.setDiskCap(megabytes > 0 ? megabytes << 20 : nil) }
     }
 
     func clearDisk() {

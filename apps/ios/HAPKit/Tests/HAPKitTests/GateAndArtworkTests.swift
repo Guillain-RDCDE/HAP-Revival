@@ -106,27 +106,39 @@ struct ArtworkTests {
     }
 
     @Test func coversAreDownscaledToWhatTheScreensDraw() async throws {
-        let original = Self.jpeg(side: 1400, red: 200)
+        let original = Self.jpeg(side: 2000, red: 200)
         let calls = Mutex(0)
-        let cache = ArtworkCache(directory: tempDir()) { _, _ in
+        let dir = tempDir()
+        let cache = ArtworkCache(directory: dir) { _, _ in
             calls.withLock { $0 += 1 }
             return original
         }
         let url = URL(string: "http://h:60200/sony/contentdb/v100/audio/albums/images/cover_art/A0000010")!
         let thumb = try #require(await cache.image(url, size: .grid, priority: .background))
         #expect(max(thumb.image.width, thumb.image.height) == 400)
-        #expect(await cache.diskCount == 2)  // grid and row, never the original
+        #expect(await cache.diskCount == 3)  // large (1400 px), grid and row: never the original
         let row = try #require(await cache.image(url, size: .row, priority: .background))
         #expect(max(row.image.width, row.image.height) == 180)
-        #expect(calls.withLock { $0 } == 1)  // the row size came from disk
         let large = try #require(await cache.image(url, size: .large, priority: .interactive))
         #expect(max(large.image.width, large.image.height) == 1000)
-        #expect(calls.withLock { $0 } == 2)  // Now Playing size: fetched once more, when asked
-        #expect(await cache.diskCount == 3)
+        let hd = try #require(await cache.image(url, size: .hd, priority: .interactive))
+        #expect(max(hd.image.width, hd.image.height) == 1400)  // pixel-sharp at full width, not the 2000 px original
+        #expect(calls.withLock { $0 } == 1)  // one download, ever: every size from disk
+        #expect(await cache.diskCount == 4)
+        // A fresh cache (a relaunch: empty memory) still never asks the player.
+        let again = ArtworkCache(directory: dir) { _, _ in calls.withLock { $0 += 1 }; return original }
+        #expect(await again.image(url, size: .grid, priority: .background) != nil)
+        #expect(await again.image(url, size: .hd, priority: .background) != nil)
+        #expect(calls.withLock { $0 } == 1)
+        // The player changed the cover: forgotten, fetched again once.
+        await again.invalidate([url])
+        _ = await again.image(url, size: .grid, priority: .background)
+        #expect(calls.withLock { $0 } == 2)
         #expect(cache.cached(url, .grid) != nil)
         #expect(ArtworkSize.fitting(points: 60) == .row)
         #expect(ArtworkSize.fitting(points: 148) == .grid)
         #expect(ArtworkSize.fitting(points: 300) == .large)
+        #expect(ArtworkSize.fitting(points: 400) == .hd)
         // The same cover from another address of the player is the same cover.
         let moved = URL(string: "http://10.0.0.9:60200/sony/contentdb/v100/audio/albums/images/cover_art/A0000010")!
         #expect(ArtworkCache.key(for: moved) == ArtworkCache.key(for: url))
@@ -167,6 +179,23 @@ struct ArtworkTests {
         // A fresh store reads the same order back from the files.
         let again = ArtworkDiskStore(directory: dir, capBytes: 10_000)
         #expect(again.contains("c", .grid) && again.contains("d", .grid))
+    }
+
+    @Test func aSmallSourceIsNeverEnlarged() async throws {
+        let small = Self.jpeg(side: 600, red: 40)
+        let cache = ArtworkCache(directory: tempDir()) { _, _ in small }
+        let url = URL(string: "http://h:60200/x/cover_art/A0000099")!
+        let hd = try #require(await cache.image(url, size: .hd, priority: .interactive))
+        #expect(hd.image.width == 600)
+    }
+
+    @Test func withoutALimitNothingIsEvicted() {
+        let store = ArtworkDiskStore(directory: tempDir(), capBytes: nil)
+        for i in 0..<50 { store.write(Data(repeating: 1, count: 10_000), "k\(i)", .grid) }
+        #expect(store.count == 50)
+        store.capBytes = 100_000  // a limit set later trims the oldest
+        #expect(store.totalBytes <= 100_000)
+        #expect(store.contains("k49", .grid))
     }
 
     @Test func memoryCacheIsLimitedByBytes() {
