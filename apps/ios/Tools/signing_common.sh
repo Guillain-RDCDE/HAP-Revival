@@ -1,4 +1,7 @@
 # Shared by install_on_iphone.sh, run_on_mac.sh and testflight.sh (sourced, not run).
+# These scripts use AUTOMATIC signing through an Apple ID signed in to Xcode: the way for forks.
+# The maintainer publishes with an App Store Connect API key and manual signing instead (see README.md,
+# "How the maintainer publishes"); that script and its key are kept outside the repository.
 # Signing uses ONE team only: the paid team below. Nothing here ever falls back
 # to a free "Personal Team".
 
@@ -21,7 +24,7 @@ explain_signing_failure() {
   if grep -q "No Account for Team" "$log"; then
     fail "Xcode has no account for team $TEAM_ID.
 Open Xcode > Settings > Accounts, click +, choose Apple ID and sign in with the Apple ID of the paid team $TEAM_ID.
-Then run this script again."
+Then run this script again. (The maintainer publishes with an App Store Connect API key instead: see README.md.)"
   fi
   if grep -qiE "No signing certificate|doesn't include signing certificate|no valid signing identit" "$log"; then
     fail "No certificate for team $TEAM_ID on this Mac.

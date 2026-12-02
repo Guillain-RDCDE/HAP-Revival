@@ -61,7 +61,16 @@ the bundle id `us.poulpe.haprevival`. Building it yourself? Put your own team an
 `project.yml` and run `xcodegen`. The three scripts below force that one team and stop if anything else
 (a free "Personal Team" in particular) shows up in the build or in the signature.
 
-Once, on this Mac: Xcode › Settings › Accounts › + › Apple ID, sign in with the Apple ID of the team.
+**How the maintainer publishes (TestFlight):** not with these scripts. Builds are signed and uploaded from
+the maintainer's Mac with an **App Store Connect API key** — no Apple ID in Xcode: manual signing with the
+team's *Apple Distribution* certificate and an App Store provisioning profile created through the API, then
+`xcodebuild archive` / `-exportArchive` and `xcrun altool --validate-app` / `--upload-app --apiKey … --apiIssuer …`.
+That script, the key and its settings live outside this repository (no key, key id or issuer id here); it
+copies `apps/ios`, regenerates the project with XcodeGen, and puts the build number (UTC time) on the command line,
+so the checked-in project stays on automatic signing for forks.
+
+The scripts below are for forks, or for a Mac where the team's Apple ID is signed in to Xcode
+(Xcode › Settings › Accounts › + › Apple ID); without that account they stop with "No Account for Team".
 
 - **On an iPhone, by cable** — `Tools/install_on_iphone.sh` builds, signs, installs and launches. First plug the
   iPhone in, unlock it, tap *Trust*, and turn on Settings › Privacy & Security › Developer Mode (restart,

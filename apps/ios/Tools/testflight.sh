@@ -3,6 +3,9 @@
 #
 #   apps/ios/Tools/testflight.sh
 #
+# For forks, or a Mac whose Xcode holds the team's Apple ID (automatic signing). The maintainer
+# publishes with an App Store Connect API key and manual signing instead: see README.md.
+#
 # Needs, once: the Apple ID of team 983MSKT326 in Xcode > Settings > Accounts
 # (Admin or App Manager role), and an app record in App Store Connect with the
 # bundle id us.poulpe.haprevival. The build number is the current time
