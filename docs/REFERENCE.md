@@ -458,7 +458,8 @@ Stdlib-only Python, no accounts, no telemetry.
 
 ### Move music onto the player
 
-- [**HAP Sync**](../tools/hap_gui.py) — copies your music to the HAP in one click. Start here.
+- [**HAP Sync**](../tools/hap_gui.py) — copies your music to the HAP in one click, and can add the
+  album covers that are missing. Start here.
 - [**HAP Sync CLI**](../tools/hap_sync.py) — the same transfer engine, scriptable.
 - [**SMB Doctor**](../tools/smb_doctor.py) — repairs the Windows settings that updates keep breaking.
 - [**Companion**](../tools/hap_companion.py) — pre-flight validation and a library diff for any copy tool.

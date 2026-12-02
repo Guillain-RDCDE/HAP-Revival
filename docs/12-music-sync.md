@@ -21,6 +21,8 @@ things a generic sync tool (FreeFileSync, rsync, drag-and-drop) can't.
 - **Auto-skips formats the HAP can't play**, and warns about PCM over 192 kHz.
 - **Incremental:** copies only new/changed files. The HAP re-indexes them on its own within seconds.
 - **Fast on huge libraries** thanks to a remote-index cache (below).
+- **Adds a missing album cover** (option): before copying an album that has no cover, it fetches one
+  from MusicBrainz and saves it as `cover.jpg`. See [Album covers](#album-covers-musicbrainz) below.
 - **Never deletes** anything on the HAP. Add/update only.
 
 > A few small tools, easy to mix up — here's the split:
@@ -109,6 +111,9 @@ Useful flags/commands:
 | `sync --allow-mass-delete` | let a mirror delete more than half of a copy |
 | `sync --dry-run` | same as `plan` |
 | `sync --all` | also copy files normally flagged unsupported |
+| `sync --covers source` | add a missing album cover first, in your folder ([below](#album-covers-musicbrainz)) |
+| `sync --covers player` | the same, but only on the HAP's copy |
+| `sync --covers source --covers-existing` | also for the albums already on the HAP |
 | `sync --refresh` / `plan --refresh` | ignore the cache and re-scan the HAP first |
 | `refresh` | rebuild the cache (full re-scan) |
 | `list HAP_Internal` | list what's on a share |
@@ -137,12 +142,76 @@ config:
 Measured on a real unit: a full `refresh` took ~8 minutes (67,106 files); after that, `plan` ran in
 **0.6 s** and a `sync` in ~8 s (almost all of it the actual upload).
 
+## Album covers (MusicBrainz)
+
+Sony switches Gracenote off for these players on **28 February 2027**, and with it the player's own
+way of fetching album covers. What still works is what sits in the album folder: the indexer picks up
+a `cover.jpg` / `folder.jpg` / `front.jpg` next to the tracks, or art embedded in the files
+([`04-smb.md`](04-smb.md#cover-art)).
+
+So `hap_sync` can add the missing ones. For each album folder it is about to copy that has neither a
+cover image nor embedded art, it:
+
+1. reads the artist and the album from the tags (album artist first), or from the folder names
+   (`Artist/Album (1994)/`, a `CD1` folder skipped) when the tags say nothing;
+2. looks the album up on [MusicBrainz](https://musicbrainz.org), and keeps the answer only when the
+   artist and the title both match once case, accents and punctuation are set aside
+   (`(2011 Remaster)` and `[Deluxe Edition]` are ignored too; `(Live)` and `(Taylor's Version)` are
+   not);
+3. takes the front cover from the [Cover Art Archive](https://coverartarchive.org) at its 500-pixel
+   size, already a JPEG;
+4. saves it as `cover.jpg` in **your** album folder, then copies it with the album, first, so the
+   player finds it when it indexes the tracks.
+
+```bash
+python tools/hap_sync.py plan --covers source      # look up only: says what would be added, writes nothing
+python tools/hap_sync.py sync --covers source      # add them to your folders, then sync
+python tools/hap_sync.py sync --covers player      # leave your folders alone: the HAP's copy only
+python tools/hap_sync.py sync --covers source --covers-existing   # albums already on the HAP too
+```
+
+Or once and for all in `hap_sync.json`: `"covers": "source"` (or `"player"`, or `"off"`, the
+default) and `"covers_existing": true`. In HAP Sync, the same three choices are the boxes under the
+options: **Add missing album covers**, **…only on the HAP's copy**, **…also for albums already on
+the HAP**. The window remembers them.
+
+What it never does:
+
+- **touch an audio file.** It only ever adds a `cover.jpg`;
+- **replace an image.** A folder with any `cover`/`folder`/`front` image, on your disk or on the HAP,
+  is left alone, and so is an album whose tracks carry embedded art;
+- **guess.** No match, two albums with the same name (a self-titled band with two self-titled
+  records), or a near miss: the album is skipped and the log says why, naming the closest candidate
+  so you can check it. Compilations without an album artist are skipped rather than credited to
+  their first singer.
+
+Good manners, as MusicBrainz asks: at most **one request per second**, a User-Agent naming the
+project (no personal address), a timeout on every request. With no internet, the step says so once
+and the sync goes on without it. Every answer is kept in `.hap_sync_cache/covers.json` (the images in
+`.hap_sync_cache/covers/`), so a second run asks nothing again; an album that found no cover is asked
+again after 30 days. An analysis does fill that cache, so the sync after it goes faster.
+
+How long it takes: about two seconds per album the first time (one MusicBrainz request, one to the
+archive, then the image). `--covers-existing` on a big library is a long first run (thousands of
+albums, an hour or more), then nearly instant; **Stop** in HAP Sync interrupts it cleanly. For
+albums that are only on the HAP, it reads the first tracks' tags over the share, a block at a time,
+and sends the cover to the HAP's copy (there is no folder of yours to put it in).
+
+Tags are read with the standard library: FLAC, MP3, M4A/ALAC, DSF, WAV and AIFF. Other formats fall
+back on the folder names. There is no image library in this project, so covers are not resized: the
+archive's 500-pixel JPEG is used as it is.
+
+> **To check on a real player.** [`hap_fixit.py`](../tools/hap_fixit.py) records albums the player
+> reported as coverless although a `cover.jpg` sat in their folder, which suggests the indexer may
+> read embedded art only. If your covers do not show after a sync, that is the likely reason; please
+> say so in an issue. An album already indexed may also need the player to re-index it.
+
 ## What counts as "junk" or "unsupported"
 
 - **Junk (always skipped):** `*.ffs_tmp`, `*.ffs_lock`, `*.part`, `*.partial`, `*.tmp`,
   `*.crdownload`, `Thumbs.db`, `.DS_Store`, `desktop.ini`, AppleDouble `._*`.
 - **Playable (copied):** FLAC, WAV, AIFF, ALAC, DSF/DFF (DSD), MP3, AAC/M4A, WMA, ATRAC.
-- **Sidecars (copied, harmless — the indexer ignores them):** `cover.jpg`/`folder.jpg`, `.cue`,
+- **Sidecars (copied, harmless — never indexed as tracks):** `cover.jpg`/`folder.jpg`, `.cue`,
   `.m3u`, `.log`, `.nfo`, `.pdf`, etc.
 - **Unsupported (skipped unless `--all`):** anything else.
 

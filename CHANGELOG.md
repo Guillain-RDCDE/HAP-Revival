@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-02, album covers before Gracenote goes dark)
+
+- **HAP Sync adds the album covers that are missing.** Sony switches Gracenote off for these
+  players on 28 February 2027, and with it the player's own way of fetching covers. Before copying
+  an album folder that has neither a cover image nor embedded art, `hap_sync --covers source` looks
+  it up on MusicBrainz (artist and album from the tags, else from the folder names) and saves the
+  Cover Art Archive's front cover as `cover.jpg` in your folder; the sync then sends it first, ahead
+  of the tracks. `--covers player` leaves your folders alone and adds it to the player's copy only;
+  `--covers-existing` also covers the albums already on the player. Same three choices as boxes in
+  HAP Sync, and as `"covers"` / `"covers_existing"` in `hap_sync.json`, in all six languages.
+- **Conservative on purpose**: an album is accepted only when artist and title both match once
+  case, accents and punctuation are set aside; a near miss or two albums of the same name are
+  logged and skipped, never guessed. Audio files are never touched and no image is ever replaced.
+  `plan` (and Analyze) looks up but writes no cover.
+- **Polite to MusicBrainz**: one request per second at most, a User-Agent naming the project, a
+  timeout on every request, a quiet stop when offline, and a cache
+  (`.hap_sync_cache/covers.json`) so a second run asks nothing again. Tags are read with the
+  standard library (FLAC, MP3, M4A/ALAC, DSF, WAV, AIFF): new module
+  [`tools/hap_covers.py`](tools/hap_covers.py). Written up in
+  [`docs/12-music-sync.md`](docs/12-music-sync.md#album-covers-musicbrainz).
+
 ### Added (2026-12-01, the radio proxy)
 
 - **`tools/hap_radio_proxy.py` brings https radio stations back.** From any machine on the LAN, it
