@@ -118,6 +118,12 @@ struct ConnectView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
+            // iOS asks for Local Network access as soon as the search starts:
+            // say beforehand why, in one sentence.
+            Label("connect.localNetwork", systemImage: "wifi")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.tertiaryText)
+                .multilineTextAlignment(.center)
         }
     }
 

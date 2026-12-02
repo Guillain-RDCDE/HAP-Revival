@@ -3,7 +3,7 @@
 # to regenerate it after changing this file:  cd apps/ios && xcodegen
 name: HAPRevival
 options:
-  bundleIdPrefix: org.haprevival
+  bundleIdPrefix: us.poulpe
   deploymentTarget:
     iOS: "18.0"
   developmentLanguage: en
@@ -14,7 +14,8 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: ""            # set yours here or in Xcode (see README.md)
+    # The maintainer's paid team. Building it yourself? Put your own team here (see README.md).
+    DEVELOPMENT_TEAM: 983MSKT326
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: complete
@@ -63,10 +64,13 @@ targets:
           NSAllowsLocalNetworking: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.haprevival.remote
+        PRODUCT_BUNDLE_IDENTIFIER: us.poulpe.haprevival
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
+        # Runs on an Apple-silicon Mac as "Designed for iPhone" (not Mac Catalyst).
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
   HAPRevivalTests:
     type: bundle.unit-test
@@ -78,7 +82,7 @@ targets:
         product: HAPKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.haprevival.remote.tests
+        PRODUCT_BUNDLE_IDENTIFIER: us.poulpe.haprevival.tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/HAPRevival.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HAPRevival
         BUNDLE_LOADER: $(TEST_HOST)

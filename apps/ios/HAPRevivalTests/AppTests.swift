@@ -114,7 +114,7 @@ struct LocalisationTests {
 
     private func bundle(_ lang: String) -> Bundle? {
         let main = Bundle(for: BundleToken.self).bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        let app = Bundle.main.bundleIdentifier == "org.haprevival.remote" ? Bundle.main : Bundle(url: main)
+        let app = Bundle.main.bundleIdentifier == "us.poulpe.haprevival" ? Bundle.main : Bundle(url: main)
         guard let path = (app ?? Bundle.main).path(forResource: lang, ofType: "lproj") else { return nil }
         return Bundle(path: path)
     }

@@ -186,7 +186,7 @@ struct LibraryView: View {
     @ViewBuilder
     private var albumsSection: some View {
         if catalog.albums.isEmpty, case .failed(let message) = catalog.albumsPhase {
-            ErrorBox(message: message) { catalog.refreshAll() }
+            ErrorBox(error: message) { catalog.refreshAll() }
         } else if grid {
             AlbumGrid(albums: sortedAlbums)
         } else {
@@ -228,7 +228,7 @@ struct LibraryView: View {
     private var artistsList: some View {
         LazyVStack(alignment: .leading, spacing: 4) {
             if catalog.artists.isEmpty, case .failed(let message) = catalog.artistsPhase {
-                ErrorBox(message: message) { catalog.refreshAll() }
+                ErrorBox(error: message) { catalog.refreshAll() }
             }
             ForEach(catalog.artists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { artist in
                 NavigationLink(value: Route.artist(artist)) {

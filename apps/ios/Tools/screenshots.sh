@@ -7,7 +7,7 @@ SIM=${1:?simulator udid}
 LANG_CODE=${2:-en}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$HERE/screenshots"
-APP_ID=org.haprevival.remote
+APP_ID=us.poulpe.haprevival
 mkdir -p "$OUT"
 xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 

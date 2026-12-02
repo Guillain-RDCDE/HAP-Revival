@@ -3,8 +3,10 @@ import Synchronization
 
 /// Everything that can go wrong talking to the player.
 public enum HAPError: Error, Sendable, Equatable, LocalizedError {
-    /// The request never completed (network down, timeout, refused).
+    /// The request never completed; the text says why (no URLError behind it).
     case transport(String)
+    /// The request never reached the player, sorted from the system's URLError.
+    case network(NetworkFailure, String)
     /// The player answered with a non-200 HTTP status.
     case http(Int, String)
     /// A JSON-RPC `error: [code, message]`. `[1, "Any"]` is this device's generic
@@ -18,6 +20,7 @@ public enum HAPError: Error, Sendable, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .transport(let msg): return msg
+        case .network(let failure, let msg): return "\(failure.rawValue): \(msg)"
         case .http(let code, let url): return "HTTP \(code) on \(url)"
         case .method(let code, let message, let method): return "\(method): [\(code), \(message)]"
         case .decoding(let msg): return msg
@@ -28,9 +31,15 @@ public enum HAPError: Error, Sendable, Equatable, LocalizedError {
     /// True for the failures that mean "could not reach the player" rather than
     /// "the player said no".
     public var isUnreachable: Bool {
-        if case .transport = self { return true }
-        return false
+        switch self {
+        case .transport, .network: return true
+        default: return false
+        }
     }
+
+    /// `refused` texts that the app sorts into "not found" and "playlist changed".
+    public static let playlistGoneMessage = "the playlist is no longer on the player"
+    public static let playlistChangedMessage = "the playlist changed on the player while it was being filled"
 }
 
 /// How urgent a request is when it waits for its turn at the player.
@@ -75,7 +84,7 @@ public final class URLSessionTransport: HTTPTransport {
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             return (data, status)
         } catch let error as URLError {
-            throw HAPError.transport(error.localizedDescription)
+            throw HAPError.network(NetworkFailure(error), "URLError \(error.code.rawValue): \(error.localizedDescription)")
         }
     }
 }

@@ -115,7 +115,7 @@ public struct PlaylistEditor: Sendable {
     /// a large library. Pass a known version to the edits to skip it.
     public func currentVersion(of playlistID: Int) async throws -> Int {
         guard let row = try await library.playlists().first(where: { $0.id == playlistID }) else {
-            throw HAPError.refused("the playlist is no longer on the player")
+            throw HAPError.refused(HAPError.playlistGoneMessage)
         }
         return row.version
     }
@@ -201,13 +201,13 @@ public struct PlaylistEditor: Sendable {
                 try await waitUntilBack()
                 let have = try await library.playlistTracks(playlistID, priority: .interactive).map(\.id)
                 guard have == Array(target.prefix(have.count)) else {
-                    throw HAPError.refused("the playlist changed on the player while it was being filled")
+                    throw HAPError.refused(HAPError.playlistChangedMessage)
                 }
                 position = have.count
                 // Which version the player is at now is only in the (slow) root
                 // listing. A rare path, so pay for it rather than guess.
                 guard let fresh = try await library.playlists().first(where: { $0.id == playlistID }) else {
-                    throw HAPError.refused("the playlist is no longer on the player")
+                    throw HAPError.refused(HAPError.playlistGoneMessage)
                 }
                 version = fresh.version
                 continue

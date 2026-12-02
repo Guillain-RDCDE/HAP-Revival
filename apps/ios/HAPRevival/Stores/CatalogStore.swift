@@ -8,7 +8,7 @@ import SwiftUI
 @Observable
 final class CatalogStore {
     enum Phase: Equatable {
-        case idle, loading, loaded, failed(String)
+        case idle, loading, loaded, failed(UserFacingError)
         var isLoading: Bool { self == .loading }
     }
 
@@ -91,7 +91,7 @@ final class CatalogStore {
             favorites = try await library.favorites()
             favoritesPhase = .loaded
         } catch {
-            favoritesPhase = .failed(Self.message(error))
+            favoritesPhase = .failed(UserFacingError(error))
         }
         newlyAdded = (try? await library.playlistTracks(Playlist.Automatic.newlyAdded.rawValue)) ?? newlyAdded
         recentlyPlayed = (try? await library.playlistTracks(Playlist.Automatic.recentlyPlayed.rawValue)) ?? recentlyPlayed
@@ -118,7 +118,7 @@ final class CatalogStore {
                 await cache.save(snap); snapshot = snap
                 playlistsPhase = .loaded
             } catch {
-                playlistsPhase = playlists.isEmpty ? .failed(Self.message(error)) : .loaded
+                playlistsPhase = playlists.isEmpty ? .failed(UserFacingError(error)) : .loaded
             }
         }
         if Task.isCancelled { return }
@@ -137,7 +137,7 @@ final class CatalogStore {
                 await cache.save(snap); snapshot = snap
                 albumsPhase = .loaded
             } catch {
-                albumsPhase = albums.isEmpty ? .failed(Self.message(error)) : .loaded
+                albumsPhase = albums.isEmpty ? .failed(UserFacingError(error)) : .loaded
             }
         }
         if Task.isCancelled { return }
@@ -156,7 +156,7 @@ final class CatalogStore {
                 await cache.save(snap); snapshot = snap
                 artistsPhase = .loaded
             } catch {
-                artistsPhase = artists.isEmpty ? .failed(Self.message(error)) : .loaded
+                artistsPhase = artists.isEmpty ? .failed(UserFacingError(error)) : .loaded
             }
         }
         progressNote = nil
@@ -200,7 +200,7 @@ final class CatalogStore {
                 }
                 self.harvestPhase = .loaded
             } catch {
-                self?.harvestPhase = .failed(Self.message(error))
+                self?.harvestPhase = .failed(UserFacingError(error))
             }
             self?.progressNote = nil
             self?.harvestTask = nil
@@ -389,8 +389,9 @@ final class CatalogStore {
     func coverURL(for album: Album) -> URL? { library?.coverURL(for: album) }
     func coverURL(for track: Track) -> URL? { library?.coverURL(for: track) }
 
-    static func message(_ error: Error) -> String {
-        (error as? HAPError)?.errorDescription ?? error.localizedDescription
+    /// One plain sentence for a toast or a footnote; the detail goes to the log.
+    nonisolated static func message(_ error: Error) -> String {
+        UserFacingError(error).message
     }
 }
 

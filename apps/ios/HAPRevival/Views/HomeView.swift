@@ -16,8 +16,8 @@ struct HomeView: View {
                     NowPlayingHero()
                         .padding(.horizontal, 16)
                 }
-                if case .unreachable(let message) = model.state {
-                    UnreachableCard(message: message)
+                if case .unreachable(let error) = model.state {
+                    UnreachableCard(error: error)
                         .padding(.horizontal, 16)
                 }
                 quickGrid
@@ -314,17 +314,17 @@ struct FavoriteCard: View {
 }
 
 struct UnreachableCard: View {
-    let message: String
+    let error: UserFacingError
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("conn.unreachable.title", systemImage: "wifi.exclamationmark")
                 .font(.system(size: 15, weight: .bold))
-            Text("conn.unreachable.body")
+            Text(error.message)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.secondaryText)
-            Text(message).font(.system(size: 11).monospaced()).foregroundStyle(Theme.tertiaryText).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("conn.retry") { if let host = model.host { model.connect(to: host) } }
                     .buttonStyle(.borderedProminent)
@@ -332,6 +332,7 @@ struct UnreachableCard: View {
                     .buttonStyle(.bordered)
             }
             .padding(.top, 4)
+            ErrorDetails(detail: error.detail)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

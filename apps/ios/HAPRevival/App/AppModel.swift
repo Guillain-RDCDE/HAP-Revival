@@ -11,7 +11,7 @@ enum AppTab: String, Hashable, CaseIterable {
 @Observable
 final class AppModel {
     enum ConnectionState: Equatable {
-        case disconnected, connecting, connected, unreachable(String)
+        case disconnected, connecting, connected, unreachable(UserFacingError)
     }
 
     private(set) var host: String?
@@ -77,7 +77,7 @@ final class AppModel {
                 systemInfo = try await HAPClient(connection: connection).systemInfo(priority: .interactive)
                 state = .connected
             } catch {
-                state = .unreachable(CatalogStore.message(error))
+                state = .unreachable(UserFacingError(error))
             }
         }
     }

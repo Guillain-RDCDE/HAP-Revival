@@ -54,17 +54,29 @@ On macOS 15+ a freshly built command-line tool may be refused the local network;
 Apple's Python then: `/usr/bin/python3 Tools/tcp_relay.py <ip> 60200 --listen 60210` and
 `hap-smoke 127.0.0.1 --port 60210`.
 
-## TestFlight
+## Signing, iPhone, Mac and TestFlight
 
-1. Open `HAPRevival.xcodeproj` in Xcode, select the **HAPRevival** target › *Signing & Capabilities*,
-   tick *Automatically manage signing* and choose your team. Or set it once for good in `project.yml`
-   (`DEVELOPMENT_TEAM: ABCDE12345`) and run `xcodegen`.
-2. Change the bundle id (`PRODUCT_BUNDLE_IDENTIFIER`, `org.haprevival.remote`) to one your team owns.
-3. Create the app record in App Store Connect with that bundle id.
-4. In Xcode: *Product › Archive* (destination "Any iOS Device"), then *Distribute App › TestFlight*.
-   From the command line:
-   `xcodebuild archive -project HAPRevival.xcodeproj -scheme HAPRevival -destination 'generic/platform=iOS' -archivePath build/HAPRevival.xcarchive DEVELOPMENT_TEAM=ABCDE12345`
-   then `xcodebuild -exportArchive -archivePath build/HAPRevival.xcarchive -exportOptionsPlist <your ExportOptions.plist> -exportPath build/export`.
+`project.yml` signs with the maintainer's paid team (`DEVELOPMENT_TEAM: 983MSKT326`, automatic signing) and
+the bundle id `us.poulpe.haprevival`. Building it yourself? Put your own team and a bundle id you own in
+`project.yml` and run `xcodegen`. The three scripts below force that one team and stop if anything else
+(a free "Personal Team" in particular) shows up in the build or in the signature.
+
+Once, on this Mac: Xcode › Settings › Accounts › + › Apple ID, sign in with the Apple ID of the team.
+
+- **On an iPhone, by cable** — `Tools/install_on_iphone.sh` builds, signs, installs and launches. First plug the
+  iPhone in, unlock it, tap *Trust*, and turn on Settings › Privacy & Security › Developer Mode (restart,
+  then *Turn On*). The first build registers the iPhone in the team.
+- **On this Mac (Apple silicon), as "Designed for iPhone"** — `Tools/run_on_mac.sh` (extra arguments go to the
+  app, e.g. `-HAPHost <ip>`); `Tools/run_on_mac.sh --clean` removes its build folder.
+- **TestFlight** — create the app record in App Store Connect (bundle id `us.poulpe.haprevival`), then
+  `Tools/testflight.sh`: archive (build number = UTC time, `YYYYMMDDHHMM`), check the signature, ask, then
+  export and upload with `ExportOptions.plist` (`app-store-connect`, automatic signing).
+
+On first launch iOS (and macOS) asks whether the app may find devices on the local network; the connect
+screen says so in one sentence. Refused by mistake: Settings › Privacy & Security › Local Network.
+
+Errors are shown as one plain sentence (`UserFacingError`, sorted by `HAPKit.Failure`); the technical
+text is under *Details* and in the log (subsystem `us.poulpe.haprevival`, category `errors`).
 
 Notes for review: the app needs Local Network permission (explained in its Info.plist strings). SSDP
 discovery on a device needs Apple's multicast entitlement (`com.apple.developer.networking.multicast`),

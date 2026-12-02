@@ -113,7 +113,7 @@ struct SearchView: View {
         case .loading:
             return String(localized: "search.index.building")
         case .failed(let m):
-            return String(localized: "search.index.failed \(m)")
+            return String(localized: "search.index.failed \(m.message)")
         case .idle:
             return String(localized: "search.index.explain")
         }

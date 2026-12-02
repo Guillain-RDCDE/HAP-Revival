@@ -20,7 +20,7 @@ final class PlayerStore {
     private(set) var sleepTimer: SleepTimer?
     private(set) var power: String = ""
     private(set) var pushActive = false
-    private(set) var lastError: String?
+    private(set) var lastError: UserFacingError?
     /// A seek in progress: the scrubber shows this instead of the player's position.
     var scrubbing: Double?
 
@@ -81,7 +81,7 @@ final class PlayerStore {
             apply(np)
             lastError = nil
         } catch {
-            lastError = (error as? HAPError)?.errorDescription ?? error.localizedDescription
+            lastError = UserFacingError(error)
         }
     }
 
@@ -133,7 +133,7 @@ final class PlayerStore {
                 try await action(client)
                 lastError = nil
             } catch {
-                lastError = (error as? HAPError)?.errorDescription ?? error.localizedDescription
+                lastError = UserFacingError(error)
                 Haptics.error()
             }
             if thenRefresh {
@@ -198,7 +198,7 @@ final class PlayerStore {
             try await client.playTracks(tracks.map(\.id), startIndex: index)
             lastError = nil
         } catch {
-            lastError = (error as? HAPError)?.errorDescription ?? error.localizedDescription
+            lastError = UserFacingError(error)
             Haptics.error()
             await refresh()
             throw error

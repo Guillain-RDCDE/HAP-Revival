@@ -9,7 +9,7 @@ struct AlbumDetailView: View {
     @Environment(CatalogStore.self) private var catalog
     @Environment(PlayerStore.self) private var player
     @State private var tracks: [Track] = []
-    @State private var error: String?
+    @State private var error: UserFacingError?
     @State private var loading = true
     @State private var tint: Color = Theme.elevated
     @State private var addTarget: AddTarget?
@@ -141,7 +141,7 @@ struct AlbumDetailView: View {
         if loading && tracks.isEmpty {
             ProgressView().padding(40)
         } else if let error, tracks.isEmpty {
-            ErrorBox(message: error) { Task { await load() } }
+            ErrorBox(error: error) { Task { await load() } }
         } else {
             LazyVStack(spacing: 2) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
@@ -182,7 +182,7 @@ struct AlbumDetailView: View {
             tracks = try await catalog.albumTracks(album.id)
             error = nil
         } catch {
-            self.error = CatalogStore.message(error)
+            self.error = UserFacingError(error)
         }
         loading = false
     }
@@ -200,7 +200,7 @@ struct ArtistDetailView: View {
     let artist: Artist
     @Environment(CatalogStore.self) private var catalog
     @State private var albums: [Album] = []
-    @State private var error: String?
+    @State private var error: UserFacingError?
     @State private var loading = true
 
     var body: some View {
@@ -241,7 +241,7 @@ struct ArtistDetailView: View {
                     if loading && albums.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(30)
                     } else if let error, albums.isEmpty {
-                        ErrorBox(message: error) { Task { await load() } }
+                        ErrorBox(error: error) { Task { await load() } }
                     } else {
                         AlbumGrid(albums: albums)
                     }
@@ -262,7 +262,7 @@ struct ArtistDetailView: View {
             albums = try await catalog.artistAlbums(artist.id)
             error = nil
         } catch {
-            self.error = CatalogStore.message(error)
+            self.error = UserFacingError(error)
         }
         loading = false
     }
@@ -313,7 +313,7 @@ struct PlaylistDetailView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(\.dismiss) private var dismiss
     @State private var tracks: [Track] = []
-    @State private var error: String?
+    @State private var error: UserFacingError?
     @State private var loading = true
     @State private var confirmDelete = false
     @State private var addTarget: AddTarget?
@@ -370,7 +370,7 @@ struct PlaylistDetailView: View {
             if loading && tracks.isEmpty {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             } else if let error, tracks.isEmpty {
-                ErrorBox(message: error) { Task { await load() } }.listRowBackground(Color.clear)
+                ErrorBox(error: error) { Task { await load() } }.listRowBackground(Color.clear)
             } else if tracks.isEmpty {
                 Text("playlist.empty")
                     .font(.system(size: 14))
@@ -529,6 +529,7 @@ struct PlaylistDetailView: View {
                     await load()
                     return
                 default:
+                    _ = UserFacingError(error)  // the detail goes to the log
                     editMessage = String(localized: "playlist.editFailed")
                 }
             }
@@ -542,7 +543,7 @@ struct PlaylistDetailView: View {
             tracks = try await catalog.playlistTracks(playlist.id)
             error = nil
         } catch {
-            self.error = CatalogStore.message(error)
+            self.error = UserFacingError(error)
         }
         loading = false
     }
@@ -598,18 +599,39 @@ struct FavoritesView: View {
 }
 
 struct ErrorBox: View {
-    let message: String
+    let error: UserFacingError
     var retry: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(Theme.amber)
             Text("error.couldNotRead").font(.system(size: 15, weight: .semibold))
-            Text(message).font(.system(size: 12)).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
+            Text(error.message).font(.system(size: 13)).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
             Button("conn.retry", action: retry).buttonStyle(.bordered)
+            ErrorDetails(detail: error.detail)
         }
         .frame(maxWidth: .infinity)
         .padding(24)
+    }
+}
+
+/// The technical side of an error, folded away under "Details".
+struct ErrorDetails: View {
+    let detail: String
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            Text(detail)
+                .font(.system(size: 11).monospaced())
+                .foregroundStyle(Theme.tertiaryText)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+        } label: {
+            Text("error.details").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.tertiaryText)
+        }
+        .tint(Theme.tertiaryText)
     }
 }
 

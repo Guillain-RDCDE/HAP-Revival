@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		081EC68031BF6D9ACCA52B9F /* CatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A419CAC9C7F7B40089766C2 /* CatalogStore.swift */; };
+		09A912608FCF6BAE192EB280 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4B6E9AE452D1FB7AF77032D1 /* PrivacyInfo.xcprivacy */; };
+		0CE9BA9A60192463BD338E55 /* UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A3C987EDB8EA5E4D3441B3 /* UserFacingError.swift */; };
 		12FB0F872507A4A76123115A /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDB97B31DF1E0E54969A9E0B /* SearchView.swift */; };
 		1BC3616A7E49BC93BF856B74 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DB61D54161C0E28F896D3A5 /* HomeView.swift */; };
 		323CAE3AD1F8EF69623CE301 /* HAPKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8220D49223EB1A6D4ED5800B /* HAPKit */; };
@@ -27,6 +29,7 @@
 		BF792CF4939FB94F7AB98681 /* AppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F0E63C4F006F00D2EF6C52 /* AppTests.swift */; };
 		C136C3C5CB0B1993EB674097 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 064AC9F0D52CA1EAED318358 /* InfoPlist.xcstrings */; };
 		E4FBEB8C0F46FC14DD05CD63 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A9FA3FCA197596D2EC5D81E1 /* Assets.xcassets */; };
+		ED2CBA587316E4CA13AEC876 /* ErrorMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FD687D47FA6E5E726F43AA7 /* ErrorMessageTests.swift */; };
 		F0FE975CD1BD2955907CA24F /* HAPKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8382CB3CA2A1CF652DB3D5A9 /* HAPKit */; };
 		FA64584C7E68C6C923DB4855 /* Cards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4B65EA00620557C2F4D9FC /* Cards.swift */; };
 		FF549C9C9D78A42EBCF4D510 /* DetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD71515B27A021731E6CB9B /* DetailViews.swift */; };
@@ -52,12 +55,15 @@
 		412AC3CC8182F2F5229615C4 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		45DC48520F8F14A01D2A62E2 /* LockScreenControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenControls.swift; sourceTree = "<group>"; };
 		4610BCB06658DFACEC2BD085 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
+		4B6E9AE452D1FB7AF77032D1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		54A41D541D855BDF656061C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5996D0FDD792824595477762 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		687BFC813DB57C5ADDAB25D0 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		6DB61D54161C0E28F896D3A5 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		6FD687D47FA6E5E726F43AA7 /* ErrorMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorMessageTests.swift; sourceTree = "<group>"; };
 		7AA3FB2489803B3DF181C2F6 /* PlayerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettingsView.swift; sourceTree = "<group>"; };
 		80F0E63C4F006F00D2EF6C52 /* AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTests.swift; sourceTree = "<group>"; };
+		87A3C987EDB8EA5E4D3441B3 /* UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserFacingError.swift; sourceTree = "<group>"; };
 		8A23F1CC297983807A5438F2 /* HAPRevival.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HAPRevival.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9F55B2C9DD21A5867549C664 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		A8CAE1099D47051C00940321 /* PlayerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerStore.swift; sourceTree = "<group>"; };
@@ -116,6 +122,7 @@
 				A9FA3FCA197596D2EC5D81E1 /* Assets.xcassets */,
 				064AC9F0D52CA1EAED318358 /* InfoPlist.xcstrings */,
 				060FEFFF7DE5C2D9F91F20BF /* Localizable.xcstrings */,
+				4B6E9AE452D1FB7AF77032D1 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -125,6 +132,7 @@
 			children = (
 				687BFC813DB57C5ADDAB25D0 /* AppModel.swift */,
 				BC7CAD7A1A7B292D9661D418 /* HAPRevivalApp.swift */,
+				87A3C987EDB8EA5E4D3441B3 /* UserFacingError.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -189,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				80F0E63C4F006F00D2EF6C52 /* AppTests.swift */,
+				6FD687D47FA6E5E726F43AA7 /* ErrorMessageTests.swift */,
 			);
 			path = HAPRevivalTests;
 			sourceTree = "<group>";
@@ -246,11 +255,11 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					1C750D22B14910CEAC11C705 = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = 983MSKT326;
 						ProvisioningStyle = Automatic;
 					};
 					2959BB5561696A96B3C52C11 = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = 983MSKT326;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -291,6 +300,7 @@
 				E4FBEB8C0F46FC14DD05CD63 /* Assets.xcassets in Resources */,
 				C136C3C5CB0B1993EB674097 /* InfoPlist.xcstrings in Resources */,
 				B04DB699A26881E33C730EDB /* Localizable.xcstrings in Resources */,
+				09A912608FCF6BAE192EB280 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -302,6 +312,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				BF792CF4939FB94F7AB98681 /* AppTests.swift in Sources */,
+				ED2CBA587316E4CA13AEC876 /* ErrorMessageTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -326,6 +337,7 @@
 				3DD0B215FCF79B19D5032958 /* PlayerStore.swift in Sources */,
 				12FB0F872507A4A76123115A /* SearchView.swift in Sources */,
 				77FFFB738322501DD865DD3A /* Theme.swift in Sources */,
+				0CE9BA9A60192463BD338E55 /* UserFacingError.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -350,7 +362,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.haprevival.remote.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = us.poulpe.haprevival.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HAPRevival.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HAPRevival";
@@ -369,8 +381,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.haprevival.remote;
+				PRODUCT_BUNDLE_IDENTIFIER = us.poulpe.haprevival;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -387,8 +401,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.haprevival.remote;
+				PRODUCT_BUNDLE_IDENTIFIER = us.poulpe.haprevival;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -430,7 +446,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 983MSKT326;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -474,7 +490,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.haprevival.remote.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = us.poulpe.haprevival.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HAPRevival.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HAPRevival";
@@ -518,7 +534,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 983MSKT326;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
