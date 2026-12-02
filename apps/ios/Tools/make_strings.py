@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Build the app's string catalogs (Localizable.xcstrings, InfoPlist.xcstrings).
+
+Six languages, like the rest of HAP-Revival: en, fr, de, es, it, ja. Where the
+web remote already says the same thing (sound settings, their notes, the slow
+first listing…), the wording is taken from tools/locales so the two apps agree;
+everything else is in OWN below.
+
+    python3 apps/ios/Tools/make_strings.py
+"""
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+RES = HERE.parent / "HAPRevival" / "Resources"
+LANGS = ["en", "fr", "de", "es", "it", "ja"]
+
+LOCALES = {l: json.loads((REPO / "tools" / "locales" / f"{l}.json").read_text(encoding="utf-8")) for l in LANGS}
+
+# App key -> key in tools/locales (the web remote's catalogue).
+BORROWED = {
+    "sound.title": "web.sound.title",
+    "sound.dsee": "web.sound.dsee",
+    "sound.dsee.note": "web.sound.dsee_note",
+    "sound.dsd": "web.sound.dsd",
+    "sound.dsd.note": "web.sound.dsd_note",
+    "sound.gapless": "web.sound.gapless",
+    "sound.gapless.note": "web.sound.gapless_note",
+    "sound.volnorm": "web.sound.volnorm",
+    "sound.volnorm.note": "web.sound.volnorm_note",
+    "sound.oversampling": "web.sound.oversampling",
+    "sound.oversampling.note": "web.sound.oversampling_note",
+    "sound.value.precision": "web.val.precision",
+    "sound.value.normal": "web.val.normal",
+    "sound.value.auto": "common.auto",
+    "sound.value.on": "common.on",
+    "sound.value.off": "common.off",
+    "playback.title": "web.playback.title",
+    "sleep.title": "web.playback.sleep",
+    "vol.fixed": "web.vol.no_amp",
+    "vol.title": "web.playback.volume",
+    "lib.artists": "web.lib.artists",
+    "lib.albums": "web.lib.albums",
+    "lib.playlists": "web.lib.playlists",
+    "lib.favorites": "web.lib.favorites",
+    "catalog.slowNote": "web.lib.slow_note",
+    "search.index.explain": "web.lib.no_index",
+    "search.index.build": "web.lib.build_index",
+    "search.index.building": "web.lib.indexing",
+    "about.title": "web.about.title",
+    "power.standby.confirm": "web.confirm_standby",
+}
+
+# key -> [en, fr, de, es, it, ja]
+OWN = {
+    # tabs
+    "tab.home": ["Home", "Accueil", "Start", "Inicio", "Home", "ホーム"],
+    "tab.search": ["Search", "Rechercher", "Suche", "Buscar", "Cerca", "検索"],
+    "tab.library": ["Library", "Bibliothèque", "Mediathek", "Biblioteca", "Libreria", "ライブラリ"],
+    "tab.player": ["Player", "Platine", "Player", "Reproductor", "Lettore", "プレーヤー"],
+    # common
+    "common.cancel": ["Cancel", "Annuler", "Abbrechen", "Cancelar", "Annulla", "キャンセル"],
+    "common.close": ["Close", "Fermer", "Schließen", "Cerrar", "Chiudi", "閉じる"],
+    "common.done": ["Done", "OK", "Fertig", "Listo", "Fine", "完了"],
+    "common.more": ["More", "Plus", "Mehr", "Más", "Altro", "その他"],
+    "common.play": ["Play", "Lire", "Abspielen", "Reproducir", "Riproduci", "再生"],
+    "common.seeAll": ["See all", "Tout voir", "Alle", "Ver todo", "Vedi tutto", "すべて表示"],
+    # home
+    "home.greeting.morning": ["Good morning", "Bonjour", "Guten Morgen", "Buenos días", "Buongiorno", "おはようございます"],
+    "home.greeting.afternoon": ["Good afternoon", "Bon après-midi", "Guten Tag", "Buenas tardes", "Buon pomeriggio", "こんにちは"],
+    "home.greeting.evening": ["Good evening", "Bonsoir", "Guten Abend", "Buenas noches", "Buonasera", "こんばんは"],
+    "home.recentlyAdded": ["Recently added", "Ajouts récents", "Neu hinzugefügt", "Añadido recientemente", "Aggiunti di recente", "最近追加した項目"],
+    "home.favorites": ["Your favourites", "Vos favoris", "Deine Favoriten", "Tus favoritos", "I tuoi preferiti", "お気に入り"],
+    "home.quick.favorites": ["Favourites", "Favoris", "Favoriten", "Favoritos", "Preferiti", "お気に入り"],
+    "home.albums": ["Albums for today", "Albums du jour", "Alben für heute", "Álbumes para hoy", "Album di oggi", "今日のアルバム"],
+    "home.artists": ["Artists", "Artistes", "Künstler", "Artistas", "Artisti", "アーティスト"],
+    "home.playlists": ["Playlists", "Listes de lecture", "Playlists", "Listas", "Playlist", "プレイリスト"],
+    "home.recentlyPlayed": ["Jump back in", "Réécouter", "Weiterhören", "Volver a escuchar", "Riascolta", "最近再生した項目"],
+    # library
+    "lib.title": ["Your Library", "Votre bibliothèque", "Deine Mediathek", "Tu biblioteca", "La tua libreria", "ライブラリ"],
+    "lib.album": ["Album", "Album", "Album", "Álbum", "Album", "アルバム"],
+    "lib.artist": ["Artist", "Artiste", "Künstler", "Artista", "Artista", "アーティスト"],
+    "lib.playlist": ["Playlist", "Liste de lecture", "Playlist", "Lista", "Playlist", "プレイリスト"],
+    "lib.sort": ["Sort", "Trier", "Sortieren", "Ordenar", "Ordina", "並べ替え"],
+    "lib.sort.name": ["Title", "Titre", "Titel", "Título", "Titolo", "タイトル"],
+    "lib.sort.artist": ["Artist", "Artiste", "Künstler", "Artista", "Artista", "アーティスト"],
+    "lib.layout": ["Grid or list", "Grille ou liste", "Raster oder Liste", "Cuadrícula o lista", "Griglia o elenco", "グリッド／リスト"],
+    "lib.clearFilter": ["Show everything", "Tout afficher", "Alles zeigen", "Mostrar todo", "Mostra tutto", "すべて表示"],
+    "lib.addToPlaylist": ["Add to playlist", "Ajouter à une liste", "Zur Playlist hinzufügen", "Añadir a una lista", "Aggiungi a playlist", "プレイリストに追加"],
+    "lib.addAlbumToPlaylist": ["Add album to a playlist", "Ajouter l'album à une liste", "Album zu einer Playlist hinzufügen", "Añadir el álbum a una lista", "Aggiungi l'album a una playlist", "アルバムをプレイリストに追加"],
+    "artist.albums": ["Albums", "Albums", "Alben", "Álbumes", "Album", "アルバム"],
+    "album.playFirst": ["Play from the first track", "Lire depuis la première piste", "Ab dem ersten Titel abspielen", "Reproducir desde la primera pista", "Riproduci dalla prima traccia", "最初のトラックから再生"],
+    # automatic playlists
+    "auto.newlyAdded": ["Newly added", "Nouveautés", "Neu hinzugefügt", "Novedades", "Novità", "新規追加"],
+    "auto.mostPlayed": ["Most played", "Les plus écoutés", "Meistgespielt", "Más escuchadas", "Più ascoltati", "よく再生"],
+    "auto.leastPlayed": ["Least played", "Les moins écoutés", "Selten gespielt", "Menos escuchadas", "Meno ascoltati", "あまり再生していない"],
+    "auto.recentlyPlayed": ["Recently played", "Écoutés récemment", "Zuletzt gespielt", "Escuchadas recientemente", "Ascoltati di recente", "最近再生"],
+    # playlists
+    "playlist.new": ["New playlist", "Nouvelle liste", "Neue Playlist", "Nueva lista", "Nuova playlist", "新規プレイリスト"],
+    "playlist.new.hint": ["Made on the player, playable from its front panel", "Créée sur la platine, lisible depuis sa façade", "Auf dem Player angelegt, auch am Gerät abspielbar", "Se crea en el reproductor y se oye desde su panel", "Creata sul lettore, ascoltabile dal suo pannello", "プレーヤー本体に作成、本体からも再生できます"],
+    "playlist.newName": ["Playlist name", "Nom de la liste", "Name der Playlist", "Nombre de la lista", "Nome della playlist", "プレイリスト名"],
+    "playlist.create": ["Create", "Créer", "Anlegen", "Crear", "Crea", "作成"],
+    "playlist.existing": ["Your playlists", "Vos listes", "Deine Playlists", "Tus listas", "Le tue playlist", "あなたのプレイリスト"],
+    "playlist.automatic": ["Automatic", "Automatique", "Automatisch", "Automática", "Automatica", "自動"],
+    "playlist.delete": ["Delete playlist", "Supprimer la liste", "Playlist löschen", "Eliminar lista", "Elimina playlist", "プレイリストを削除"],
+    "playlist.deleted": ["Playlist deleted", "Liste supprimée", "Playlist gelöscht", "Lista eliminada", "Playlist eliminata", "プレイリストを削除しました"],
+    "playlist.empty": ["No tracks yet. Add some from any album or list with a long press.", "Aucune piste pour l'instant. Ajoutez-en depuis un album ou une liste, par un appui long.", "Noch keine Titel. Füge welche aus einem Album oder einer Liste per langem Drücken hinzu.", "Aún no hay pistas. Añade desde cualquier álbum o lista con una pulsación larga.", "Ancora nessuna traccia. Aggiungine da un album o un elenco con una pressione prolungata.", "まだトラックがありません。アルバムやリストで長押しして追加できます。"],
+    "playlist.pacingNote": ["One track at a time, with a pause between each: the player drops out if it is rushed.", "Une piste à la fois, avec une pause entre chaque : la platine décroche si on la presse.", "Ein Titel nach dem anderen, mit Pause dazwischen: Zu schnell, und der Player steigt aus.", "Una pista cada vez, con una pausa entre ellas: el reproductor se cae si se le apura.", "Una traccia alla volta, con una pausa tra l'una e l'altra: il lettore cade se lo si mette fretta.", "1曲ずつ間隔を空けて追加します。急ぐとプレーヤーが応答しなくなります。"],
+    # now playing
+    "np.nothing": ["Not playing", "Rien en lecture", "Keine Wiedergabe", "Nada en reproducción", "Nessuna riproduzione", "再生していません"],
+    "np.nowPlaying": ["Now playing", "En lecture", "Läuft gerade", "Sonando ahora", "In riproduzione", "再生中"],
+    "np.paused": ["Paused", "En pause", "Pausiert", "En pausa", "In pausa", "一時停止中"],
+    "np.playingFrom": ["Playing from", "Lecture depuis", "Wiedergabe von", "Reproduciendo desde", "In riproduzione da", "再生元"],
+    "np.readingLibrary": ["Reading your library…", "Lecture de votre bibliothèque…", "Mediathek wird gelesen …", "Leyendo tu biblioteca…", "Lettura della libreria…", "ライブラリを読み込み中…"],
+    "np.play": ["Play", "Lecture", "Abspielen", "Reproducir", "Riproduci", "再生"],
+    "np.pause": ["Pause", "Pause", "Pause", "Pausa", "Pausa", "一時停止"],
+    "np.next": ["Next", "Suivant", "Weiter", "Siguiente", "Successivo", "次へ"],
+    "np.previous": ["Previous", "Précédent", "Zurück", "Anterior", "Precedente", "前へ"],
+    "np.shuffle": ["Shuffle", "Aléatoire", "Zufallswiedergabe", "Aleatorio", "Casuale", "シャッフル"],
+    "np.repeat": ["Repeat", "Répéter", "Wiederholen", "Repetir", "Ripeti", "リピート"],
+    "np.favorite": ["Favourite", "Favori", "Favorit", "Favorito", "Preferito", "お気に入り"],
+    "np.unfavorite": ["Remove from favourites", "Retirer des favoris", "Aus Favoriten entfernen", "Quitar de favoritos", "Rimuovi dai preferiti", "お気に入りから削除"],
+    "np.dislike": ["Mark as disliked", "Marquer « n'aime pas »", "Als „mag ich nicht“ markieren", "Marcar como «no me gusta»", "Segna come «non mi piace»", "低評価にする"],
+    "np.undislike": ["Clear dislike", "Retirer « n'aime pas »", "„Mag ich nicht“ entfernen", "Quitar «no me gusta»", "Rimuovi «non mi piace»", "低評価を解除"],
+    "np.goToAlbum": ["Go to album", "Voir l'album", "Zum Album", "Ir al álbum", "Vai all'album", "アルバムへ移動"],
+    "np.hiRes": ["HI-RES", "HI-RES", "HI-RES", "HI-RES", "HI-RES", "ハイレゾ"],
+    "np.position": ["Position", "Position", "Position", "Posición", "Posizione", "再生位置"],
+    "source.internal": ["Internal drive", "Disque interne", "Interne Festplatte", "Disco interno", "Disco interno", "内蔵ドライブ"],
+    "source.usb": ["USB drive", "Disque USB", "USB-Laufwerk", "Disco USB", "Disco USB", "USBドライブ"],
+    # sound (the rest comes from tools/locales)
+    "sound.dseeHX": ["DSEE HX", "DSEE HX", "DSEE HX", "DSEE HX", "DSEE HX", "DSEE HX"],
+    "sound.bass": ["Bass", "Graves", "Bässe", "Graves", "Bassi", "低音"],
+    "sound.treble": ["Treble", "Aigus", "Höhen", "Agudos", "Alti", "高音"],
+    "sound.toneBypass": ["Tone control bypass", "Contourner le réglage de tonalité", "Klangregelung umgehen", "Omitir control de tono", "Bypass controllo toni", "トーンコントロールをバイパス"],
+    "sound.loading": ["Reading the player's settings…", "Lecture des réglages de la platine…", "Einstellungen werden gelesen …", "Leyendo los ajustes del reproductor…", "Lettura delle impostazioni…", "設定を読み込み中…"],
+    "sound.footer": ["These are the player's own settings: they apply whatever plays, from the front panel too.", "Ce sont les réglages de la platine elle-même : ils valent pour tout ce qu'elle lit, façade comprise.", "Das sind die Einstellungen des Players selbst: Sie gelten für alles, was er spielt.", "Son los ajustes del propio reproductor: valen para todo lo que reproduce.", "Sono le impostazioni del lettore stesso: valgono per tutto ciò che riproduce.", "プレーヤー本体の設定です。本体での再生にも適用されます。"],
+    "sleep.off": ["Off", "Désactivée", "Aus", "Desactivado", "Disattivato", "オフ"],
+    "vol.fixed.short": ["Fixed — set it on your amplifier", "Fixe — réglez-le sur l'ampli", "Fest — am Verstärker einstellen", "Fijo — ajústalo en el amplificador", "Fisso — regolalo sull'amplificatore", "固定 — アンプで調整"],
+    "vol.mute": ["Mute", "Sourdine", "Stumm", "Silenciar", "Muto", "消音"],
+    # catalogue
+    "catalog.title": ["Catalogue", "Catalogue", "Katalog", "Catálogo", "Catalogo", "カタログ"],
+    "catalog.reading": ["Reading your library…", "Lecture de votre bibliothèque…", "Mediathek wird gelesen …", "Leyendo tu biblioteca…", "Lettura della libreria…", "ライブラリを読み込み中…"],
+    "catalog.reading.playlists": ["Reading your playlists…", "Lecture des listes…", "Playlists werden gelesen …", "Leyendo las listas…", "Lettura delle playlist…", "プレイリストを読み込み中…"],
+    "catalog.reading.albums": ["Reading your albums…", "Lecture des albums…", "Alben werden gelesen …", "Leyendo los álbumes…", "Lettura degli album…", "アルバムを読み込み中…"],
+    "catalog.reading.artists": ["Reading your artists…", "Lecture des artistes…", "Künstler werden gelesen …", "Leyendo los artistas…", "Lettura degli artisti…", "アーティストを読み込み中…"],
+    "catalog.readingShort": ["reading…", "lecture…", "wird gelesen …", "leyendo…", "lettura…", "読み込み中…"],
+    "catalog.failedShort": ["not read", "non lu", "nicht gelesen", "sin leer", "non letto", "未読込"],
+    "catalog.notIndexed": ["not indexed", "non indexées", "nicht indiziert", "sin indexar", "non indicizzate", "未索引"],
+    "catalog.readAt": ["Read", "Lu", "Gelesen", "Leído", "Letto", "読込日時"],
+    "catalog.refresh": ["Read the catalogue again", "Relire le catalogue", "Katalog neu lesen", "Volver a leer el catálogo", "Rileggi il catalogo", "カタログを再読込"],
+    "catalog.refreshing": ["Reading the catalogue again — a few minutes", "Relecture du catalogue — quelques minutes", "Katalog wird neu gelesen — einige Minuten", "Releyendo el catálogo — unos minutos", "Rilettura del catalogo — qualche minuto", "カタログを再読込中 — 数分かかります"],
+    "catalog.footer": ["The player takes a minute or more for each full listing, so the app keeps a copy on this phone and reads it again once a week, or when you ask. Albums, playlists and favourites themselves are always read live.", "La platine met une minute ou plus pour chaque liste complète : l'appli en garde une copie sur ce téléphone et la relit chaque semaine, ou à votre demande. Le contenu des albums, listes et favoris est toujours lu en direct.", "Der Player braucht für jede vollständige Liste eine Minute oder mehr. Die App behält daher eine Kopie auf diesem Telefon und liest sie wöchentlich oder auf Wunsch neu. Inhalte von Alben, Playlists und Favoriten werden immer live gelesen.", "El reproductor tarda un minuto o más en cada lista completa, así que la app guarda una copia en este teléfono y la vuelve a leer cada semana o cuando lo pidas. El contenido de álbumes, listas y favoritos siempre se lee en directo.", "Il lettore impiega un minuto o più per ogni elenco completo: l'app ne tiene una copia su questo telefono e la rilegge ogni settimana o su richiesta. Il contenuto di album, playlist e preferiti è sempre letto dal vivo.", "プレーヤーは全一覧の作成に1分以上かかるため、アプリはこの端末に控えを保存し、週に一度または指示があったときに再読込します。アルバム・プレイリスト・お気に入りの中身は常にその場で読み込みます。"],
+    # search
+    "search.prompt": ["Artists, albums, tracks", "Artistes, albums, pistes", "Künstler, Alben, Titel", "Artistas, álbumes, pistas", "Artisti, album, tracce", "アーティスト、アルバム、トラック"],
+    "search.browse": ["Browse", "Parcourir", "Stöbern", "Explorar", "Sfoglia", "ブラウズ"],
+    "search.top": ["Top result", "Meilleur résultat", "Top-Ergebnis", "Mejor resultado", "Risultato principale", "トップ結果"],
+    "search.tracks": ["Tracks", "Pistes", "Titel", "Pistas", "Tracce", "トラック"],
+    "search.partial": ["Tracks come from your favourites and newest additions until the full index is built (Search tab, below Browse).", "Les pistes viennent de vos favoris et ajouts récents tant que l'index complet n'est pas construit (onglet Rechercher, sous Parcourir).", "Titel stammen aus deinen Favoriten und Neuzugängen, bis der vollständige Index erstellt ist (Tab „Suche“, unter „Stöbern“).", "Las pistas vienen de tus favoritos y novedades hasta que se construya el índice completo (pestaña Buscar, bajo Explorar).", "Le tracce provengono da preferiti e novità finché non è pronto l'indice completo (scheda Cerca, sotto Sfoglia).", "完全な索引を作成するまで、トラックはお気に入りと新規追加からのみ検索されます（検索タブ、ブラウズの下）。"],
+    "search.noResults.hint": ["Check the spelling, or try fewer words.", "Vérifiez l'orthographe ou essayez moins de mots.", "Prüfe die Schreibweise oder versuche weniger Wörter.", "Revisa la ortografía o prueba con menos palabras.", "Controlla l'ortografia o prova con meno parole.", "綴りを確認するか、語数を減らしてください。"],
+    "search.noResults.hintIndex": ["Artists and albums are searched now; tracks once the full index is built.", "Artistes et albums sont cherchés dès maintenant ; les pistes, une fois l'index complet construit.", "Künstler und Alben werden schon durchsucht, Titel erst nach dem vollständigen Index.", "Artistas y álbumes ya se buscan; las pistas, cuando esté el índice completo.", "Artisti e album sono già cercati; le tracce, una volta pronto l'indice completo.", "アーティストとアルバムは検索できます。トラックは完全な索引の作成後に検索できます。"],
+    "search.index.title": ["Full search index", "Index de recherche complet", "Vollständiger Suchindex", "Índice de búsqueda completo", "Indice di ricerca completo", "完全な検索索引"],
+    "search.index.start": ["Build it now", "Le construire maintenant", "Jetzt erstellen", "Crearlo ahora", "Crealo ora", "今すぐ作成"],
+    "search.index.rebuild": ["Build again", "Reconstruire", "Neu erstellen", "Volver a crear", "Ricrea", "再作成"],
+    "search.index.cost": ["The player has no search of its own, so the app reads every track once. On a large library that takes over an hour, and the player answers slowly meanwhile. Keep the app open.", "La platine n'a pas de recherche : l'appli lit chaque piste une fois. Sur une grande bibliothèque, comptez plus d'une heure, pendant laquelle la platine répond lentement. Gardez l'appli ouverte.", "Der Player hat keine eigene Suche, deshalb liest die App jeden Titel einmal. Bei einer großen Mediathek dauert das über eine Stunde, und der Player reagiert währenddessen langsam. Lass die App geöffnet.", "El reproductor no tiene búsqueda propia, así que la app lee cada pista una vez. En una biblioteca grande tarda más de una hora y el reproductor responde lento mientras tanto. Mantén la app abierta.", "Il lettore non ha una ricerca propria: l'app legge ogni traccia una volta. Su una libreria grande ci vuole più di un'ora, durante la quale il lettore risponde lentamente. Tieni l'app aperta.", "プレーヤーには検索機能がないため、アプリが全トラックを一度読み込みます。大きなライブラリでは1時間以上かかり、その間プレーヤーの応答が遅くなります。アプリを開いたままにしてください。"],
+    # connection
+    "conn.live": ["Live updates", "Mises à jour en direct", "Live-Updates", "Actualización en directo", "Aggiornamenti in tempo reale", "リアルタイム更新"],
+    "conn.state.connected": ["Connected", "Connectée", "Verbunden", "Conectado", "Connesso", "接続済み"],
+    "conn.state.connecting": ["Connecting…", "Connexion…", "Verbinde …", "Conectando…", "Connessione…", "接続中…"],
+    "conn.state.standby": ["Connected · standby", "Connectée · en veille", "Verbunden · Standby", "Conectado · en espera", "Connesso · standby", "接続済み · スタンバイ"],
+    "conn.switch": ["Switch", "Changer", "Wechseln", "Cambiar", "Cambia", "切替"],
+    "conn.retry": ["Try again", "Réessayer", "Erneut versuchen", "Reintentar", "Riprova", "再試行"],
+    "conn.change": ["Change player", "Changer de platine", "Player wechseln", "Cambiar reproductor", "Cambia lettore", "プレーヤー変更"],
+    "conn.forget.confirm": ["Disconnect from this player and choose another?", "Se déconnecter de cette platine et en choisir une autre ?", "Von diesem Player trennen und einen anderen wählen?", "¿Desconectar de este reproductor y elegir otro?", "Disconnettersi da questo lettore e sceglierne un altro?", "このプレーヤーとの接続を解除して、別のプレーヤーを選びますか？"],
+    "conn.unreachable.short": ["Player not answering", "La platine ne répond pas", "Player antwortet nicht", "El reproductor no responde", "Il lettore non risponde", "プレーヤーが応答しません"],
+    "conn.unreachable.title": ["Can't reach the player", "Platine injoignable", "Player nicht erreichbar", "No se puede contactar con el reproductor", "Impossibile raggiungere il lettore", "プレーヤーに接続できません"],
+    "conn.unreachable.body": ["Check that it is switched on and on the same Wi-Fi as this phone. It may also be busy finishing a long library listing.", "Vérifiez qu'elle est allumée et sur le même Wi-Fi que ce téléphone. Elle peut aussi être occupée à finir une longue liste.", "Prüfe, ob er eingeschaltet und im selben WLAN wie dieses Telefon ist. Vielleicht beendet er auch gerade eine lange Liste.", "Comprueba que está encendido y en la misma Wi-Fi que este teléfono. También puede estar terminando una lista larga.", "Verifica che sia acceso e sulla stessa Wi-Fi di questo telefono. Potrebbe anche essere occupato a finire un lungo elenco.", "電源が入っていて、この端末と同じWi-Fiに接続されているか確認してください。長い一覧の処理中の可能性もあります。"],
+    "connect.tagline": ["A remote for your Sony HAP-Z1ES and HAP-S1, built by owners, for owners.", "Une télécommande pour votre Sony HAP-Z1ES et HAP-S1, faite par des propriétaires, pour des propriétaires.", "Eine Fernbedienung für deinen Sony HAP-Z1ES und HAP-S1 – von Besitzern für Besitzer.", "Un mando para tu Sony HAP-Z1ES y HAP-S1, hecho por propietarios para propietarios.", "Un telecomando per il tuo Sony HAP-Z1ES e HAP-S1, fatto da proprietari per proprietari.", "Sony HAP-Z1ES / HAP-S1 のためのリモコン。オーナーによる、オーナーのためのアプリです。"],
+    "connect.found": ["Players on your network", "Platines sur votre réseau", "Player in deinem Netzwerk", "Reproductores en tu red", "Lettori nella tua rete", "ネットワーク上のプレーヤー"],
+    "connect.searching": ["Looking for your HAP…", "Recherche de votre HAP…", "Suche nach deinem HAP …", "Buscando tu HAP…", "Ricerca del tuo HAP…", "HAPを検索中…"],
+    "connect.none": ["None found yet. Is the player on, and on the same Wi-Fi? You can also type its address below.", "Aucune pour l'instant. La platine est-elle allumée, sur le même Wi-Fi ? Vous pouvez aussi saisir son adresse ci-dessous.", "Noch keiner gefunden. Ist der Player an und im selben WLAN? Du kannst auch unten seine Adresse eingeben.", "Ninguno por ahora. ¿Está encendido y en la misma Wi-Fi? También puedes escribir su dirección abajo.", "Nessuno per ora. Il lettore è acceso e sulla stessa Wi-Fi? Puoi anche digitarne l'indirizzo qui sotto.", "まだ見つかりません。電源と同じWi-Fiへの接続を確認してください。下にアドレスを入力することもできます。"],
+    "connect.searchAgain": ["Search again", "Chercher à nouveau", "Erneut suchen", "Buscar de nuevo", "Cerca di nuovo", "再検索"],
+    "connect.manual": ["Enter its address", "Saisir son adresse", "Adresse eingeben", "Escribir su dirección", "Inserisci l'indirizzo", "アドレスを入力"],
+    "connect.manual.placeholder": ["192.168.1.28", "192.168.1.28", "192.168.1.28", "192.168.1.28", "192.168.1.28", "192.168.1.28"],
+    "connect.manual.hint": ["The player shows it under Settings › Network Settings › View Network Status.", "La platine l'affiche dans Réglages › Réglages réseau › Afficher l'état du réseau.", "Der Player zeigt sie unter Einstellungen › Netzwerkeinstellungen › Netzwerkstatus anzeigen.", "El reproductor la muestra en Ajustes › Ajustes de red › Ver estado de la red.", "Il lettore la mostra in Impostazioni › Impostazioni di rete › Visualizza stato rete.", "プレーヤーの 設定 › ネットワーク設定 › ネットワーク状態を表示 で確認できます。"],
+    # power, player, app, about
+    "power.standby": ["Standby", "Veille", "Standby", "En espera", "Standby", "スタンバイ"],
+    "power.wake": ["Wake up", "Réveiller", "Aufwecken", "Encender", "Riattiva", "起動"],
+    "app.title": ["This app", "Cette appli", "Diese App", "Esta app", "Questa app", "このアプリ"],
+    "lockscreen.title": ["Lock screen controls", "Commandes sur l'écran verrouillé", "Steuerung auf dem Sperrbildschirm", "Controles en la pantalla bloqueada", "Controlli sulla schermata di blocco", "ロック画面での操作"],
+    "lockscreen.footer": ["Shows the HAP on the lock screen and in Control Center. To do that iOS needs the app to hold a silent audio session, which pauses other audio on this phone and uses a little battery.", "Affiche le HAP sur l'écran verrouillé et dans le Centre de contrôle. Pour cela, iOS demande à l'appli de garder une session audio silencieuse, qui met en pause les autres sons du téléphone et consomme un peu de batterie.", "Zeigt den HAP auf dem Sperrbildschirm und im Kontrollzentrum. Dafür muss die App eine stille Audiositzung halten; andere Audiowiedergabe auf dem Telefon pausiert, und es kostet etwas Akku.", "Muestra el HAP en la pantalla bloqueada y en el Centro de control. Para ello iOS exige que la app mantenga una sesión de audio silenciosa, que pausa el resto del audio del teléfono y gasta algo de batería.", "Mostra l'HAP sulla schermata di blocco e nel Centro di Controllo. Per farlo iOS richiede che l'app tenga una sessione audio silenziosa, che mette in pausa l'altro audio del telefono e consuma un po' di batteria.", "ロック画面とコントロールセンターにHAPを表示します。そのためiOSでは無音のオーディオセッションを保持する必要があり、端末の他の音声は停止し、バッテリーを少し消費します。"],
+    "about.version": ["Version", "Version", "Version", "Versión", "Versione", "バージョン"],
+    "about.project": ["HAP-Revival on GitHub", "HAP-Revival sur GitHub", "HAP-Revival auf GitHub", "HAP-Revival en GitHub", "HAP-Revival su GitHub", "GitHubのHAP-Revival"],
+    "about.body": ["Open-source tools that keep the Sony HAP-Z1ES and HAP-S1 working after Sony's app. Not affiliated with Sony.", "Des outils libres pour que les Sony HAP-Z1ES et HAP-S1 continuent de vivre après l'appli de Sony. Sans lien avec Sony.", "Freie Werkzeuge, die den Sony HAP-Z1ES und HAP-S1 nach dem Ende der Sony-App am Leben halten. Nicht mit Sony verbunden.", "Herramientas libres para que los Sony HAP-Z1ES y HAP-S1 sigan funcionando tras la app de Sony. Sin relación con Sony.", "Strumenti liberi per mantenere in vita i Sony HAP-Z1ES e HAP-S1 dopo l'app di Sony. Non affiliato a Sony.", "SonyのアプリなきあともSony HAP-Z1ES／HAP-S1を使い続けるためのオープンソースツール。Sonyとは無関係です。"],
+    "error.couldNotRead": ["Couldn't read this from the player", "Impossible de lire ceci sur la platine", "Konnte das nicht vom Player lesen", "No se pudo leer del reproductor", "Impossibile leggerlo dal lettore", "プレーヤーから読み込めませんでした"],
+}
+
+# Format keys: key -> [en, fr, de, es, it, ja]; positional specifiers.
+FORMATS = {
+    "catalog.progress %lld %lld": ["%1$lld of %2$lld read…", "%1$lld sur %2$lld lus…", "%1$lld von %2$lld gelesen …", "%1$lld de %2$lld leídos…", "%1$lld di %2$lld letti…", "%2$lld件中%1$lld件を読込済み…"],
+    "catalog.retrying %lld %lld": ["Still waiting on the player — attempt %1$lld, allowing %2$lld s", "La platine est lente — essai %1$lld, jusqu'à %2$lld s", "Der Player ist langsam — Versuch %1$lld, bis zu %2$lld s", "El reproductor va lento — intento %1$lld, hasta %2$lld s", "Il lettore è lento — tentativo %1$lld, fino a %2$lld s", "プレーヤーの応答待ち — %1$lld回目、最大%2$lld秒"],
+    "conn.connecting %@": ["Connecting to %@…", "Connexion à %@…", "Verbinde mit %@ …", "Conectando con %@…", "Connessione a %@…", "%@に接続中…"],
+    "conn.unreachable %@": ["%@ not answering", "%@ ne répond pas", "%@ antwortet nicht", "%@ no responde", "%@ non risponde", "%@が応答しません"],
+    "conn.standby %@": ["%@ · standby", "%@ · en veille", "%@ · Standby", "%@ · en espera", "%@ · standby", "%@ · スタンバイ"],
+    "connect.manual.failed %@": ["No HAP answered at %@.", "Aucun HAP n'a répondu à l'adresse %@.", "Unter %@ hat kein HAP geantwortet.", "Ningún HAP respondió en %@.", "Nessun HAP ha risposto a %@.", "%@ でHAPが応答しませんでした。"],
+    "np.queuePosition %lld %lld": ["%1$lld of %2$lld", "%1$lld sur %2$lld", "%1$lld von %2$lld", "%1$lld de %2$lld", "%1$lld di %2$lld", "%2$lld曲中%1$lld曲目"],
+    "player.firmware %@": ["firmware %@", "micrologiciel %@", "Firmware %@", "firmware %@", "firmware %@", "ファームウェア %@"],
+    "playlist.adding %lld %lld": ["Adding %1$lld of %2$lld…", "Ajout %1$lld sur %2$lld…", "Füge %1$lld von %2$lld hinzu …", "Añadiendo %1$lld de %2$lld…", "Aggiunta %1$lld di %2$lld…", "%2$lld曲中%1$lld曲を追加中…"],
+    "playlist.created %@": ["“%@” created", "« %@ » créée", "„%@“ angelegt", "«%@» creada", "«%@» creata", "「%@」を作成しました"],
+    "playlist.delete.confirm %@": ["Delete “%@” from the player?", "Supprimer « %@ » de la platine ?", "„%@“ vom Player löschen?", "¿Eliminar «%@» del reproductor?", "Eliminare «%@» dal lettore?", "「%@」をプレーヤーから削除しますか？"],
+    "search.index.failed %@": ["The index could not be built: %@", "L'index n'a pas pu être construit : %@", "Der Index konnte nicht erstellt werden: %@", "No se pudo crear el índice: %@", "Impossibile creare l'indice: %@", "索引を作成できませんでした: %@"],
+    "search.index.ready %lld %@": ["%1$lld tracks indexed, %2$@.", "%1$lld pistes indexées, %2$@.", "%1$lld Titel indiziert, %2$@.", "%1$lld pistas indexadas, %2$@.", "%1$lld tracce indicizzate, %2$@.", "%1$lld曲を索引済み（%2$@）。"],
+    "search.noResults %@": ["Nothing found for “%@”", "Rien trouvé pour « %@ »", "Nichts gefunden für „%@“", "No se encontró nada para «%@»", "Nessun risultato per «%@»", "「%@」は見つかりませんでした"],
+    "sleep.minutes %lld": ["%lld min", "%lld min", "%lld Min.", "%lld min", "%lld min", "%lld分"],
+}
+
+# Plural keys: key -> {lang: (one, other)}
+PLURALS = {
+    "lib.trackCount %lld": {
+        "en": ("%lld track", "%lld tracks"), "fr": ("%lld piste", "%lld pistes"), "de": ("%lld Titel", "%lld Titel"),
+        "es": ("%lld pista", "%lld pistas"), "it": ("%lld traccia", "%lld tracce"), "ja": (None, "%lld曲"),
+    },
+    "playlist.added %lld": {
+        "en": ("Added %lld track", "Added %lld tracks"), "fr": ("%lld piste ajoutée", "%lld pistes ajoutées"),
+        "de": ("%lld Titel hinzugefügt", "%lld Titel hinzugefügt"), "es": ("%lld pista añadida", "%lld pistas añadidas"),
+        "it": ("%lld traccia aggiunta", "%lld tracce aggiunte"), "ja": (None, "%lld曲を追加しました"),
+    },
+}
+
+INFOPLIST = {
+    "CFBundleDisplayName": ["HAP Revival"] * 6,
+    "NSLocalNetworkUsageDescription": [
+        "HAP Revival talks to your Sony HAP player on your home network to show what is playing, browse your music and control playback.",
+        "HAP Revival communique avec votre platine Sony HAP sur votre réseau domestique pour afficher la lecture en cours, parcourir votre musique et piloter la lecture.",
+        "HAP Revival verbindet sich in deinem Heimnetz mit deinem Sony-HAP-Player, um die aktuelle Wiedergabe anzuzeigen, deine Musik zu durchsuchen und sie zu steuern.",
+        "HAP Revival se comunica con tu reproductor Sony HAP en tu red doméstica para mostrar lo que suena, explorar tu música y controlar la reproducción.",
+        "HAP Revival comunica con il tuo lettore Sony HAP sulla rete di casa per mostrare cosa è in riproduzione, sfogliare la musica e controllare la riproduzione.",
+        "HAP Revivalは、再生中の曲の表示、音楽の閲覧、再生操作のために、ホームネットワーク上のSony HAPプレーヤーと通信します。",
+    ],
+}
+
+
+def unit(value):
+    return {"stringUnit": {"state": "translated", "value": value}}
+
+
+def main():
+    strings = {}
+    for key, web_key in BORROWED.items():
+        strings[key] = {"localizations": {l: unit(LOCALES[l][web_key]) for l in LANGS}}
+    for key, values in {**OWN, **FORMATS}.items():
+        assert len(values) == 6, key
+        strings[key] = {"localizations": {l: unit(v) for l, v in zip(LANGS, values)}}
+    for key, forms in PLURALS.items():
+        locs = {}
+        for l in LANGS:
+            one, other = forms[l]
+            variations = {"other": unit(other)}
+            if one:
+                variations["one"] = unit(one)
+            locs[l] = {"variations": {"plural": variations}}
+        strings[key] = {"localizations": locs}
+    # The web catalogue's {n}-style placeholders never reach here; guard anyway.
+    for key, entry in strings.items():
+        for l, loc in entry["localizations"].items():
+            v = loc.get("stringUnit", {}).get("value", "")
+            assert "{" not in v, (key, l, v)
+    catalog = {"sourceLanguage": "en", "strings": dict(sorted(strings.items())), "version": "1.0"}
+    (RES / "Localizable.xcstrings").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    info = {
+        "sourceLanguage": "en",
+        "strings": {k: {"localizations": {l: unit(v) for l, v in zip(LANGS, vals)}} for k, vals in INFOPLIST.items()},
+        "version": "1.0",
+    }
+    (RES / "InfoPlist.xcstrings").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"{len(strings)} strings × {len(LANGS)} languages")
+
+
+if __name__ == "__main__":
+    main()

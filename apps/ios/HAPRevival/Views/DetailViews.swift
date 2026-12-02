@@ -1,0 +1,585 @@
+import HAPKit
+import SwiftUI
+
+// MARK: - Album
+
+struct AlbumDetailView: View {
+    let album: Album
+    @Environment(AppModel.self) private var model
+    @Environment(CatalogStore.self) private var catalog
+    @Environment(PlayerStore.self) private var player
+    @State private var tracks: [Track] = []
+    @State private var error: String?
+    @State private var loading = true
+    @State private var tint: Color = Theme.elevated
+    @State private var addTarget: AddTarget?
+
+    private var resolved: Album {
+        var a = catalog.album(id: album.id) ?? album
+        if a.name.isEmpty, let t = tracks.first { a.name = t.albumName; a.artistName = t.artistName }
+        if a.imageURL == nil { a.imageURL = tracks.first?.albumImageURL }
+        return a
+    }
+
+    var body: some View {
+        let album = resolved
+        ScrollView {
+            VStack(spacing: 0) {
+                VStack(spacing: 14) {
+                    CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 8, priority: .interactive)
+                        .frame(width: 240, height: 240)
+                        .shadow(color: .black.opacity(0.5), radius: 24, y: 14)
+                        .padding(.top, 12)
+                    VStack(spacing: 6) {
+                        Text(album.name)
+                            .font(.system(size: 24, weight: .bold))
+                            .multilineTextAlignment(.center)
+                        if !album.artistName.isEmpty {
+                            Button {
+                                if let artist = artistForAlbum(album) { model.open(.artist(artist)) }
+                            } label: {
+                                Text(album.artistName)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Text(metaLine(album))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                    .padding(.horizontal, 24)
+                    actionRow
+                        .padding(.horizontal, 20)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 12)
+                .background(alignment: .top) {
+                    LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.25), Theme.background], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 520)
+                        .offset(y: -200)
+                }
+
+                trackList
+                    .padding(.horizontal, 16)
+                if !tracks.isEmpty {
+                    Text(footer)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                }
+            }
+        }
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .task(id: album.id) { await load() }
+        .task(id: catalog.coverURL(for: album)) {
+            if let url = catalog.coverURL(for: album), let c = await ArtworkStore.shared.dominantColour(for: url) {
+                withAnimation(.easeInOut(duration: 0.6)) { tint = c }
+            }
+        }
+        .sheet(item: $addTarget) { target in
+            AddToPlaylistSheet(trackIDs: target.ids, title: target.title)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 18) {
+            Button {
+                addTarget = AddTarget(ids: tracks.map(\.id), title: resolved.name)
+            } label: {
+                Image(systemName: "text.badge.plus").font(.system(size: 22))
+            }
+            .accessibilityLabel(Text("lib.addAlbumToPlaylist"))
+            .disabled(tracks.isEmpty)
+            Spacer()
+            if let first = tracks.first {
+                Button {
+                    if isPlayingThisAlbum { player.togglePlayPause() } else { player.play(first) }
+                } label: {
+                    Image(systemName: isPlayingThisAlbum ? "pause.fill" : "play.fill")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 58, height: 58)
+                        .background(Theme.accentGradient, in: Circle())
+                        .shadow(color: Theme.ember.opacity(0.4), radius: 12, y: 4)
+                }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel(Text("album.playFirst"))
+            }
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var isPlayingThisAlbum: Bool {
+        guard let id = player.currentTrackID else { return false }
+        return player.isPlaying && tracks.contains { $0.id == id }
+    }
+
+    @ViewBuilder
+    private var trackList: some View {
+        if loading && tracks.isEmpty {
+            ProgressView().padding(40)
+        } else if let error, tracks.isEmpty {
+            ErrorBox(message: error) { Task { await load() } }
+        } else {
+            LazyVStack(spacing: 2) {
+                ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
+                    Button { player.play(track) } label: {
+                        TrackRow(track: track, index: track.trackNumber > 0 ? track.trackNumber : i + 1, showArtist: track.artistName != resolved.artistName && !resolved.artistName.isEmpty)
+                    }
+                    .buttonStyle(.plain)
+                    .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                }
+            }
+        }
+    }
+
+    private func artistForAlbum(_ album: Album) -> Artist? {
+        if let id = tracks.first?.artistID {
+            return catalog.artists.first { $0.id == id } ?? Artist(id: id, name: tracks.first?.artistName ?? album.artistName)
+        }
+        return catalog.artists.first { $0.name == album.artistName }
+    }
+
+    private func metaLine(_ album: Album) -> String {
+        var parts: [String] = []
+        if !album.year.isEmpty && album.year != "0" { parts.append(album.year) }
+        let count = tracks.isEmpty ? album.trackCount : tracks.count
+        if count > 0 { parts.append(String(localized: "lib.trackCount \(count)")) }
+        if let badge = tracks.first?.format.badge, !badge.isEmpty { parts.append(badge) }
+        return parts.joined(separator: " · ")
+    }
+
+    private var footer: String {
+        let total = tracks.reduce(0) { $0 + $1.durationSec }
+        return Format.longDuration(total)
+    }
+
+    private func load() async {
+        loading = true
+        do {
+            tracks = try await catalog.albumTracks(album.id)
+            error = nil
+        } catch {
+            self.error = CatalogStore.message(error)
+        }
+        loading = false
+    }
+}
+
+struct AddTarget: Identifiable {
+    let ids: [Int]
+    let title: String
+    var id: String { ids.map(String.init).joined(separator: ",") }
+}
+
+// MARK: - Artist
+
+struct ArtistDetailView: View {
+    let artist: Artist
+    @Environment(CatalogStore.self) private var catalog
+    @State private var albums: [Album] = []
+    @State private var error: String?
+    @State private var loading = true
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottomLeading) {
+                    GeometryReader { geo in
+                        if let album = catalog.coverAlbum(forArtist: artist.name) ?? albums.first {
+                            // Square art, wider than tall: fill the width and crop.
+                            CoverArt(url: catalog.coverURL(for: album), seed: artist.name, cornerRadius: 0, priority: .interactive)
+                                .frame(width: geo.size.width, height: geo.size.width)
+                                .blur(radius: 2)
+                                .frame(width: geo.size.width, height: geo.size.height)
+                        } else {
+                            Theme.gradient(for: artist.name)
+                        }
+                    }
+                    .frame(height: 300)
+                    .clipped()
+                    LinearGradient(colors: [.clear, Theme.background.opacity(0.6), Theme.background], startPoint: .top, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(artist.name)
+                            .font(.system(size: 34, weight: .heavy))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.6)
+                        if artist.trackCount > 0 {
+                            Text("lib.trackCount \(artist.trackCount)")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                    }
+                    .padding(16)
+                }
+                .frame(height: 300)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("artist.albums").shelfTitle()
+                    if loading && albums.isEmpty {
+                        ProgressView().frame(maxWidth: .infinity).padding(30)
+                    } else if let error, albums.isEmpty {
+                        ErrorBox(message: error) { Task { await load() } }
+                    } else {
+                        AlbumGrid(albums: albums)
+                    }
+                }
+                .padding(16)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .task(id: artist.id) { await load() }
+    }
+
+    private func load() async {
+        loading = true
+        do {
+            albums = try await catalog.artistAlbums(artist.id)
+            error = nil
+        } catch {
+            self.error = CatalogStore.message(error)
+        }
+        loading = false
+    }
+}
+
+struct AlbumGrid: View {
+    let albums: [Album]
+    @Namespace private var zoom
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], alignment: .leading, spacing: 18) {
+            ForEach(albums) { album in
+                NavigationLink(value: Route.album(album)) {
+                    GridAlbumCell(album: album)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+struct GridAlbumCell: View {
+    let album: Album
+    @Environment(CatalogStore.self) private var catalog
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 6)
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+            Text(album.name)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Text([album.artistName, album.year].filter { !$0.isEmpty && $0 != "0" }.joined(separator: " · "))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
+    }
+}
+
+// MARK: - Playlist
+
+struct PlaylistDetailView: View {
+    let playlist: Playlist
+    @Environment(AppModel.self) private var model
+    @Environment(CatalogStore.self) private var catalog
+    @Environment(PlayerStore.self) private var player
+    @Environment(\.dismiss) private var dismiss
+    @State private var tracks: [Track] = []
+    @State private var error: String?
+    @State private var loading = true
+    @State private var confirmDelete = false
+    @State private var addTarget: AddTarget?
+
+    var body: some View {
+        List {
+            VStack(spacing: 14) {
+                PlaylistTile(playlist: playlist, cornerRadius: 8)
+                    .frame(width: 200, height: 200)
+                    .shadow(color: .black.opacity(0.5), radius: 20, y: 12)
+                Text(PlaylistNames.display(playlist))
+                    .font(.system(size: 24, weight: .bold))
+                    .multilineTextAlignment(.center)
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondaryText)
+                if let first = tracks.first {
+                    Button { player.play(first) } label: {
+                        Label("common.play", systemImage: "play.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 28).padding(.vertical, 12)
+                            .background(Theme.accentGradient, in: Capsule())
+                    }
+                    .buttonStyle(PressScaleStyle())
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            if loading && tracks.isEmpty {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            } else if let error, tracks.isEmpty {
+                ErrorBox(message: error) { Task { await load() } }.listRowBackground(Color.clear)
+            } else if tracks.isEmpty {
+                Text("playlist.empty")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            }
+            ForEach(tracks) { track in
+                Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
+                    .buttonStyle(.plain)
+                    .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(alignment: .top) {
+            Theme.gradient(for: playlist.name + String(playlist.id)).opacity(0.45)
+                .frame(height: 380)
+                .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                .ignoresSafeArea()
+        }
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load() }
+        .toolbar {
+            if !playlist.isAutomatic {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            Label("playlist.delete", systemImage: "trash")
+                        }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
+            }
+        }
+        .confirmationDialog("playlist.delete.confirm \(playlist.name)", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("playlist.delete", role: .destructive) {
+                Task {
+                    do {
+                        try await catalog.delete(playlist)
+                        Haptics.success()
+                        model.showToast(String(localized: "playlist.deleted"))
+                        dismiss()
+                    } catch {
+                        Haptics.error()
+                        model.showToast(CatalogStore.message(error))
+                    }
+                }
+            }
+        }
+        .sheet(item: $addTarget) { target in
+            AddToPlaylistSheet(trackIDs: target.ids, title: target.title)
+                .presentationDetents([.medium, .large])
+        }
+        .task(id: playlist.id) { await load() }
+    }
+
+    private var subtitle: String {
+        let count = tracks.isEmpty ? playlist.trackCount : tracks.count
+        var parts = [String(localized: "lib.trackCount \(count)")]
+        if playlist.isAutomatic { parts.append(String(localized: "playlist.automatic")) }
+        let total = tracks.reduce(0) { $0 + $1.durationSec }
+        if total > 0 { parts.append(Format.longDuration(total)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func load() async {
+        loading = true
+        do {
+            tracks = try await catalog.playlistTracks(playlist.id)
+            error = nil
+        } catch {
+            self.error = CatalogStore.message(error)
+        }
+        loading = false
+    }
+}
+
+// MARK: - Favourites
+
+struct FavoritesView: View {
+    @Environment(CatalogStore.self) private var catalog
+    @Environment(PlayerStore.self) private var player
+    @State private var addTarget: AddTarget?
+
+    var body: some View {
+        List {
+            HStack(spacing: 16) {
+                ZStack {
+                    Theme.accentGradient
+                    Image(systemName: "heart.fill").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                }
+                .frame(width: 96, height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("home.favorites").font(.system(size: 24, weight: .bold))
+                    Text("lib.trackCount \(catalog.favorites.count)")
+                        .font(.system(size: 13)).foregroundStyle(Theme.secondaryText)
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .padding(.vertical, 8)
+
+            if catalog.favoritesPhase.isLoading && catalog.favorites.isEmpty {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
+            ForEach(catalog.favorites) { track in
+                Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
+                    .buttonStyle(.plain)
+                    .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await catalog.reloadFavorites() }
+        .sheet(item: $addTarget) { target in
+            AddToPlaylistSheet(trackIDs: target.ids, title: target.title)
+                .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+struct ErrorBox: View {
+    let message: String
+    var retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(Theme.amber)
+            Text("error.couldNotRead").font(.system(size: 15, weight: .semibold))
+            Text(message).font(.system(size: 12)).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
+            Button("conn.retry", action: retry).buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+    }
+}
+
+// MARK: - Add to playlist
+
+struct AddToPlaylistSheet: View {
+    let trackIDs: [Int]
+    let title: String
+    @Environment(AppModel.self) private var model
+    @Environment(CatalogStore.self) private var catalog
+    @Environment(\.dismiss) private var dismiss
+    @State private var newName = ""
+    @State private var working = false
+    @State private var done = 0
+    @State private var errorText: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        TextField("playlist.newName", text: $newName)
+                            .submitLabel(.done)
+                            .onSubmit(create)
+                        Button("playlist.create", action: create)
+                            .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty || working)
+                    }
+                } header: {
+                    Text("playlist.new")
+                }
+                if !catalog.userPlaylists.isEmpty {
+                    Section("playlist.existing") {
+                        ForEach(catalog.userPlaylists) { playlist in
+                            Button { add(to: playlist) } label: {
+                                HStack(spacing: 12) {
+                                    PlaylistTile(playlist: playlist, cornerRadius: 4).frame(width: 40, height: 40)
+                                    VStack(alignment: .leading) {
+                                        Text(playlist.name).foregroundStyle(.white)
+                                        Text("lib.trackCount \(playlist.trackCount)").font(.caption).foregroundStyle(Theme.secondaryText)
+                                    }
+                                }
+                            }
+                            .disabled(working)
+                        }
+                    }
+                }
+                if working {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ProgressView(value: Double(done), total: Double(max(1, trackIDs.count)))
+                                .tint(Theme.ember)
+                            Text("playlist.adding \(done) \(trackIDs.count)")
+                                .font(.caption)
+                            Text("playlist.pacingNote")
+                                .font(.caption2)
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                    }
+                }
+                if let errorText {
+                    Section { Text(errorText).foregroundStyle(.red).font(.footnote) }
+                }
+            }
+            .navigationTitle(Text("lib.addToPlaylist"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.cancel") { dismiss() }.disabled(working)
+                }
+            }
+            .interactiveDismissDisabled(working)
+        }
+    }
+
+    private func create() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        run {
+            _ = try await catalog.createPlaylist(named: name)
+            guard let playlist = catalog.userPlaylists.last(where: { $0.name == name }) else { return }
+            try await catalog.add(trackIDs: trackIDs, to: playlist) { n, _ in await MainActor.run { done = n } }
+        }
+    }
+
+    private func add(to playlist: Playlist) {
+        run {
+            try await catalog.add(trackIDs: trackIDs, to: playlist) { n, _ in await MainActor.run { done = n } }
+        }
+    }
+
+    private func run(_ body: @escaping @MainActor () async throws -> Void) {
+        working = true
+        errorText = nil
+        done = 0
+        Task {
+            do {
+                try await body()
+                Haptics.success()
+                model.showToast(String(localized: "playlist.added \(trackIDs.count)"))
+                dismiss()
+            } catch {
+                Haptics.error()
+                errorText = CatalogStore.message(error)
+            }
+            working = false
+        }
+    }
+}

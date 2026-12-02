@@ -1,0 +1,142 @@
+import HAPKit
+import Observation
+import SwiftUI
+
+enum AppTab: String, Hashable, CaseIterable {
+    case home, search, library, player
+}
+
+/// Where the app is: which player, how the connection is going, and the stores.
+@MainActor
+@Observable
+final class AppModel {
+    enum ConnectionState: Equatable {
+        case disconnected, connecting, connected, unreachable(String)
+    }
+
+    private(set) var host: String?
+    private(set) var connection: HAPConnection?
+    private(set) var systemInfo: SystemInfo?
+    private(set) var state: ConnectionState = .disconnected
+    var tab: AppTab = .home
+    var showNowPlaying = false
+    var homePath = NavigationPath()
+    var searchPath = NavigationPath()
+    var libraryPath = NavigationPath()
+    var toast: String?
+
+    let player = PlayerStore()
+    let catalog = CatalogStore()
+    let lockScreen = LockScreenControls()
+
+    var lockScreenEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(lockScreenEnabled, forKey: Keys.lockScreen)
+            lockScreen.setEnabled(lockScreenEnabled && connection != nil)
+        }
+    }
+
+    private enum Keys {
+        static let host = "player.host"
+        static let lockScreen = "lockscreen.enabled"
+    }
+
+    init() {
+        lockScreenEnabled = UserDefaults.standard.bool(forKey: Keys.lockScreen)
+        lockScreen.store = player
+        player.onChange = { [weak self] np, readAt in
+            guard let self else { return }
+            self.lockScreen.update(np, readAt: readAt, cover: self.player.coverURL(using: self.connection))
+        }
+        // Launch arguments (`-HAPHost 127.0.0.1`) win over the saved player:
+        // that is how the screenshots and UI checks point the app at the mock.
+        let saved = UserDefaults.standard.string(forKey: Keys.host)
+        if let host = LaunchOptions.host ?? saved, !host.isEmpty {
+            connect(to: host)
+        }
+        if let tab = LaunchOptions.tab { self.tab = tab }
+    }
+
+    var isConnected: Bool { connection != nil }
+
+    func connect(to host: String, port: Int = HAPPort.api) {
+        let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty else { return }
+        disconnect()
+        self.host = host
+        UserDefaults.standard.set(host, forKey: Keys.host)
+        let connection = HAPConnection(host: host, port: port)
+        self.connection = connection
+        ArtworkStore.shared.connection = connection
+        state = .connecting
+        player.start(client: HAPClient(connection: connection), usePush: !LaunchOptions.noPush)
+        catalog.start(connection: connection)
+        lockScreen.setEnabled(lockScreenEnabled)
+        Task {
+            do {
+                systemInfo = try await HAPClient(connection: connection).systemInfo(priority: .interactive)
+                state = .connected
+            } catch {
+                state = .unreachable(CatalogStore.message(error))
+            }
+        }
+    }
+
+    func disconnect() {
+        player.stop()
+        catalog.stop()
+        lockScreen.setEnabled(false)
+        connection = nil
+        systemInfo = nil
+        state = .disconnected
+    }
+
+    /// Forget the player and go back to the connect screen.
+    func forgetPlayer() {
+        disconnect()
+        host = nil
+        UserDefaults.standard.removeObject(forKey: Keys.host)
+    }
+
+    func showToast(_ text: String) {
+        toast = text
+        Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            if toast == text { withAnimation { toast = nil } }
+        }
+    }
+
+    // MARK: Navigation helpers
+
+    func open(_ route: Route) {
+        switch tab {
+        case .home: homePath.append(route)
+        case .search: searchPath.append(route)
+        case .library, .player: tab = .library; libraryPath.append(route)
+        }
+    }
+}
+
+/// Everything a navigation stack can push.
+enum Route: Hashable {
+    case album(Album)
+    case artist(Artist)
+    case playlist(Playlist)
+    case favorites
+}
+
+/// Command-line switches, for screenshots and UI checks against the mock.
+enum LaunchOptions {
+    static var arguments: [String] { ProcessInfo.processInfo.arguments }
+
+    static func value(_ name: String) -> String? {
+        guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
+        return arguments[i + 1]
+    }
+
+    static var host: String? { value("-HAPHost") }
+    static var tab: AppTab? { value("-HAPTab").flatMap(AppTab.init(rawValue:)) }
+    /// `nowplaying`, `album:<id>`, `artist:<id>`, `playlist:<id>`, `sound`, `search:<text>`.
+    static var screen: String? { value("-HAPScreen") }
+    static var noPush: Bool { arguments.contains("-HAPNoPush") }
+}

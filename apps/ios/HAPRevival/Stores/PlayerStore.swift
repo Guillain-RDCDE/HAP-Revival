@@ -1,0 +1,284 @@
+import HAPKit
+import Observation
+import SwiftUI
+
+/// What the player is doing, kept fresh, and the controls that change it.
+///
+/// Freshness comes from push when the player grants it (a track change shows
+/// up the moment it happens) and from a timer underneath: every 3 s without
+/// push, every 10 s with it — the same cadence as the web remote. Between
+/// readings the position is advanced locally, so the scrubber moves smoothly
+/// without asking the player once a second.
+@MainActor
+@Observable
+final class PlayerStore {
+    private(set) var nowPlaying: NowPlaying = .idle
+    /// When `nowPlaying` was read; the local clock extrapolates the position from here.
+    private(set) var readAt = Date()
+    private(set) var soundSettings: [SoundSetting] = []
+    private(set) var volume: VolumeInfo?
+    private(set) var sleepTimer: SleepTimer?
+    private(set) var power: String = ""
+    private(set) var pushActive = false
+    private(set) var lastError: String?
+    /// A seek in progress: the scrubber shows this instead of the player's position.
+    var scrubbing: Double?
+
+    private var client: HAPClient?
+    private var pollTask: Task<Void, Never>?
+    private var pushTask: Task<Void, Never>?
+    private let push = PushListener()
+    private var refreshRequested = false
+
+    /// Called on every state change, for the lock screen.
+    var onChange: ((NowPlaying, Date) -> Void)?
+
+    // MARK: Lifecycle
+
+    func start(client: HAPClient, usePush: Bool = true) {
+        stop()
+        self.client = client
+        pollTask = Task { [weak self] in await self?.pollLoop() }
+        if usePush {
+            let events = push.start(client: client)
+            pushTask = Task { [weak self] in
+                for await event in events {
+                    guard let self else { return }
+                    self.pushActive = true
+                    if event.affectsNowPlaying { await self.refresh() }
+                }
+            }
+        }
+        Task { await refreshSettings() }
+    }
+
+    func stop() {
+        pollTask?.cancel()
+        pushTask?.cancel()
+        push.stop()
+        pollTask = nil
+        pushTask = nil
+        pushActive = false
+        client = nil
+    }
+
+    private func pollLoop() async {
+        while !Task.isCancelled {
+            await refresh()
+            let interval: Duration = pushActive ? .seconds(10) : .seconds(3)
+            try? await Task.sleep(for: interval)
+        }
+    }
+
+    /// Read now playing. Requests that arrive while one is pending collapse into it.
+    func refresh() async {
+        guard let client else { return }
+        if refreshRequested { return }
+        refreshRequested = true
+        defer { refreshRequested = false }
+        do {
+            let np = try await client.nowPlaying()
+            apply(np)
+            lastError = nil
+        } catch {
+            lastError = (error as? HAPError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func refreshSettings() async {
+        guard let client else { return }
+        if let s = try? await client.soundSettings() { soundSettings = s }
+        if let v = try? await client.volumeInfo() { volume = v }
+        if let t = try? await client.sleepTimer() { sleepTimer = t }
+        if let p = try? await client.powerStatus() { power = p }
+    }
+
+    private func apply(_ np: NowPlaying) {
+        nowPlaying = np
+        readAt = Date()
+        onChange?(np, readAt)
+    }
+
+    /// For previews, tests and screenshots.
+    func inject(_ np: NowPlaying, sound: [SoundSetting] = [], volume: VolumeInfo? = nil) {
+        apply(np)
+        if !sound.isEmpty { soundSettings = sound }
+        if let volume { self.volume = volume }
+    }
+
+    // MARK: Derived
+
+    /// The position now, extrapolated from the last reading while playing.
+    func position(at date: Date) -> Double {
+        if let scrubbing { return scrubbing }
+        var pos = nowPlaying.positionSec
+        if nowPlaying.state == .playing { pos += date.timeIntervalSince(readAt) }
+        return nowPlaying.durationSec > 0 ? min(max(0, pos), nowPlaying.durationSec) : max(0, pos)
+    }
+
+    var isPlaying: Bool { nowPlaying.state == .playing }
+    var currentTrackID: Int? { nowPlaying.trackID }
+
+    func coverURL(using connection: HAPConnection?) -> URL? {
+        guard let url = nowPlaying.coverArtURL else { return nil }
+        return connection?.localize(url) ?? url
+    }
+
+    // MARK: Controls
+
+    private func perform(_ action: @escaping @Sendable (HAPClient) async throws -> Void, thenRefresh: Bool = true) {
+        guard let client else { return }
+        Task {
+            do {
+                try await action(client)
+                lastError = nil
+            } catch {
+                lastError = (error as? HAPError)?.errorDescription ?? error.localizedDescription
+                Haptics.error()
+            }
+            if thenRefresh {
+                await refresh()
+            }
+        }
+    }
+
+    func togglePlayPause() {
+        Haptics.tap()
+        // Optimistic: flip now, correct on the next reading.
+        var np = nowPlaying
+        let pos = position(at: Date())
+        np.positionSec = pos
+        if np.state == .playing { np.state = .paused } else if np.state == .paused { np.state = .playing }
+        apply(np)
+        perform { try await $0.togglePlayback() }
+    }
+
+    func next() {
+        Haptics.tap()
+        perform { try await $0.next() }
+    }
+
+    func previous() {
+        Haptics.tap()
+        perform { try await $0.previous() }
+    }
+
+    func seek(to seconds: Double) {
+        var np = nowPlaying
+        np.positionSec = seconds
+        apply(np)
+        scrubbing = nil
+        perform { try await $0.seek(to: seconds) }
+    }
+
+    func skip(by delta: Double) {
+        seek(to: max(0, min(nowPlaying.durationSec, position(at: Date()) + delta)))
+    }
+
+    func play(_ track: Track) {
+        Haptics.select()
+        // Show the choice immediately; the player confirms a few seconds later
+        // (the read-back lags, docs/03-network-api.md).
+        var np = NowPlaying(
+            state: .playing, title: track.name, artist: track.artistName, album: track.albumName,
+            uri: "audio:track?id=\(track.id)", albumURI: track.albumID.map { "audio:album?id=\($0)" } ?? "",
+            positionSec: 0, durationSec: Double(track.durationSec), format: track.format,
+            coverArtURL: track.albumImageURL ?? nowPlaying.coverArtURL, favorite: track.favorite)
+        np.storageURI = nowPlaying.storageURI
+        apply(np)
+        let id = track.id
+        perform({ try await $0.playTrack(id) }, thenRefresh: false)
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await refresh()
+        }
+    }
+
+    func setFavorite(_ value: FavoriteType, trackID: Int? = nil) {
+        guard let id = trackID ?? nowPlaying.trackID else { return }
+        Haptics.success()
+        if id == nowPlaying.trackID {
+            var np = nowPlaying
+            np.favorite = value
+            apply(np)
+        }
+        perform { try await $0.setFavorite(trackID: id, value) }
+    }
+
+    func setSound(_ target: String, _ value: String) {
+        Haptics.select()
+        if let i = soundSettings.firstIndex(where: { $0.target == target }) {
+            soundSettings[i].currentValue = value
+        }
+        // Sound settings never push: read them back after writing (gotcha 5).
+        perform({ try await $0.setSoundSetting(target: target, value: value) }, thenRefresh: false)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            if let s = try? await client?.soundSettings() { soundSettings = s }
+        }
+    }
+
+    func setVolume(_ value: Int) {
+        volume?.volume = value
+        perform({ try await $0.setVolume(value) }, thenRefresh: false)
+    }
+
+    func toggleMute() {
+        Haptics.tap()
+        perform({ try await $0.toggleMute() }, thenRefresh: false)
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if let v = try? await client?.volumeInfo() { volume = v }
+        }
+    }
+
+    func setSleepTimer(_ seconds: Int?) {
+        Haptics.select()
+        sleepTimer?.isOn = seconds != nil
+        sleepTimer?.durationSec = seconds ?? -1
+        sleepTimer?.remainingSec = seconds ?? -1
+        perform({ try await $0.setSleepTimer(seconds: seconds) }, thenRefresh: false)
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if let t = try? await client?.sleepTimer() { sleepTimer = t }
+        }
+    }
+
+    func cycleRepeat() {
+        let order = ["off", "all", "one"]
+        let current = order.firstIndex(of: nowPlaying.repeatMode) ?? 0
+        let next = order[(current + 1) % order.count]
+        var np = nowPlaying
+        np.repeatMode = next
+        apply(np)
+        Haptics.select()
+        perform { try await $0.setRepeat(next) }
+    }
+
+    func toggleShuffle() {
+        let next = (nowPlaying.shuffle.isEmpty || nowPlaying.shuffle == "off") ? "track" : "off"
+        var np = nowPlaying
+        np.shuffle = next
+        apply(np)
+        Haptics.select()
+        perform { try await $0.setShuffle(next) }
+    }
+
+    func wake() {
+        Haptics.tap()
+        perform({ try await $0.wake() })
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await refreshSettings()
+        }
+    }
+
+    func standby() {
+        Haptics.tap()
+        perform({ try await $0.standby() })
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await refreshSettings()
+        }
+    }
+}

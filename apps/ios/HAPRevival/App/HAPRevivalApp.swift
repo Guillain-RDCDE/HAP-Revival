@@ -1,0 +1,131 @@
+import HAPKit
+import SwiftUI
+
+@main
+struct HAPRevivalApp: App {
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .environment(model.player)
+                .environment(model.catalog)
+                .preferredColorScheme(.dark)
+                .tint(Theme.ember)
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if model.host == nil {
+                ConnectView()
+                    .transition(.opacity)
+            } else {
+                MainTabs()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: model.host == nil)
+        .background(Theme.background.ignoresSafeArea())
+    }
+}
+
+struct MainTabs: View {
+    @Environment(AppModel.self) private var model
+    @Namespace private var playerNamespace
+    @State private var handledLaunchScreen = false
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            Tab(String(localized: "tab.home"), systemImage: "house.fill", value: AppTab.home) {
+                NavigationStack(path: $model.homePath) {
+                    HomeView().withRoutes()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+            }
+            Tab(String(localized: "tab.search"), systemImage: "magnifyingglass", value: AppTab.search) {
+                NavigationStack(path: $model.searchPath) {
+                    SearchView().withRoutes()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+            }
+            Tab(String(localized: "tab.library"), systemImage: "square.stack.fill", value: AppTab.library) {
+                NavigationStack(path: $model.libraryPath) {
+                    LibraryView().withRoutes()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+            }
+            Tab(String(localized: "tab.player"), systemImage: "hifispeaker.fill", value: AppTab.player) {
+                NavigationStack {
+                    PlayerSettingsView()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+            }
+        }
+        .modifier(MiniPlayerAccessory(namespace: playerNamespace))
+        .fullScreenCover(isPresented: $model.showNowPlaying) {
+            NowPlayingView()
+                .navigationTransition(.zoom(sourceID: "miniplayer", in: playerNamespace))
+        }
+        .overlay(alignment: .top) {
+            if let toast = model.toast {
+                Text(toast)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.35), value: model.toast)
+        .onChange(of: model.tab) { Haptics.select() }
+        .task { await handleLaunchScreen() }
+    }
+
+    /// `-HAPScreen …`: open a given screen at launch (screenshots, UI checks).
+    private func handleLaunchScreen() async {
+        guard !handledLaunchScreen, let screen = LaunchOptions.screen else { return }
+        handledLaunchScreen = true
+        try? await Task.sleep(for: .seconds(1.5))
+        let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
+        switch parts.first {
+        case "nowplaying", "sound":
+            model.showNowPlaying = true
+        case "album":
+            if let id = parts.last.flatMap(Int.init) {
+                for _ in 0..<20 where model.catalog.album(id: id) == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                model.open(.album(model.catalog.album(id: id) ?? Album(id: id, name: "")))
+            }
+        case "artist":
+            if let id = parts.last.flatMap(Int.init) {
+                for _ in 0..<20 where !model.catalog.artists.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let artist = model.catalog.artists.first(where: { $0.id == id }) { model.open(.artist(artist)) }
+            }
+        case "playlist":
+            if let id = parts.last.flatMap(Int.init) {
+                for _ in 0..<20 where !model.catalog.playlists.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let pl = model.catalog.playlists.first(where: { $0.id == id }) { model.open(.playlist(pl)) }
+            }
+        default: break
+        }
+    }
+}
+
+extension View {
+    func withRoutes() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .album(let album): AlbumDetailView(album: album)
+            case .artist(let artist): ArtistDetailView(artist: artist)
+            case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
+            case .favorites: FavoritesView()
+            }
+        }
+    }
+}
