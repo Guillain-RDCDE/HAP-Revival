@@ -62,7 +62,9 @@ final class BackgroundCovers: NSObject {
         config.sessionSendsLaunchEvents = true
         config.httpMaximumConnectionsPerHost = 1
         config.allowsCellularAccess = false
-        config.timeoutIntervalForRequest = 60
+        // A dead host must not keep tasks waiting for hours.
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 15 * 60
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
 
@@ -79,7 +81,14 @@ final class BackgroundCovers: NSObject {
         if !observing {
             observing = true
             NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { AppModel.shared.catalog.startCoverPrefetch() }
+                MainActor.assumeIsolated {
+                    // Back in front: the app's own line takes over. What the daemon has not
+                    // sent yet is cancelled, so the player is not asked by two at once.
+                    Task {
+                        await BackgroundCovers.shared.cancelAll()
+                        AppModel.shared.catalog.startCoverPrefetch()
+                    }
+                }
             }
         }
         session.getAllTasks { tasks in
@@ -92,7 +101,7 @@ final class BackgroundCovers: NSObject {
     /// The app leaves the screen: give the daemon the next batch of missing covers.
     func handOver(_ urls: [URL]) async {
         let size = UIApplication.shared.backgroundTimeRemaining < 15 ? Self.suspendedBatchSize : Self.batchSize
-        guard isWanted else { return }
+        guard isWanted, await !ArtworkStore.shared.availability.isPaused else { return }
         let tasks = await session.allTasks.filter { $0.state == .running }
         inFlight = tasks.count
         guard tasks.isEmpty else { return }  // a batch is still running: its end hands over the next
@@ -112,6 +121,14 @@ final class BackgroundCovers: NSObject {
         inFlight = batch.count
         Perf.mark("covers.background handed over \(batch.count)")
         coversTrace("handed over \(batch.count)")
+    }
+
+    /// The player went away: cancel what the daemon still has (only one at most is on the wire).
+    func cancelAll() async {
+        let tasks = await session.allTasks
+        for t in tasks { t.cancel() }
+        if !tasks.isEmpty { coversTrace("cancelled \(tasks.count)") }
+        inFlight = 0
     }
 
     /// Back in front: is the daemon still busy with a batch?
@@ -180,7 +197,17 @@ extension BackgroundCovers: URLSessionDownloadDelegate {
     }
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error { Task { @MainActor in coversTrace("error \(error.localizedDescription)") } }
+        if let error {
+            let unreachable = (error as? URLError).map {
+                [.timedOut, .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet, .cannotFindHost].contains($0.code)
+            } ?? false
+            Task { @MainActor in
+                coversTrace("error \(error.localizedDescription)")
+                if unreachable { await ArtworkStore.shared.availability.unreachable() }
+            }
+        } else {
+            Task { await ArtworkStore.shared.availability.answered() }
+        }
         session.getAllTasks { all in
             // The task completing is still listed: count the others still running.
             let remaining = all.filter { $0.taskIdentifier != task.taskIdentifier && $0.state == .running }

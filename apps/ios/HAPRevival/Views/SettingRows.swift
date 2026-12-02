@@ -122,9 +122,16 @@ struct StorageSection: View {
                             }
                             .buttonStyle(.bordered)
                         }
-                        Text("storage.leaveHint")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondaryText)
+                        if let pause = catalog.coverPause {
+                            Label(pause == .standby ? "storage.paused.standby" : "storage.paused.unreachable",
+                                  systemImage: pause == .standby ? "moon.zzz" : "wifi.slash")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.amber)
+                        } else {
+                            Text("storage.leaveHint")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
                     }
                 } else if catalog.coversReady < catalog.coversTotal {
                     SettingRow(icon: "arrow.down.circle", title: String(localized: "storage.downloadAll"),

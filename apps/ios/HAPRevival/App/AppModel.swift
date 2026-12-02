@@ -63,7 +63,7 @@ final class AppModel {
             // Screenshots and UI checks: the built-in demo player, fresh unless asked to keep its copy.
             startDemo(fresh: LaunchOptions.arguments.contains("-HAPDemoFresh"))
         } else if let host = LaunchOptions.host ?? saved, !host.isEmpty {
-            connect(to: host)
+            connect(to: host, port: LaunchOptions.value("-HAPPort").flatMap(Int.init) ?? HAPPort.api)
         }
         if let tab = LaunchOptions.tab { self.tab = tab }
         if LaunchOptions.arguments.contains("-HAPTapTest") { runTapTest() }
@@ -130,6 +130,7 @@ final class AppModel {
         state = .connecting
         player.start(client: HAPClient(connection: connection), usePush: !LaunchOptions.noPush && !DemoPlayer.isDemo(host: host))
         catalog.start(connection: connection)
+        catalog.watchAvailability()
         lockScreen.setEnabled(lockScreenEnabled)
         Task {
             do {

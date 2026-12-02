@@ -17,6 +17,7 @@ struct HAPRevivalApp: App {
         BackgroundCovers.shared.reconnect()
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.coverTaskID, using: .main) { task in
             MainActor.assumeIsolated {
+                Task { await model.catalog.probePlayer() }
                 model.catalog.startCoverPrefetch(background: true)
                 task.expirationHandler = {
                     Task { await ArtworkStore.shared.libraryPrefetcher?.stop() }

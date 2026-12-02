@@ -69,6 +69,7 @@ DB_RATE = 4.2e6  # bytes per second, measured on the real player
 SERIAL = "20191008090815"
 UDN = "00000000-0000-1010-8000-5CF3709E0001"
 SCHEMA = HERE / "db-schema"
+PORT = 60200
 COLD_LISTS = 0.0  # --cold-lists: a REST list of tracks, cold
 PREPARE = 0.0  # --prepare: the player's own wait before a full download's first byte
 _PREPARED = False
@@ -348,7 +349,7 @@ def database_rpc(method: str, uri: str) -> dict:
     if method == "checkSameDatabase":
         return {"isSameVersion": kind == "none", "type": kind, "isSameName": serial == SERIAL}
     return {"dbType": db_type, "type": kind,
-            "location": f"http://127.0.0.1:60200/sony/database/storage/{loc}" if loc else ""}
+            "location": f"http://127.0.0.1:{PORT}/sony/database/storage/{loc}" if loc else ""}
 
 
 def _page(items: list, key: str, query: dict, host: str, path: str) -> dict:
@@ -569,6 +570,7 @@ def main() -> int:
     global LIB, SCALE
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--port", type=int, default=60200)
+    p.add_argument("--upnp-port", type=int, default=60100, help="hap.xml (0: none; the app then uses its saved UDN)")
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--scale", type=float, default=1.0, help="multiply every delay (0.1 = ten times faster)")
     p.add_argument("--cold-lists", type=float, default=0.0,
@@ -577,16 +579,21 @@ def main() -> int:
                    help="seconds the player takes before the first byte of a full database download")
     a = p.parse_args()
     SCALE = a.scale
+    global PORT
+    PORT = a.port
     global PREPARE, COLD_LISTS
     PREPARE = a.prepare
     COLD_LISTS = a.cold_lists
     mock_hap.STATE = mock_hap.DeviceState(mock_hap.MODELS[0])
     demo_player.build()
     LIB = Library()
+    # One file per port: two mocks can run side by side.
+    LIB.db_path = Path(f"/tmp/hap-slow-player-{a.port}/hdd_browse.db")
     build_db(LIB.db_path)
     install()
-    upnp = mock_hap.ThreadingHTTPServer((a.bind, 60100), UpnpHandler)
-    threading.Thread(target=upnp.serve_forever, daemon=True).start()
+    if a.upnp_port:
+        upnp = mock_hap.ThreadingHTTPServer((a.bind, a.upnp_port), UpnpHandler)
+        threading.Thread(target=upnp.serve_forever, daemon=True).start()
     server = mock_hap.make_server(a.bind, a.port)
     print(f"slow player: {ALBUMS} albums, {ARTISTS} artists, ~{TRACKS} tracks, delays x{SCALE}, "
           f"http://{a.bind}:{a.port}", flush=True)

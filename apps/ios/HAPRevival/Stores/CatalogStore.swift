@@ -657,6 +657,35 @@ final class CatalogStore {
     /// once the app leaves the screen, by the system's background transfers.
     var isDownloadingAll: Bool { downloadAllFlag }
     private var downloadAllFlag = BackgroundCovers.shared.isWanted
+    /// Why the cover download is paused (the player in standby or unreachable), if it is.
+    private(set) var coverPause: PlayerAvailability.Pause?
+
+    /// Follow the player's availability: pause at once, resume by itself.
+    func watchAvailability() {
+        Task {
+            await ArtworkStore.shared.availability.observe { pause in
+                Task { @MainActor in self.availabilityChanged(pause) }
+            }
+        }
+    }
+
+    private func availabilityChanged(_ pause: PlayerAvailability.Pause?) {
+        let was = coverPause
+        coverPause = pause
+        coversTrace("availability \(pause?.rawValue ?? "ok")")
+        if pause != nil {
+            // Nothing more for the player: the daemon's pending downloads are cancelled
+            // (one already sent may finish), the app's prefetcher waits.
+            Task { await BackgroundCovers.shared.cancelAll() }
+        } else if was != nil, BackgroundCovers.shared.isWanted {
+            if UIApplication.shared.applicationState == .background {
+                handCoversToBackground()
+            } else {
+                startCoverPrefetch(force: true)
+            }
+        }
+    }
+
     /// The one-line note under the button, after a tap.
     private(set) var showLeaveHint = false
 
@@ -726,7 +755,7 @@ final class CatalogStore {
     /// The app leaves the screen: if every cover was asked for, the daemon takes over.
     func handCoversToBackground() {
         // The demo player lives inside the app: the system's transfer daemon cannot reach it.
-        guard BackgroundCovers.shared.isWanted, !DemoPlayer.isDemo(host: host) else { return }
+        guard BackgroundCovers.shared.isWanted, !DemoPlayer.isDemo(host: host), coverPause == nil else { return }
         let token = UIApplication.shared.beginBackgroundTask(withName: "covers.handover") {}
         Task {
             defer { UIApplication.shared.endBackgroundTask(token) }
@@ -747,7 +776,17 @@ final class CatalogStore {
     }
 
     /// The daemon finished a batch (the app was woken, or is in front).
+    /// Woken in the background while paused: one short question to the player
+    /// (its power status). If it answers awake, the download resumes.
+    func probePlayer() async {
+        guard let connection = library?.connection else { return }
+        if let p = try? await HAPClient(connection: connection).powerStatus() {
+            await ArtworkStore.shared.availability.power(p)
+        }
+    }
+
     func coverBatchFinished() async {
+        if coverPause != nil { await probePlayer() }
         if coverURLs.isEmpty {
             for _ in 0..<20 where reader == nil { try? await Task.sleep(for: .milliseconds(250)) }
             await prepareCoverURLs()
@@ -756,7 +795,7 @@ final class CatalogStore {
         }
         if coversTotal > 0, coversReady >= coversTotal {
             finishedAll()
-        } else if UIApplication.shared.applicationState == .background, !DemoPlayer.isDemo(host: host) {
+        } else if UIApplication.shared.applicationState == .background, !DemoPlayer.isDemo(host: host), coverPause == nil {
             await BackgroundCovers.shared.handOver(coverURLs)
         }
     }

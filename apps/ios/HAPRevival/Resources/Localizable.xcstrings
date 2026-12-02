@@ -9799,6 +9799,86 @@
         }
       }
     },
+    "storage.paused.standby": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player in standby — the download resumes when it is switched on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur en veille — le téléchargement reprendra quand il sera allumé."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player im Standby — der Download geht weiter, sobald er eingeschaltet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproductor en espera: la descarga continuará cuando se encienda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lettore in standby: il download riprenderà quando sarà acceso."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーはスタンバイ中です。電源が入るとダウンロードを再開します。"
+          }
+        }
+      }
+    },
+    "storage.paused.unreachable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player unreachable — the download resumes when it answers again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur injoignable — le téléchargement reprendra quand il répondra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player nicht erreichbar — der Download geht weiter, sobald er wieder antwortet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproductor inaccesible: la descarga continuará cuando vuelva a responder."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lettore non raggiungibile: il download riprenderà quando risponderà."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーに接続できません。応答があればダウンロードを再開します。"
+          }
+        }
+      }
+    },
     "storage.stop": {
       "localizations": {
         "en": {

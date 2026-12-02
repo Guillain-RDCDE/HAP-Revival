@@ -425,13 +425,34 @@ public actor ArtworkCache {
     /// True when it is on disk afterwards.
     @discardableResult
     public func prefetch(_ url: URL, size: ArtworkSize = .grid, priority: RequestPriority = .prefetch) async -> Bool {
+        await prefetchOutcome(url, size: size, priority: priority) == .stored
+    }
+
+    public enum PrefetchOutcome: Equatable, Sendable {
+        case stored
+        /// The player could not be reached (timeout, refused, network gone).
+        case unreachable
+        /// The player answered, but not with a cover (an error, not an image).
+        case failed
+    }
+
+    public func prefetchOutcome(_ url: URL, size: ArtworkSize = .grid, priority: RequestPriority = .prefetch) async -> PrefetchOutcome {
         let key = Self.key(for: url)
-        if disk.contains(key, .hd) || disk.contains(key, size) { return true }
-        if let task = inFlight[key + size.rawValue] { return await task.value != nil }
-        guard let fetcher, let original = try? await fetcher(url, priority) else { return false }
+        if disk.contains(key, .hd) || disk.contains(key, size) { return .stored }
+        if let task = inFlight[key + size.rawValue] { return await task.value != nil ? .stored : .failed }
+        guard let fetcher else { return .failed }
+        let original: Data
+        do {
+            original = try await fetcher(url, priority)
+        } catch let error as HAPError where error.isUnreachable {
+            return .unreachable
+        } catch is CancellationError {
+            return .failed
+        } catch {
+            return .failed
+        }
         downloads += 1
-        _ = store(original, key: key, upTo: size)
-        return true
+        return store(original, key: key, upTo: size) != nil || disk.contains(key, .hd) ? .stored : .failed
     }
 
     public var diskBytes: Int { disk.totalBytes }
@@ -502,19 +523,85 @@ final class MemoryCache: @unchecked Sendable {
 /// person's tap always jumps the queue; a short pause between two. Covers
 /// already on disk are skipped, so it resumes where it left off. Stops when
 /// `shouldRun` says so (Low Power Mode, low battery, app in the background).
+/// Whether the player can take cover downloads now. A player in standby, or
+/// one that stopped answering (three failures in a row), pauses every download
+/// at once; it resumes by itself when the player is seen awake again.
+public actor PlayerAvailability {
+    public enum Pause: String, Sendable, Equatable {
+        case standby, unreachable
+    }
+
+    public static let failuresBeforePause = 3
+
+    public private(set) var pause: Pause?
+    private var failures = 0
+    private var firstFailure: ContinuousClock.Instant?
+    private var onChange: (@Sendable (Pause?) -> Void)?
+    /// Failures must also span this long: a burst of lost connections when the
+    /// app comes back from the background is not a player gone.
+    private let minimumSpan: Duration
+
+    public init(minimumSpan: Duration = .seconds(5)) {
+        self.minimumSpan = minimumSpan
+    }
+
+    public func observe(_ handler: @escaping @Sendable (Pause?) -> Void) {
+        onChange = handler
+        handler(pause)
+    }
+
+    public var isPaused: Bool { pause != nil }
+
+    /// The player's power status ("active", "standby").
+    public func power(_ status: String) {
+        if status == "standby" {
+            set(.standby)
+        } else if status == "active" {
+            failures = 0
+            firstFailure = nil
+            set(nil)
+        }
+    }
+
+    /// Any answer from the player (now playing, a cover): it is there.
+    public func answered() {
+        failures = 0
+        firstFailure = nil
+        if pause == .unreachable { set(nil) }
+    }
+
+    /// A request that never reached the player.
+    public func unreachable() {
+        failures += 1
+        let first = firstFailure ?? .now
+        firstFailure = first
+        if failures >= Self.failuresBeforePause, ContinuousClock.now - first >= minimumSpan, pause == nil {
+            set(.unreachable)
+        }
+    }
+
+    private func set(_ p: Pause?) {
+        guard p != pause else { return }
+        pause = p
+        onChange?(p)
+    }
+}
+
 public actor ArtworkPrefetcher {
     private let cache: ArtworkCache
     private let gate: RequestGate
+    private let availability: PlayerAvailability?
     private var task: Task<Void, Never>?
     public private(set) var done = 0
     public private(set) var fetched = 0
     public private(set) var total = 0
     public let pause: Duration
 
-    public init(cache: ArtworkCache, gate: RequestGate, pause: Duration = .milliseconds(150)) {
+    public init(cache: ArtworkCache, gate: RequestGate, pause: Duration = .milliseconds(150), availability: PlayerAvailability? = nil) {
         self.cache = cache
         self.gate = gate
         self.pause = pause
+        self.availability = availability
     }
 
     public var isRunning: Bool { task != nil }
@@ -528,21 +615,38 @@ public actor ArtworkPrefetcher {
         fetched = 0
         generation += 1
         let mine = generation
-        task = Task { [cache, gate, pause] in
-            for url in urls {
+        task = Task { [cache, gate, pause, availability] in
+            var index = 0
+            while index < urls.count {
                 if Task.isCancelled { break }
-                while true {
-                    let allowed = await shouldRun()
-                    let busy = await gate.hasWaiters(atLeast: .background)
-                    if allowed && !busy { break }
-                    if Task.isCancelled { return }
+                // Paused (standby, unreachable): nothing is sent; resumes by itself.
+                if let availability, await availability.isPaused {
+                    try? await Task.sleep(for: .seconds(1))
+                    continue
+                }
+                let allowed = await shouldRun()
+                let busy = await gate.hasWaiters(atLeast: .background)
+                guard allowed && !busy else {
                     try? await Task.sleep(for: .seconds(allowed ? 0.3 : 5))
+                    continue
                 }
-                let wasThere = await cache.isOnDisk(url, .grid)
-                if !wasThere {
-                    if await cache.prefetch(url) { self.countFetched() }
+                let url = urls[index]
+                if await !cache.isOnDisk(url, .grid) {
+                    let outcome = await cache.prefetchOutcome(url)
+                    switch outcome {
+                    case .stored:
+                        self.countFetched()
+                        await availability?.answered()
+                    case .unreachable:
+                        await availability?.unreachable()
+                    case .failed:
+                        await availability?.answered()
+                    }
                     try? await Task.sleep(for: pause)
+                    // A cover the player could not be reached for is tried again later.
+                    if outcome == .unreachable, availability != nil { continue }
                 }
+                index += 1
                 self.countDone()
             }
             self.finished(mine)

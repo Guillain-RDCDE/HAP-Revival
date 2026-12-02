@@ -20,6 +20,8 @@ final class ArtworkStore {
     static let shared = ArtworkStore()
 
     let cache: ArtworkCache
+    /// Standby or unreachable: every cover download pauses, and resumes by itself.
+    let availability = PlayerAvailability()
     var reader: LibraryReader?
     private var prefetcher: ArtworkPrefetcher?
     private var thumbs: [Int: UIImage] = [:]
@@ -88,7 +90,8 @@ final class ArtworkStore {
     /// resumes where it stopped.
     func prefetchLibrary(_ urls: [URL], background: Bool = false, force: Bool = false) {
         guard let connection else { return }
-        let prefetcher = libraryPrefetcher ?? ArtworkPrefetcher(cache: cache, gate: connection.gate, pause: .milliseconds(100))
+        let prefetcher = libraryPrefetcher
+            ?? ArtworkPrefetcher(cache: cache, gate: connection.gate, pause: .milliseconds(100), availability: availability)
         libraryPrefetcher = prefetcher
         let gate = connection.gate
         Task {

@@ -95,6 +95,7 @@ final class PlayerStore {
     /// app) the rest follows: settings and now playing on wake.
     func refreshPower() async {
         guard let client, let p = try? await client.powerStatus() else { return }
+        await ArtworkStore.shared.availability.power(p)
         guard p != power else { return }
         let wasStandby = isStandby
         power = p
@@ -129,8 +130,10 @@ final class PlayerStore {
             expected = nil
             apply(np)
             lastError = nil
+            await ArtworkStore.shared.availability.answered()
         } catch {
             lastError = UserFacingError(error)
+            if (error as? HAPError)?.isUnreachable == true { await ArtworkStore.shared.availability.unreachable() }
         }
     }
 
@@ -427,6 +430,7 @@ final class PlayerStore {
     func wake() {
         Haptics.tap()
         power = "active"
+        Task { await ArtworkStore.shared.availability.power("active") }
         perform({ try await $0.wake() })
         Task {
             try? await Task.sleep(for: .seconds(2))
@@ -438,6 +442,7 @@ final class PlayerStore {
     func standby() {
         Haptics.tap()
         power = "standby"
+        Task { await ArtworkStore.shared.availability.power("standby") }
         var np = nowPlaying
         if np.state == .playing { np.state = .stopped; apply(np) }
         perform({ try await $0.standby() }, thenRefresh: false)
