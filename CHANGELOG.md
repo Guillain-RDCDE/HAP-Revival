@@ -47,6 +47,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepts a second bind of the same port; macOS refuses it. `open()` now does nothing when the
   socket is already open, and the start-up line shows the port actually used (it said `0` when
   the system picked one). Checked live on a Mac against a HAP-Z1ES; a test covers the double open.
+### Added (2026-12-02, whole albums and playlist editing)
+
+- **A whole album or playlist plays as the queue.** Sony's Android app (HDD Audio Remote 4.3.1,
+  decompiled) does it in two calls: `createPlayingListAndQuickPlay` on the first track, then
+  `createPlaylist` with empty `params` and `data: "playingListId=<id>&trackIds=…&positions=…"`.
+  Confirmed on our Z1ES: a 10-track album, next and previous inside it. `HAP.play_album`,
+  `HAP.play_playlist` and `HAP.play_tracks` in `tools/hap_client.py`.
+- **A track is removed from, or moved inside, a user playlist**: `HAP.remove_from_playlist` and
+  `HAP.move_in_playlist` (`updatePlaylist`, types `1` and `1,0`). They refuse when the track is no
+  longer where the caller saw it, and the player refuses a stale version.
+- **The web UI**: *Play all* on an album or a playlist, a track in one plays the list from there,
+  and a user playlist's tracks have move and remove buttons. Album tracks are listed in disc and
+  track order (the player lists them in no particular order). New strings in all six languages.
+- **The mock behaves like the player**: a real play queue (one track after a quick-play, the whole
+  list after the fill, `listIndex` from 0), `updatePlaylist` with every edit type on playlists and
+  on the queue, a stale version refused, the REST `playqueue` and `playqueue/tracks` shapes.
+- Research note:
+  [`research/notes/2026-12-02-album-queue-and-playlist-edit.md`](research/notes/2026-12-02-album-queue-and-playlist-edit.md).
+
+### Fixed (2026-12-02, the docs)
+
+- "Playing a whole album is not possible through this API" (`docs/03`) was wrong: the first call
+  was tried alone. `docs/03`, `docs/16`, `docs/21` and the method catalogue now give the two calls
+  and the edit types.
+- "One track per call" (`docs/21`) was too strong: what adds nothing is a repeated type
+  (`types=4,4`); one `types=4` with several ids adds them all, and a playlist can be created with
+  its tracks.
 
 ### Added (2026-12-01, the radio proxy)
 
