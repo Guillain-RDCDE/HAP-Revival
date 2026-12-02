@@ -29,6 +29,11 @@ final class PlayerStore {
     private var pushTask: Task<Void, Never>?
     private let push = PushListener()
     private var refreshRequested = false
+    /// The list last started from the app, so next/previous can show their track at once.
+    private var queue: [Track] = []
+    /// After an optimistic change, readings that still show the old state are
+    /// ignored for a few seconds (the player's read-back lags).
+    private var expected: (trackID: Int?, state: PlaybackState?, until: Date)?
 
     /// Called on every state change, for the lock screen.
     var onChange: ((NowPlaying, Date) -> Void)?
@@ -78,6 +83,12 @@ final class PlayerStore {
         defer { refreshRequested = false }
         do {
             let np = try await client.nowPlaying()
+            if let e = expected, Date() < e.until {
+                let trackOK = e.trackID == nil || np.trackID == e.trackID
+                let stateOK = e.state == nil || np.state == e.state
+                if !(trackOK && stateOK) { return }  // not caught up yet: keep what the person sees
+            }
+            expected = nil
             apply(np)
             lastError = nil
         } catch {
@@ -151,17 +162,42 @@ final class PlayerStore {
         np.positionSec = pos
         if np.state == .playing { np.state = .paused } else if np.state == .paused { np.state = .playing }
         apply(np)
+        expected = (nil, np.state, Date().addingTimeInterval(3))
         perform { try await $0.togglePlayback() }
     }
 
+    /// Optimistic: the next track of the list shows at once when the app knows
+    /// the list; the player's answer confirms or corrects it.
     func next() {
         Haptics.tap()
+        step(by: 1)
         perform { try await $0.next() }
     }
 
     func previous() {
         Haptics.tap()
+        // Like the player: back to the start of the track unless it just began.
+        if position(at: Date()) > 3 || nowPlaying.listIndex == 0 {
+            var np = nowPlaying
+            np.positionSec = 0
+            apply(np)
+        } else {
+            step(by: -1)
+        }
         perform { try await $0.previous() }
+    }
+
+    private func step(by delta: Int) {
+        let i = nowPlaying.listIndex + delta
+        if nowPlaying.listCount == queue.count, queue.indices.contains(i), queue.indices.contains(nowPlaying.listIndex),
+           queue[nowPlaying.listIndex].id == nowPlaying.trackID {
+            showStarting(queue[i], index: i, count: queue.count)
+            expected = (queue[i].id, nil, Date().addingTimeInterval(4))
+        } else {
+            var np = nowPlaying
+            np.positionSec = 0
+            apply(np)
+        }
     }
 
     func seek(to seconds: Double) {
@@ -179,7 +215,9 @@ final class PlayerStore {
     /// Play one track on its own (search results, favourites, Home shelves).
     func play(_ track: Track) {
         Haptics.select()
-        showStarting(track, index: 0, count: 0)
+        queue = [track]
+        showStarting(track, index: 0, count: 1)
+        expected = (track.id, nil, Date().addingTimeInterval(6))
         let id = track.id
         perform({ try await $0.playTrack(id) }, thenRefresh: false)
         Task {
@@ -194,7 +232,9 @@ final class PlayerStore {
     func play(list tracks: [Track], from index: Int) async throws {
         guard let client, tracks.indices.contains(index) else { return }
         Haptics.select()
+        queue = tracks
         showStarting(tracks[index], index: index, count: tracks.count)
+        expected = (tracks[index].id, nil, Date().addingTimeInterval(6))
         do {
             try await client.playTracks(tracks.map(\.id), startIndex: index)
             lastError = nil

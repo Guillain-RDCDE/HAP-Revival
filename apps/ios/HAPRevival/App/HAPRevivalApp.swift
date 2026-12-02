@@ -4,6 +4,8 @@ import SwiftUI
 @main
 struct HAPRevivalApp: App {
     @State private var model = AppModel()
+    @State private var themes = ThemeStore.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -11,8 +13,12 @@ struct HAPRevivalApp: App {
                 .environment(model)
                 .environment(model.player)
                 .environment(model.catalog)
-                .preferredColorScheme(.dark)
+                .environment(themes)
+                .preferredColorScheme(themes.colorScheme)
                 .tint(Theme.ember)
+                .onChange(of: scenePhase, initial: true) {
+                    themes.systemIsDark = UIScreen.main.traitCollection.userInterfaceStyle != .light
+                }
         }
     }
 }
@@ -85,6 +91,12 @@ struct MainTabs: View {
         }
         .animation(.spring(duration: 0.35), value: model.toast)
         .onChange(of: model.tab) { Haptics.select() }
+        .onChange(of: model.catalog.updateNote) {
+            if let note = model.catalog.updateNote {
+                model.showToast(note)
+                model.catalog.updateNote = nil
+            }
+        }
         .task { await handleLaunchScreen() }
     }
 

@@ -42,7 +42,7 @@ struct ConnectView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "hifispeaker.2.fill")
                                     .font(.system(size: 20))
-                                    .foregroundStyle(.black)
+                                    .foregroundStyle(Theme.onAccent)
                                     .frame(width: 44, height: 44)
                                     .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 10))
                                 VStack(alignment: .leading, spacing: 2) {
@@ -76,10 +76,10 @@ struct ConnectView: View {
                             Task { await tryManual() }
                         } label: {
                             Group {
-                                if checking { ProgressView().tint(.black) } else { Image(systemName: "arrow.right") }
+                                if checking { ProgressView().tint(Theme.onAccent) } else { Image(systemName: "arrow.right") }
                             }
                             .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Theme.onAccent)
                             .frame(width: 46, height: 46)
                             .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 10))
                         }
@@ -182,7 +182,7 @@ struct RecordMark: View {
         ZStack {
             Circle().fill(Color(white: 0.07))
             ForEach(0..<7, id: \.self) { i in
-                Circle().stroke(Color.white.opacity(0.06), lineWidth: 1).padding(CGFloat(10 + i * 7))
+                Circle().stroke(Theme.text.opacity(0.06), lineWidth: 1).padding(CGFloat(10 + i * 7))
             }
             Circle()
                 .fill(AngularGradient(colors: [.clear, .white.opacity(0.10), .clear, .white.opacity(0.06), .clear], center: .center))

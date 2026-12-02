@@ -16,7 +16,7 @@ struct MiniPlayerBar: View {
         let np = player.nowPlaying
         let tint = Theme.color(np.background) ?? Theme.elevated
         HStack(spacing: 10) {
-            CoverArt(url: player.coverURL(using: model.connection), seed: np.album, cornerRadius: style == .accessory ? 6 : 5, priority: .normal)
+            CoverArt(url: player.coverURL(using: model.connection), albumID: np.albumID, seed: np.album, cornerRadius: style == .accessory ? 6 : 5, size: .row, priority: .normal, tint: Theme.color(np.background))
                 .frame(width: style == .accessory ? 32 : 40, height: style == .accessory ? 32 : 40)
                 .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
             VStack(alignment: .leading, spacing: 1) {

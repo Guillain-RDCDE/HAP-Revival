@@ -39,13 +39,13 @@ struct AlbumCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 6)
+            CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, cornerRadius: 6, size: .fitting(points: size))
                 .frame(width: size, height: size)
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 .modifier(OptionalTransitionSource(id: "album-\(album.id)", namespace: namespace))
             Text(album.name)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .lineLimit(1)
             Text(album.artistName.isEmpty ? " " : album.artistName)
                 .font(.system(size: 12))
@@ -69,7 +69,7 @@ struct ArtistCircle: View {
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
             Text(artist.name)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .frame(width: size)
         }
@@ -85,12 +85,12 @@ struct ArtistAvatar: View {
         let album = catalog.coverAlbum(forArtist: artist.name)
         ZStack {
             if let album {
-                CoverArt(url: catalog.coverURL(for: album), seed: artist.name, cornerRadius: 0)
+                CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: artist.name, cornerRadius: 0, size: .grid)
             } else {
                 Theme.gradient(for: artist.name)
                 Text(initials)
                     .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.text.opacity(0.9))
                     .minimumScaleFactor(0.4)
                     .padding(8)
             }
@@ -146,7 +146,7 @@ struct PlaylistCard: View {
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
             Text(PlaylistNames.display(playlist))
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .lineLimit(1)
             Text("lib.trackCount \(playlist.trackCount)")
                 .font(.system(size: 12))
@@ -195,7 +195,7 @@ struct TrackRow: View {
         let isCurrent = player.currentTrackID == track.id
         HStack(spacing: 12) {
             if showArtwork {
-                CoverArt(url: catalog.coverURL(for: track), seed: track.albumName, cornerRadius: 4)
+                CoverArt(url: catalog.coverURL(for: track), albumID: track.albumID, seed: track.albumName, cornerRadius: 4, size: .row)
                     .frame(width: 46, height: 46)
                     .overlay {
                         if isCurrent {
@@ -218,7 +218,7 @@ struct TrackRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.name)
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(isCurrent ? Theme.ember : .white)
+                    .foregroundStyle(isCurrent ? Theme.ember : Theme.text)
                     .lineLimit(1)
                 HStack(spacing: 6) {
                     if track.favorite == .favorite {
@@ -326,6 +326,50 @@ struct SkeletonShelf: View {
             .padding(.horizontal, 16)
         }
         .disabled(true)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Placeholder rows while a list is read: the shape of what is coming.
+struct SkeletonRows: View {
+    var count = 6
+    var artwork = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(0..<count, id: \.self) { i in
+                HStack(spacing: 12) {
+                    if artwork {
+                        RoundedRectangle(cornerRadius: 4).fill(Theme.elevated).frame(width: 46, height: 46)
+                    } else {
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.elevated).frame(width: 18, height: 12)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.elevated).frame(width: CGFloat(140 + (i * 37) % 90), height: 12)
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.elevated).frame(width: CGFloat(80 + (i * 23) % 50), height: 9)
+                    }
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.elevated).frame(width: 30, height: 9)
+                }
+                .padding(.vertical, 4)
+                .shimmer()
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct SkeletonGrid: View {
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+            ForEach(0..<4, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 8) {
+                    RoundedRectangle(cornerRadius: 6).fill(Theme.elevated).aspectRatio(1, contentMode: .fit)
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.elevated).frame(width: 110, height: 11)
+                }
+                .shimmer()
+            }
+        }
         .accessibilityHidden(true)
     }
 }

@@ -51,7 +51,7 @@ struct NowPlayingView: View {
         }
         .task(id: np.coverArtURL) {
             if let url = player.coverURL(using: model.connection) {
-                let img = await ArtworkStore.shared.image(for: url, priority: .interactive)
+                let img = await ArtworkStore.shared.image(for: url, size: .large, priority: .interactive)
                 withAnimation(.easeInOut(duration: 0.5)) { coverImage = img }
             } else {
                 coverImage = nil
@@ -157,7 +157,7 @@ struct NowPlayingView: View {
     }
 
     private func artwork(_ np: NowPlaying, width: CGFloat) -> some View {
-        CoverArt(url: player.coverURL(using: model.connection), seed: np.album, cornerRadius: 10, priority: .interactive)
+        CoverArt(url: player.coverURL(using: model.connection), albumID: np.albumID, seed: np.album, cornerRadius: 10, size: .large, priority: .interactive, tint: Theme.color(np.background))
             .frame(width: width, height: width)
             .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
             .scaleEffect(player.isPlaying || !np.state.isActive ? 1 : 0.86)

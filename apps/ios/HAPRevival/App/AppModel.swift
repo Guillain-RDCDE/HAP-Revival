@@ -48,6 +48,10 @@ final class AppModel {
         player.onChange = { [weak self] np, readAt in
             guard let self else { return }
             self.lockScreen.update(np, readAt: readAt, cover: self.player.coverURL(using: self.connection))
+            if let bg = np.background {
+                let rgb = RGB(r: Double(bg.r) / 255, g: Double(bg.g) / 255, b: Double(bg.b) / 255)
+                if ThemeStore.shared.albumColor != rgb { ThemeStore.shared.albumColor = rgb }
+            }
         }
         // Launch arguments (`-HAPHost 127.0.0.1`) win over the saved player:
         // that is how the screenshots and UI checks point the app at the mock.

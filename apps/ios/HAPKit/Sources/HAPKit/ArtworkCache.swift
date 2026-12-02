@@ -3,14 +3,31 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// The two sizes covers are kept at: what the screens actually draw.
-public enum ArtworkSize: String, Sendable, CaseIterable {
-    /// Grids, shelves, rows: at most ~160 pt wide, so 300 px covers a 3× screen at 100 pt.
-    case thumb
-    /// Album header and Now Playing (up to ~300 pt).
+/// The sizes covers are kept at: what the screens actually draw, at 3×.
+/// The player's full-size art (up to ~2000 px) is never stored.
+public enum ArtworkSize: String, Sendable, CaseIterable, Comparable {
+    /// List rows (46–60 pt).
+    case row
+    /// Grid cells and shelves (up to ~150 pt).
+    case grid
+    /// Album header and Now Playing (up to ~330 pt).
     case large
 
-    public var maxPixels: Int { self == .thumb ? 300 : 900 }
+    public var maxPixels: Int {
+        switch self {
+        case .row: return 180
+        case .grid: return 400
+        case .large: return 1000
+        }
+    }
+
+    /// The smallest size that is sharp at `points` on a `scale`× screen.
+    public static func fitting(points: Double, scale: Double = 3) -> ArtworkSize {
+        let px = points * scale
+        return allCases.first { Double($0.maxPixels) >= px * 0.9 } ?? .large
+    }
+
+    public static func < (a: ArtworkSize, b: ArtworkSize) -> Bool { a.maxPixels < b.maxPixels }
 }
 
 /// Decoding and encoding without ever holding a full-size bitmap.
@@ -96,7 +113,7 @@ final class ArtworkDiskStore: @unchecked Sendable {
         total = sum
     }
 
-    func fileName(_ key: String, _ size: ArtworkSize) -> String { "\(key)-\(size == .thumb ? "t" : "l").jpg" }
+    func fileName(_ key: String, _ size: ArtworkSize) -> String { "\(key)-\(size.rawValue).jpg" }
 
     func contains(_ key: String, _ size: ArtworkSize) -> Bool {
         lock.withLock {
@@ -214,24 +231,52 @@ public actor ArtworkCache {
     }
 
     /// Already decoded in memory: no waiting at all (for a view's first frame).
+    /// A larger size will do.
     public nonisolated func cached(_ url: URL, _ size: ArtworkSize) -> CoverImage? {
-        memory.get(Self.key(for: url) + size.rawValue)
-            ?? (size == .thumb ? memory.get(Self.key(for: url) + ArtworkSize.large.rawValue) : nil)
+        let key = Self.key(for: url)
+        for s in ArtworkSize.allCases where s >= size {
+            if let hit = memory.get(key + s.rawValue) { return hit }
+        }
+        return nil
     }
 
-    public func isOnDisk(_ url: URL) -> Bool { disk.contains(Self.key(for: url), .thumb) }
+    public func isOnDisk(_ url: URL, _ size: ArtworkSize = .grid) -> Bool { disk.contains(Self.key(for: url), size) }
 
     /// The cover at `size`: from memory, else disk, else the player at `priority`.
+    ///
+    /// When every caller waiting for a cover is cancelled (its cell scrolled
+    /// away) before the request reached the player, the request leaves the line.
     public func image(_ url: URL, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {
         let key = Self.key(for: url)
         if let hit = memory.get(key + size.rawValue) { return hit }
         let flightKey = key + size.rawValue
-        if let task = inFlight[flightKey] { return await task.value }
-        let task = Task<CoverImage?, Never> { await self.load(url, key: key, size: size, priority: priority) }
-        inFlight[flightKey] = task
-        let result = await task.value
-        inFlight[flightKey] = nil
+        let task: Task<CoverImage?, Never>
+        if let existing = inFlight[flightKey] {
+            task = existing
+        } else {
+            task = Task<CoverImage?, Never> { await self.load(url, key: key, size: size, priority: priority) }
+            inFlight[flightKey] = task
+        }
+        interest[flightKey, default: 0] += 1
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { await self.giveUp(flightKey) }
+        }
+        if inFlight[flightKey] == task { inFlight[flightKey] = nil; interest[flightKey] = nil }
         return result
+    }
+
+    private var interest: [String: Int] = [:]
+
+    private func giveUp(_ flightKey: String) {
+        guard let n = interest[flightKey] else { return }
+        if n <= 1 {
+            interest[flightKey] = nil
+            inFlight.removeValue(forKey: flightKey)?.cancel()
+        } else {
+            interest[flightKey] = n - 1
+        }
     }
 
     private func load(_ url: URL, key: String, size: ArtworkSize, priority: RequestPriority) async -> CoverImage? {
@@ -240,10 +285,11 @@ public actor ArtworkCache {
         }
         guard let fetcher, let original = try? await fetcher(url, priority) else { return nil }
         downloads += 1
-        // Both sizes from the one download; the original is dropped right after.
+        // The size asked for and the smaller ones, from the one download; the
+        // original is dropped right after, never stored.
         var wanted: CoverImage?
         autoreleasepool {
-            for s in ArtworkSize.allCases {
+            for s in ArtworkSize.allCases where s <= size {
                 guard let cg = ImageCodec.downsample(original, maxPixels: s.maxPixels) else { continue }
                 if let jpeg = ImageCodec.jpeg(cg) { disk.write(jpeg, key, s) }
                 if s == size { wanted = CoverImage(image: cg, size: s) }
@@ -260,14 +306,14 @@ public actor ArtworkCache {
     /// Fetch and store a cover without decoding it for display (the prefetcher).
     /// True when it is on disk afterwards.
     @discardableResult
-    public func prefetch(_ url: URL, priority: RequestPriority = .prefetch) async -> Bool {
+    public func prefetch(_ url: URL, size: ArtworkSize = .grid, priority: RequestPriority = .prefetch) async -> Bool {
         let key = Self.key(for: url)
-        if disk.contains(key, .thumb) { return true }
-        if let task = inFlight[key + ArtworkSize.thumb.rawValue] { return await task.value != nil }
+        if disk.contains(key, size) { return true }
+        if let task = inFlight[key + size.rawValue] { return await task.value != nil }
         guard let fetcher, let original = try? await fetcher(url, priority) else { return false }
         downloads += 1
         autoreleasepool {
-            for s in ArtworkSize.allCases {
+            for s in ArtworkSize.allCases where s <= size {
                 if let cg = ImageCodec.downsample(original, maxPixels: s.maxPixels), let jpeg = ImageCodec.jpeg(cg) {
                     disk.write(jpeg, key, s)
                 }
@@ -331,11 +377,12 @@ final class MemoryCache: @unchecked Sendable {
     }
 }
 
-/// Covers of the whole library, fetched ahead of time at the lowest priority.
+/// Covers fetched ahead of time at the lowest priority: the screenful after
+/// what is visible (each new list replaces the previous one).
 ///
 /// One request at a time and only when nothing more urgent is waiting, so a
-/// person's tap always jumps the queue; a short pause between two. Resumable
-/// across launches for free: covers already on disk are skipped. Stops when
+/// person's tap always jumps the queue; a short pause between two. Covers
+/// already on disk are skipped, so it resumes where it left off. Stops when
 /// `shouldRun` says so (Low Power Mode, low battery, app in the background).
 public actor ArtworkPrefetcher {
     private let cache: ArtworkCache
@@ -368,7 +415,7 @@ public actor ArtworkPrefetcher {
                     if Task.isCancelled { return }
                     try? await Task.sleep(for: .seconds(allowed ? 0.3 : 5))
                 }
-                let wasThere = await cache.isOnDisk(url)
+                let wasThere = await cache.isOnDisk(url, .grid)
                 if !wasThere {
                     if await cache.prefetch(url) { self.countFetched() }
                     try? await Task.sleep(for: pause)

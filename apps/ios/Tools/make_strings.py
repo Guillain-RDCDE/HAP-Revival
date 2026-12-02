@@ -20,22 +20,6 @@ LOCALES = {l: json.loads((REPO / "tools" / "locales" / f"{l}.json").read_text(en
 
 # App key -> key in tools/locales (the web remote's catalogue).
 BORROWED = {
-    "sound.title": "web.sound.title",
-    "sound.dsee": "web.sound.dsee",
-    "sound.dsee.note": "web.sound.dsee_note",
-    "sound.dsd": "web.sound.dsd",
-    "sound.dsd.note": "web.sound.dsd_note",
-    "sound.gapless": "web.sound.gapless",
-    "sound.gapless.note": "web.sound.gapless_note",
-    "sound.volnorm": "web.sound.volnorm",
-    "sound.volnorm.note": "web.sound.volnorm_note",
-    "sound.oversampling": "web.sound.oversampling",
-    "sound.oversampling.note": "web.sound.oversampling_note",
-    "sound.value.precision": "web.val.precision",
-    "sound.value.normal": "web.val.normal",
-    "sound.value.auto": "common.auto",
-    "sound.value.on": "common.on",
-    "sound.value.off": "common.off",
     "playback.title": "web.playback.title",
     "sleep.title": "web.playback.sleep",
     "vol.fixed": "web.vol.no_amp",
@@ -254,6 +238,56 @@ INFOPLIST = {
 }
 
 
+from sound_strings import SOUND  # noqa: E402  (Tools/sound_strings.py)
+
+# Added with the library download, themes and the language picker. key -> [en, fr, de, es, it, ja]
+NEW = {
+    "theme.ember": ["Ember", "Braise", "Glut", "Brasa", "Brace", "エンバー"],
+    "theme.deepBlack": ["Deep Black", "Noir profond", "Tiefschwarz", "Negro profundo", "Nero profondo", "ディープブラック"],
+    "theme.graphite": ["Graphite", "Graphite", "Graphit", "Grafito", "Grafite", "グラファイト"],
+    "theme.midnight": ["Midnight Blue", "Bleu nuit", "Mitternachtsblau", "Azul medianoche", "Blu notte", "ミッドナイトブルー"],
+    "theme.walnut": ["Walnut", "Noyer", "Nussbaum", "Nogal", "Noce", "ウォールナット"],
+    "theme.vintage": ["Vintage Hi-Fi", "Hi-fi vintage", "Vintage-HiFi", "Hi-Fi vintage", "Hi-Fi vintage", "ヴィンテージ・ハイファイ"],
+    "theme.champagne": ["Champagne", "Champagne", "Champagner", "Champán", "Champagne", "シャンパンゴールド"],
+    "theme.forest": ["Forest", "Forêt", "Wald", "Bosque", "Foresta", "フォレスト"],
+    "theme.burgundy": ["Burgundy", "Bordeaux", "Bordeaux", "Burdeos", "Bordeaux", "バーガンディ"],
+    "theme.paper": ["Paper", "Papier", "Papier", "Papel", "Carta", "ペーパー"],
+    "theme.daylight": ["Daylight", "Plein jour", "Tageslicht", "Luz de día", "Luce del giorno", "デイライト"],
+    "theme.contrast": ["High Contrast", "Contraste élevé", "Hoher Kontrast", "Alto contraste", "Contrasto elevato", "ハイコントラスト"],
+    "theme.album": ["Album Colour", "Couleur de l'album", "Albumfarbe", "Color del álbum", "Colore dell'album", "アルバムカラー"],
+    "appearance.title": ["Appearance", "Apparence", "Darstellung", "Apariencia", "Aspetto", "外観"],
+    "appearance.section": ["Display", "Affichage", "Anzeige", "Pantalla", "Visualizzazione", "表示"],
+    "appearance.followSystem": ["Follow light and dark mode", "Suivre le mode clair ou sombre", "Hellem und dunklem Modus folgen", "Seguir el modo claro u oscuro", "Segui la modalità chiara o scura", "ライト／ダークモードに合わせる"],
+    "appearance.followSystem.note": ["A light theme by day, your dark theme at night, as the iPhone switches.", "Un thème clair le jour, votre thème sombre le soir, au rythme de l'iPhone.", "Tagsüber ein helles Design, abends Ihr dunkles – so wie das iPhone umschaltet.", "Un tema claro de día y su tema oscuro de noche, según cambie el iPhone.", "Un tema chiaro di giorno e il tuo tema scuro di sera, come l'iPhone.", "iPhoneの切り替えに合わせ、昼はライトテーマ、夜は選んだダークテーマになります。"],
+    "appearance.album.note": ["Album Colour takes its tones from the cover of the album playing.", "Couleur de l'album reprend les teintes de la pochette en cours de lecture.", "Albumfarbe übernimmt die Töne des Covers, das gerade läuft.", "Color del álbum toma los tonos de la portada que suena.", "Colore dell'album riprende i toni della copertina in riproduzione.", "アルバムカラーは、再生中のアルバムのジャケットから色を取ります。"],
+    "language.title": ["Language", "Langue", "Sprache", "Idioma", "Lingua", "言語"],
+    "language.system": ["iPhone language", "Langue de l'iPhone", "iPhone-Sprache", "Idioma del iPhone", "Lingua dell'iPhone", "iPhoneの言語"],
+    "language.restart": ["The new language applies the next time HAP Revival opens.", "La nouvelle langue s'applique à la prochaine ouverture de HAP Revival.", "Die neue Sprache gilt ab dem nächsten Start von HAP Revival.", "El nuevo idioma se aplicará la próxima vez que abra HAP Revival.", "La nuova lingua si applica alla prossima apertura di HAP Revival.", "新しい言語は、次にHAP Revivalを開いたときに反映されます。"],
+    "discovery.title": ["Getting to know your library", "Découverte de votre bibliothèque", "Ihre Musiksammlung wird eingelesen", "Conociendo su biblioteca", "Scoperta della tua libreria", "ライブラリを読み込んでいます"],
+    "discovery.asking": ["Asking the player for its library…", "Demande de la bibliothèque à la platine…", "Sammlung wird beim Player angefragt …", "Pidiendo la biblioteca al reproductor…", "Richiesta della libreria al lettore…", "プレーヤーにライブラリを問い合わせ中…"],
+    "discovery.indexing": ["Arranging albums and artists…", "Classement des albums et des artistes…", "Alben und Interpreten werden geordnet …", "Ordenando álbumes y artistas…", "Ordinamento di album e artisti…", "アルバムとアーティストを整理中…"],
+    "discovery.failed": ["The library could not be read", "La bibliothèque n'a pas pu être lue", "Die Sammlung konnte nicht gelesen werden", "No se pudo leer la biblioteca", "Impossibile leggere la libreria", "ライブラリを読み込めませんでした"],
+    "discovery.ready": ["Everything opens instantly from now on.", "Tout s'ouvre désormais instantanément.", "Ab jetzt öffnet sich alles sofort.", "A partir de ahora, todo se abre al instante.", "D'ora in poi tutto si apre all'istante.", "これからは、すべてがすぐに開きます。"],
+    "discovery.usable": ["A single download, about 15 seconds. You can play and browse meanwhile.", "Un seul téléchargement, environ 15 secondes. Vous pouvez écouter et parcourir pendant ce temps.", "Ein einziger Download, etwa 15 Sekunden. Sie können währenddessen hören und stöbern.", "Una sola descarga, unos 15 segundos. Mientras tanto puede escuchar y explorar.", "Un solo download, circa 15 secondi. Nel frattempo puoi ascoltare e sfogliare.", "1回のダウンロードで約15秒。その間も再生や閲覧ができます。"],
+    "catalog.footer.database": ["The player's own library database, kept on this iPhone and updated with its latest changes.", "La base de bibliothèque de la platine, conservée sur cet iPhone et mise à jour avec ses dernières modifications.", "Die Bibliotheksdatenbank des Players, auf diesem iPhone gespeichert und mit seinen letzten Änderungen aktualisiert.", "La base de datos de la biblioteca del reproductor, guardada en este iPhone y actualizada con sus últimos cambios.", "Il database della libreria del lettore, conservato su questo iPhone e aggiornato con le ultime modifiche.", "プレーヤーのライブラリデータベースをこのiPhoneに保存し、最新の変更を反映しています。"],
+    "home.mostPlayed": ["Most Played", "Les plus écoutés", "Meistgespielt", "Lo más escuchado", "I più ascoltati", "よく再生した曲"],
+}
+
+NEW_FORMATS = {
+    "discovery.percent %lld": ["%lld %% received", "%lld %% reçus", "%lld %% empfangen", "%lld %% recibido", "%lld %% ricevuto", "%lld%% 受信済み"],
+    "discovery.secondsLeft %lld": ["about %lld s left", "encore %lld s environ", "noch etwa %lld s", "quedan unos %lld s", "circa %lld s rimanenti", "残り約%lld秒"],
+    "discovery.done %lld %lld %lld": ["%1$lld albums · %2$lld artists · %3$lld tracks", "%1$lld albums · %2$lld artistes · %3$lld pistes", "%1$lld Alben · %2$lld Interpreten · %3$lld Titel", "%1$lld álbumes · %2$lld artistas · %3$lld pistas", "%1$lld album · %2$lld artisti · %3$lld tracce", "%1$lldアルバム・%2$lldアーティスト・%3$lld曲"],
+}
+
+NEW_PLURALS = {
+    "catalog.newAlbums %lld": {
+        "en": ("%lld new album", "%lld new albums"), "fr": ("%lld nouvel album", "%lld nouveaux albums"),
+        "de": ("%lld neues Album", "%lld neue Alben"), "es": ("%lld álbum nuevo", "%lld álbumes nuevos"),
+        "it": ("%lld nuovo album", "%lld nuovi album"), "ja": (None, "新しいアルバム%lld枚"),
+    },
+}
+
+
 def unit(value):
     return {"stringUnit": {"state": "translated", "value": value}}
 
@@ -262,10 +296,10 @@ def main():
     strings = {}
     for key, web_key in BORROWED.items():
         strings[key] = {"localizations": {l: unit(LOCALES[l][web_key]) for l in LANGS}}
-    for key, values in {**OWN, **FORMATS}.items():
+    for key, values in {**OWN, **FORMATS, **NEW, **NEW_FORMATS, **SOUND}.items():
         assert len(values) == 6, key
         strings[key] = {"localizations": {l: unit(v) for l, v in zip(LANGS, values)}}
-    for key, forms in PLURALS.items():
+    for key, forms in {**PLURALS, **NEW_PLURALS}.items():
         locs = {}
         for l in LANGS:
             one, other = forms[l]

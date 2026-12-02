@@ -26,7 +26,7 @@ struct AlbumDetailView: View {
         ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: 14) {
-                    CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 8, priority: .interactive)
+                    CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, cornerRadius: 8, size: .large, priority: .interactive)
                         .frame(width: 240, height: 240)
                         .shadow(color: .black.opacity(0.5), radius: 24, y: 14)
                         .padding(.top, 12)
@@ -40,7 +40,7 @@ struct AlbumDetailView: View {
                             } label: {
                                 Text(album.artistName)
                                     .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
+                                    .foregroundStyle(Theme.secondaryText)
                             }
                             .buttonStyle(.plain)
                         }
@@ -102,7 +102,7 @@ struct AlbumDetailView: View {
                 } label: {
                     Image(systemName: isPlayingThisAlbum ? "pause.fill" : "play.fill")
                         .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.onAccent)
                         .frame(width: 58, height: 58)
                         .background(Theme.accentGradient, in: Circle())
                         .shadow(color: Theme.ember.opacity(0.4), radius: 12, y: 4)
@@ -111,7 +111,7 @@ struct AlbumDetailView: View {
                 .accessibilityLabel(Text(isPlayingThisAlbum ? "np.pause" : "list.playAll"))
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
     }
 
     /// The album as the queue holds it: disc and track order, files the
@@ -139,7 +139,7 @@ struct AlbumDetailView: View {
     @ViewBuilder
     private var trackList: some View {
         if loading && tracks.isEmpty {
-            ProgressView().padding(40)
+            SkeletonRows(count: max(4, min(12, resolved.trackCount)))
         } else if let error, tracks.isEmpty {
             ErrorBox(error: error) { Task { await load() } }
         } else {
@@ -213,7 +213,7 @@ struct ArtistDetailView: View {
                     GeometryReader { geo in
                         if let album = catalog.coverAlbum(forArtist: artist.name) ?? albums.first {
                             // Square art, wider than tall: fill the width and crop.
-                            CoverArt(url: catalog.coverURL(for: album), seed: artist.name, cornerRadius: 0, priority: .interactive)
+                            CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: artist.name, cornerRadius: 0, size: .large, priority: .interactive)
                                 .frame(width: geo.size.width, height: geo.size.width)
                                 .blur(radius: 2)
                                 .frame(width: geo.size.width, height: geo.size.height)
@@ -242,7 +242,7 @@ struct ArtistDetailView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("artist.albums").shelfTitle()
                     if loading && albums.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity).padding(30)
+                        SkeletonGrid()
                     } else if let error, albums.isEmpty {
                         ErrorBox(error: error) { Task { await load() } }
                     } else {
@@ -277,13 +277,24 @@ struct AlbumGrid: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], alignment: .leading, spacing: 18) {
-            ForEach(albums) { album in
+            ForEach(Array(albums.enumerated()), id: \.element.id) { i, album in
                 NavigationLink(value: Route.album(album)) {
                     GridAlbumCell(album: album)
                 }
                 .buttonStyle(.plain)
+                .onAppear { prefetchAhead(from: i) }
             }
         }
+    }
+}
+
+extension AlbumGrid {
+    /// The covers of the next screenful (about a dozen cells), at the lowest priority.
+    func prefetchAhead(from index: Int) {
+        guard index % 6 == 0 else { return }
+        let next = albums.dropFirst(index + 8).prefix(12)
+        let urls = next.compactMap { $0.imageURL }
+        ArtworkStore.shared.prefetch(urls.map { ArtworkStore.shared.connection?.localize($0) ?? $0 })
     }
 }
 
@@ -293,11 +304,11 @@ struct GridAlbumCell: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 6)
+            CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, cornerRadius: 6, size: .grid)
                 .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
             Text(album.name)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .lineLimit(1)
             Text([album.artistName, album.year].filter { !$0.isEmpty && $0 != "0" }.joined(separator: " · "))
                 .font(.system(size: 12))
@@ -352,7 +363,7 @@ struct PlaylistDetailView: View {
                     Button { playList(from: 0) } label: {
                         Label("list.playAll", systemImage: "play.fill")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 28).padding(.vertical, 12)
                             .background(Theme.accentGradient, in: Capsule())
                     }
@@ -371,7 +382,7 @@ struct PlaylistDetailView: View {
             }
 
             if loading && tracks.isEmpty {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                SkeletonRows(count: max(4, min(10, playlist.trackCount)), artwork: true).listRowBackground(Color.clear)
             } else if let error, tracks.isEmpty {
                 ErrorBox(error: error) { Task { await load() } }.listRowBackground(Color.clear)
             } else if tracks.isEmpty {
@@ -458,7 +469,7 @@ struct PlaylistDetailView: View {
             }
         }
         .font(.system(size: 13))
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -542,6 +553,7 @@ struct PlaylistDetailView: View {
 
     private func load() async {
         loading = true
+        if tracks.isEmpty, let cached = catalog.cachedPlaylistTracks(playlist.id) { tracks = cached }
         do {
             tracks = try await catalog.playlistTracks(playlist.id)
             error = nil
@@ -564,7 +576,7 @@ struct FavoritesView: View {
             HStack(spacing: 16) {
                 ZStack {
                     Theme.accentGradient
-                    Image(systemName: "heart.fill").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "heart.fill").font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.text)
                 }
                 .frame(width: 96, height: 96)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -579,7 +591,7 @@ struct FavoritesView: View {
             .padding(.vertical, 8)
 
             if catalog.favoritesPhase.isLoading && catalog.favorites.isEmpty {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                SkeletonRows(count: 6, artwork: true).listRowBackground(Color.clear)
             }
             ForEach(catalog.favorites) { track in
                 Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
@@ -672,7 +684,7 @@ struct AddToPlaylistSheet: View {
                                 HStack(spacing: 12) {
                                     PlaylistTile(playlist: playlist, cornerRadius: 4).frame(width: 40, height: 40)
                                     VStack(alignment: .leading) {
-                                        Text(playlist.name).foregroundStyle(.white)
+                                        Text(playlist.name).foregroundStyle(Theme.text)
                                         Text("lib.trackCount \(playlist.trackCount)").font(.caption).foregroundStyle(Theme.secondaryText)
                                     }
                                 }

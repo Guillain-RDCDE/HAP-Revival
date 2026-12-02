@@ -201,6 +201,206 @@
         }
       }
     },
+    "appearance.album.note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album Colour takes its tones from the cover of the album playing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur de l'album reprend les teintes de la pochette en cours de lecture."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albumfarbe übernimmt die Töne des Covers, das gerade läuft."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color del álbum toma los tonos de la portada que suena."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore dell'album riprende i toni della copertina in riproduzione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アルバムカラーは、再生中のアルバムのジャケットから色を取ります。"
+          }
+        }
+      }
+    },
+    "appearance.followSystem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow light and dark mode"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivre le mode clair ou sombre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hellem und dunklem Modus folgen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir el modo claro u oscuro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segui la modalità chiara o scura"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライト／ダークモードに合わせる"
+          }
+        }
+      }
+    },
+    "appearance.followSystem.note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A light theme by day, your dark theme at night, as the iPhone switches."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un thème clair le jour, votre thème sombre le soir, au rythme de l'iPhone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagsüber ein helles Design, abends Ihr dunkles – so wie das iPhone umschaltet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un tema claro de día y su tema oscuro de noche, según cambie el iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un tema chiaro di giorno e il tuo tema scuro di sera, come l'iPhone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneの切り替えに合わせ、昼はライトテーマ、夜は選んだダークテーマになります。"
+          }
+        }
+      }
+    },
+    "appearance.section": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeige"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visualizzazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示"
+          }
+        }
+      }
+    },
+    "appearance.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apparence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Darstellung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspetto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外観"
+          }
+        }
+      }
+    },
     "artist.albums": {
       "localizations": {
         "en": {
@@ -477,6 +677,152 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーは全一覧の作成に1分以上かかるため、アプリはこの端末に控えを保存し、週に一度または指示があったときに再読込します。アルバム・プレイリスト・お気に入りの中身は常にその場で読み込みます。"
+          }
+        }
+      }
+    },
+    "catalog.footer.database": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The player's own library database, kept on this iPhone and updated with its latest changes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La base de bibliothèque de la platine, conservée sur cet iPhone et mise à jour avec ses dernières modifications."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bibliotheksdatenbank des Players, auf diesem iPhone gespeichert und mit seinen letzten Änderungen aktualisiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La base de datos de la biblioteca del reproductor, guardada en este iPhone y actualizada con sus últimos cambios."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il database della libreria del lettore, conservato su questo iPhone e aggiornato con le ultime modifiche."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーのライブラリデータベースをこのiPhoneに保存し、最新の変更を反映しています。"
+          }
+        }
+      }
+    },
+    "catalog.newAlbums %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new albums"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new album"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nouveaux albums"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nouvel album"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Alben"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neues Album"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld álbumes nuevos"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld álbum nuevo"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nuovi album"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nuovo album"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "新しいアルバム%lld枚"
+                }
+              }
+            }
           }
         }
       }
@@ -2161,6 +2507,366 @@
         }
       }
     },
+    "discovery.asking": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking the player for its library…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande de la bibliothèque à la platine…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sammlung wird beim Player angefragt …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pidiendo la biblioteca al reproductor…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiesta della libreria al lettore…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーにライブラリを問い合わせ中…"
+          }
+        }
+      }
+    },
+    "discovery.done %lld %lld %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld albums · %2$lld artists · %3$lld tracks"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld albums · %2$lld artistes · %3$lld pistes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Alben · %2$lld Interpreten · %3$lld Titel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld álbumes · %2$lld artistas · %3$lld pistas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld album · %2$lld artisti · %3$lld tracce"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lldアルバム・%2$lldアーティスト・%3$lld曲"
+          }
+        }
+      }
+    },
+    "discovery.failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The library could not be read"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La bibliothèque n'a pas pu être lue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sammlung konnte nicht gelesen werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer la biblioteca"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere la libreria"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリを読み込めませんでした"
+          }
+        }
+      }
+    },
+    "discovery.indexing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arranging albums and artists…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classement des albums et des artistes…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alben und Interpreten werden geordnet …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenando álbumes y artistas…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordinamento di album e artisti…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アルバムとアーティストを整理中…"
+          }
+        }
+      }
+    },
+    "discovery.percent %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% received"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% reçus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% empfangen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% recibido"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% ricevuto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% 受信済み"
+          }
+        }
+      }
+    },
+    "discovery.ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything opens instantly from now on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout s'ouvre désormais instantanément."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab jetzt öffnet sich alles sofort."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A partir de ahora, todo se abre al instante."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'ora in poi tutto si apre all'istante."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これからは、すべてがすぐに開きます。"
+          }
+        }
+      }
+    },
+    "discovery.secondsLeft %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "about %lld s left"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encore %lld s environ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noch etwa %lld s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "quedan unos %lld s"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "circa %lld s rimanenti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残り約%lld秒"
+          }
+        }
+      }
+    },
+    "discovery.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting to know your library"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Découverte de votre bibliothèque"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre Musiksammlung wird eingelesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conociendo su biblioteca"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scoperta della tua libreria"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリを読み込んでいます"
+          }
+        }
+      }
+    },
+    "discovery.usable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A single download, about 15 seconds. You can play and browse meanwhile."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un seul téléchargement, environ 15 secondes. Vous pouvez écouter et parcourir pendant ce temps."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein einziger Download, etwa 15 Sekunden. Sie können währenddessen hören und stöbern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una sola descarga, unos 15 segundos. Mientras tanto puede escuchar y explorar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un solo download, circa 15 secondi. Nel frattempo puoi ascoltare e sfogliare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1回のダウンロードで約15秒。その間も再生や閲覧ができます。"
+          }
+        }
+      }
+    },
     "error.busy": {
       "localizations": {
         "en": {
@@ -2801,6 +3507,46 @@
         }
       }
     },
+    "home.mostPlayed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most Played"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les plus écoutés"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meistgespielt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo más escuchado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I più ascoltati"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "よく再生した曲"
+          }
+        }
+      }
+    },
     "home.playlists": {
       "localizations": {
         "en": {
@@ -2957,6 +3703,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近再生した項目"
+          }
+        }
+      }
+    },
+    "language.restart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new language applies the next time HAP Revival opens."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nouvelle langue s'applique à la prochaine ouverture de HAP Revival."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die neue Sprache gilt ab dem nächsten Start von HAP Revival."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El nuevo idioma se aplicará la próxima vez que abra HAP Revival."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nuova lingua si applica alla prossima apertura di HAP Revival."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい言語は、次にHAP Revivalを開いたときに反映されます。"
+          }
+        }
+      }
+    },
+    "language.system": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone language"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue de l'iPhone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone-Sprache"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma del iPhone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lingua dell'iPhone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneの言語"
+          }
+        }
+      }
+    },
+    "language.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lingua"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語"
           }
         }
       }
@@ -6350,7 +7216,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bässe"
+            "value": "Bass"
           }
         },
         "es": {
@@ -6373,12 +7239,52 @@
         }
       }
     },
+    "sound.bass.note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjusts the bass level from −10 to +10; the frequency is fixed. Unavailable while Tone Control Bypass is on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règle le niveau des graves de −10 à +10 ; la fréquence est fixe. Indisponible lorsque le contournement de la commande de tonalité est activé."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regelt den Basspegel von −10 bis +10; die Frequenz ist fest. Nicht verfügbar, solange die Klangregelung umgangen wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajusta el nivel de graves de −10 a +10; la frecuencia es fija. No disponible mientras la omisión del control de tono está activada."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regola il livello dei bassi da −10 a +10; la frequenza è fissa. Non disponibile quando il bypass del controllo toni è attivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［On］のときは設定できません。"
+          }
+        }
+      }
+    },
     "sound.dsd": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DSD remastering"
+            "value": "DSD Remastering"
           }
         },
         "fr": {
@@ -6418,37 +7324,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Converts PCM (FLAC/WAV) to DSD before the DAC. Some hear it as smoother; off keeps the file's native format."
+            "value": "Converts the playback signal to DSD. Set to Off to play each source without conversion to DSD."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Convertit le PCM (FLAC/WAV) en DSD avant le DAC. Certains le trouvent plus doux ; désactivé garde le format natif du fichier."
+            "value": "Convertit le signal lu en DSD. Sur Désactivé, chaque source est lue sans conversion en DSD."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wandelt PCM (FLAC/WAV) vor dem DAC in DSD um. Manche empfinden es als weicher; aus behält das native Format."
+            "value": "Wandelt das Wiedergabesignal in DSD um. Auf Aus wird jede Quelle ohne Umwandlung in DSD wiedergegeben."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Convierte PCM (FLAC/WAV) a DSD antes del DAC. Algunos lo oyen más suave; desactivado conserva el formato nativo."
+            "value": "Convierte la señal reproducida a DSD. En Desactivado, cada fuente se reproduce sin conversión a DSD."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Converte il PCM (FLAC/WAV) in DSD prima del DAC. Alcuni lo trovano più morbido; off mantiene il formato nativo."
+            "value": "Converte il segnale riprodotto in DSD. Su Disattivato, ogni sorgente viene riprodotta senza conversione in DSD."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DACの前でPCM（FLAC/WAV）をDSDに変換します。より滑らかに感じる人もいます。オフはファイル本来の形式を保ちます。"
+            "value": "再生信号をDSD信号に変換して再生します。［Off］にすると、DSD信号に変換せずに再生します。"
           }
         }
       }
@@ -6498,37 +7404,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sony's upscaler. Auto tries to rebuild high frequencies lost in MP3/AAC. Off keeps the signal bit-perfect."
+            "value": "Restores the high frequencies and fine fade-out detail lost to compression. With lossless PCM, only fine detail is restored. Not applied to DSD files."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le rehausseur Sony. Auto tente de reconstruire les hautes fréquences perdues en MP3/AAC. Désactivé garde le signal bit-perfect."
+            "value": "Restitue les hautes fréquences et les fins de notes perdues à la compression. En PCM sans perte, seuls les détails fins sont restitués. Sans effet sur les fichiers DSD."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sonys Upscaler. Auto versucht, in MP3/AAC verlorene Höhen zu rekonstruieren. Aus hält das Signal bitgenau."
+            "value": "Stellt durch Kompression verlorene Höhen und feine Ausklänge wieder her. Bei verlustfreiem PCM nur die feinen Details. Keine Wirkung auf DSD-Dateien."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El escalador de Sony. Auto intenta reconstruir los agudos perdidos en MP3/AAC. Desactivado mantiene la señal bit-perfect."
+            "value": "Recupera las altas frecuencias y los matices finales perdidos por la compresión. En PCM sin pérdida, solo los matices finos. No se aplica a archivos DSD."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'upscaler di Sony. Auto prova a ricostruire le alte frequenze perse in MP3/AAC. Off mantiene il segnale bit-perfect."
+            "value": "Ripristina le alte frequenze e le sfumature finali perse con la compressione. Con PCM senza perdita, solo le sfumature fini. Non si applica ai file DSD."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ソニーのアップスケーラー。オートはMP3/AACで失われた高域を補完しようとします。オフはビットパーフェクトを維持します。"
+            "value": "圧縮音源で失われがちな高音域と消え際の微小な音を再現します。可逆圧縮を含むPCM音源では微小な音の再現のみが有効です。DSDファイルには適用されません。"
           }
         }
       }
@@ -6573,42 +7479,82 @@
         }
       }
     },
-    "sound.footer": {
+    "sound.dseeHX.note": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These are the player's own settings: they apply whatever plays, from the front panel too."
+            "value": "Upscales compressed files and 44.1/48 kHz lossless PCM to the equivalent of up to 96 kHz/32-bit. Not applied to DSD. Cannot be set to Auto together with DSEE."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce sont les réglages de la platine elle-même : ils valent pour tout ce qu'elle lit, façade comprise."
+            "value": "Convertit les fichiers compressés et le PCM sans perte 44,1/48 kHz en un équivalent jusqu'à 96 kHz/32 bits. Sans effet en DSD. Exclusif de DSEE en mode Auto."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das sind die Einstellungen des Players selbst: Sie gelten für alles, was er spielt."
+            "value": "Rechnet komprimierte Dateien und verlustfreies PCM mit 44,1/48 kHz auf bis zu 96 kHz/32 Bit hoch. Nicht bei DSD. Nicht zusammen mit DSEE auf Auto."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Son los ajustes del propio reproductor: valen para todo lo que reproduce."
+            "value": "Eleva los archivos comprimidos y el PCM sin pérdida de 44,1/48 kHz a un equivalente de hasta 96 kHz/32 bits. No se aplica a DSD. No puede estar en Auto junto con DSEE."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sono le impostazioni del lettore stesso: valgono per tutto ciò che riproduce."
+            "value": "Porta i file compressi e il PCM senza perdita a 44,1/48 kHz a un equivalente fino a 96 kHz/32 bit. Non si applica al DSD. Non può essere in Auto insieme a DSEE."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレーヤー本体の設定です。本体での再生にも適用されます。"
+            "value": "圧縮音源と44.1/48 kHzの可逆圧縮PCM音源を、最大96 kHz/32 bit相当まで拡張します。DSDには適用されません。DSEEと同時に［Auto］にはできません。"
+          }
+        }
+      }
+    },
+    "sound.footer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These settings are stored in the player and apply to everything it plays, including playback started from the front panel."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ces réglages sont enregistrés dans le lecteur et s'appliquent à tout ce qu'il lit, y compris la lecture lancée depuis la façade."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Einstellungen sind im Player gespeichert und gelten für alles, was er wiedergibt, auch für die Bedienung am Gerät."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estos ajustes se guardan en el reproductor y se aplican a todo lo que reproduce, incluida la reproducción iniciada desde el panel frontal."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queste impostazioni sono memorizzate nel lettore e valgono per tutto ciò che riproduce, compresa la riproduzione avviata dal pannello frontale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらはプレーヤー本体の設定です。本体での操作による再生を含め、すべての再生に適用されます。"
           }
         }
       }
@@ -6618,37 +7564,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gapless"
+            "value": "Gapless Playback"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sans blanc"
+            "value": "Lecture sans blanc"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lückenlos"
+            "value": "Lückenlose Wiedergabe"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin pausas"
+            "value": "Reproducción sin pausas"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Senza pause"
+            "value": "Riproduzione senza pause"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ギャップレス"
+            "value": "ギャップレス再生"
           }
         }
       }
@@ -6658,37 +7604,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Removes the silence between consecutive tracks. Auto follows album metadata; off always inserts ~0.1 s."
+            "value": "Plays consecutive tracks without silence, as on live recordings. Applies to DSD, WAV, AIFF, FLAC, ALAC and WMA Lossless when an album plays in its original order."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime le silence entre les pistes consécutives. Auto suit les métadonnées d'album ; désactivé insère toujours ~0,1 s."
+            "value": "Enchaîne les plages sans silence, comme sur un enregistrement live. Concerne DSD, WAV, AIFF, FLAC, ALAC et WMA Lossless, album lu dans l'ordre d'origine."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt die Stille zwischen aufeinanderfolgenden Titeln. Auto folgt den Album-Metadaten; aus fügt immer ~0,1 s ein."
+            "value": "Spielt Titel ohne Pause ineinander, etwa bei Live-Aufnahmen. Gilt für DSD, WAV, AIFF, FLAC, ALAC und WMA Lossless, wenn ein Album in Originalreihenfolge läuft."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quita el silencio entre pistas consecutivas. Auto sigue los metadatos del álbum; desactivado inserta siempre ~0,1 s."
+            "value": "Encadena las pistas sin silencios, como en las grabaciones en directo. Válido para DSD, WAV, AIFF, FLAC, ALAC y WMA Lossless, con el álbum en su orden original."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rimuove il silenzio tra brani consecutivi. Auto segue i metadati dell'album; off inserisce sempre ~0,1 s."
+            "value": "Riproduce i brani senza silenzi, come nelle registrazioni dal vivo. Vale per DSD, WAV, AIFF, FLAC, ALAC e WMA Lossless, con l'album nell'ordine originale."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "連続する曲間の無音を除きます。オートはアルバム情報に従い、オフは常に約0.1秒挿入します。"
+            "value": "曲間を空けずに再生します。ライブ録音のアルバムに適しています。DSD、WAV、AIFF、FLAC、ALAC、WMA Losslessで、アルバムを元の曲順で再生したときに有効です。"
           }
         }
       }
@@ -6778,37 +7724,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DAC reconstruction filter shape. Precision = sharper cutoff (more accurate). Normal = softer (smoother to some)."
+            "value": "Sets the 8× oversampling digital filter. Precision uses high-precision calculation and, with DSEE active, optimised bit expansion. Not applied to DSD files."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Forme du filtre de reconstruction du DAC. Précision = coupure plus nette (plus fidèle). Normal = plus douce (plus suave pour certains)."
+            "value": "Règle le filtre numérique de suréchantillonnage 8x. Précision recourt à un calcul de haute précision et, avec DSEE, optimise l'extension des bits. Sans effet en DSD."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Form des DAC-Rekonstruktionsfilters. Präzision = steilerer Abfall (genauer). Normal = sanfter (für manche weicher)."
+            "value": "Stellt das digitale 8-fach-Oversampling-Filter ein. Präzision rechnet mit hoher Genauigkeit und optimiert mit DSEE die Bit-Erweiterung. Nicht bei DSD."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Forma del filtro de reconstrucción del DAC. Precisión = corte más nítido (más exacto). Normal = más suave (más dulce para algunos)."
+            "value": "Ajusta el filtro digital de sobremuestreo 8x. Precisión usa un cálculo de alta precisión y, con DSEE activo, optimiza la expansión de bits. No se aplica a DSD."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Forma del filtro di ricostruzione del DAC. Precisione = taglio più netto (più accurato). Normale = più morbido (per alcuni più dolce)."
+            "value": "Imposta il filtro digitale di sovracampionamento 8x. Precisione usa un calcolo ad alta precisione e, con DSEE attivo, ottimizza l'espansione dei bit. Non vale per il DSD."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "DAC再構成フィルターの形。プレシジョン＝急峻（より正確）。ノーマル＝緩やか（人によっては滑らか）。"
+            "value": "8倍オーバーサンプリングデジタルフィルターの設定です。プレシジョンは高精度演算を行い、DSEE動作時はビット拡張処理も最適化します。DSDファイルには適用されません。"
           }
         }
       }
@@ -6818,37 +7764,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sound"
+            "value": "Audio Settings"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Son"
+            "value": "Paramètres audio"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klang"
+            "value": "Audioeinstellungen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sonido"
+            "value": "Ajustes de audio"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio"
+            "value": "Impostazioni audio"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サウンド"
+            "value": "オーディオ設定"
           }
         }
       }
@@ -6858,13 +7804,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tone control bypass"
+            "value": "Tone Control Bypass"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contourner le réglage de tonalité"
+            "value": "Contournement de la commande de tonalité"
           }
         },
         "de": {
@@ -6876,7 +7822,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Omitir control de tono"
+            "value": "Omisión del control de tono"
           }
         },
         "it": {
@@ -6888,7 +7834,47 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "トーンコントロールをバイパス"
+            "value": "トーンコントロールバイパス"
+          }
+        }
+      }
+    },
+    "sound.toneBypass.note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, tone control is disabled and the original sound is reproduced as it is. When off, the bass and treble settings apply."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activé, la commande de tonalité est désactivée et le son d'origine est restitué tel quel. Désactivé, les réglages de graves et d'aigus s'appliquent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingeschaltet ist die Klangregelung deaktiviert und der Originalklang wird unverändert wiedergegeben. Ausgeschaltet gelten die Bass- und Höheneinstellungen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activada, el control de tono queda desactivado y se reproduce el sonido original tal cual. Desactivada, se aplican los ajustes de graves y agudos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivo, il controllo toni è disabilitato e il suono originale viene riprodotto così com'è. Se disattivo, si applicano le regolazioni di bassi e alti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "［On］にするとトーンコントロールを使わず、原音そのままを再生します。［Off］のときは、低音と高音の設定が適用されます。"
           }
         }
       }
@@ -6933,36 +7919,76 @@
         }
       }
     },
-    "sound.value.auto": {
+    "sound.treble.note": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "auto"
+            "value": "Adjusts the treble level from −10 to +10; the frequency is fixed. Unavailable while Tone Control Bypass is on."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "auto"
+            "value": "Règle le niveau des aigus de −10 à +10 ; la fréquence est fixe. Indisponible lorsque le contournement de la commande de tonalité est activé."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "auto"
+            "value": "Regelt den Höhenpegel von −10 bis +10; die Frequenz ist fest. Nicht verfügbar, solange die Klangregelung umgangen wird."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "auto"
+            "value": "Ajusta el nivel de agudos de −10 a +10; la frecuencia es fija. No disponible mientras la omisión del control de tono está activada."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "auto"
+            "value": "Regola il livello degli alti da −10 a +10; la frequenza è fissa. Non disponibile quando il bypass del controllo toni è attivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［On］のときは設定できません。"
+          }
+        }
+      }
+    },
+    "sound.value.auto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
           }
         },
         "ja": {
@@ -6978,13 +8004,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "normal"
+            "value": "Normal"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "normal"
+            "value": "Normal"
           }
         },
         "de": {
@@ -6996,13 +8022,13 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "normal"
+            "value": "Normal"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "normale"
+            "value": "Normale"
           }
         },
         "ja": {
@@ -7018,31 +8044,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "off"
+            "value": "Off"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "désactivé"
+            "value": "Désactivé"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "aus"
+            "value": "Aus"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "desactivado"
+            "value": "Desactivado"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "disattivo"
+            "value": "Disattivato"
           }
         },
         "ja": {
@@ -7058,31 +8084,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "on"
+            "value": "On"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "activé"
+            "value": "Activé"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "ein"
+            "value": "Ein"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "activado"
+            "value": "Activado"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "attivo"
+            "value": "Attivato"
           }
         },
         "ja": {
@@ -7098,13 +8124,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "precision"
+            "value": "Precision"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "précision"
+            "value": "Précision"
           }
         },
         "de": {
@@ -7116,13 +8142,13 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "precisión"
+            "value": "Precisión"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "precisione"
+            "value": "Precisione"
           }
         },
         "ja": {
@@ -7138,37 +8164,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Volume normalize"
+            "value": "Volume Normalization"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Normaliser le volume"
+            "value": "Normalisation du volume"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lautstärke angleichen"
+            "value": "Lautstärkenormalisierung"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Normalizar volumen"
+            "value": "Normalización del volumen"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Normalizza volume"
+            "value": "Normalizzazione del volume"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "音量ノーマライズ"
+            "value": "ボリュームノーマライズ"
           }
         }
       }
@@ -7178,37 +8204,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evens out loudness between tracks using ReplayGain tags. Useful for shuffled playback across albums."
+            "value": "Evens out level differences between tracks and albums, based on the analysis made when music is registered. Useful in shuffle play. DSD files are not adjusted."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Égalise le niveau sonore entre les pistes via les tags ReplayGain. Utile en lecture aléatoire entre albums."
+            "value": "Atténue les écarts de niveau entre plages et albums, d'après l'analyse faite à l'enregistrement des fichiers. Utile en lecture aléatoire. Sans effet en DSD."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gleicht die Lautstärke zwischen Titeln über ReplayGain-Tags an. Nützlich bei albumübergreifender Zufallswiedergabe."
+            "value": "Gleicht Pegelunterschiede zwischen Titeln und Alben an, anhand der Analyse beim Registrieren der Musik. Nützlich bei Zufallswiedergabe. Nicht bei DSD."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iguala el volumen entre pistas con etiquetas ReplayGain. Útil en reproducción aleatoria entre álbumes."
+            "value": "Reduce las diferencias de nivel entre pistas y álbumes, según el análisis realizado al registrar la música. Útil en reproducción aleatoria. No se aplica a DSD."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uniforma il volume tra i brani usando i tag ReplayGain. Utile nella riproduzione casuale tra album."
+            "value": "Riduce le differenze di livello tra brani e album, in base all'analisi eseguita alla registrazione della musica. Utile in riproduzione casuale. Non si applica al DSD."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReplayGainタグで曲間の音量を均します。アルバムをまたぐシャッフル再生に便利です。"
+            "value": "登録時の解析結果をもとに、曲やアルバムごとの音量差を軽減します。シャッフル再生に便利です。DSDファイルは調節されません。"
           }
         }
       }
@@ -7449,6 +8475,526 @@
           "stringUnit": {
             "state": "translated",
             "value": "検索"
+          }
+        }
+      }
+    },
+    "theme.album": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album Colour"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur de l'album"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albumfarbe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color del álbum"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore dell'album"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アルバムカラー"
+          }
+        }
+      }
+    },
+    "theme.burgundy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burgundy"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bordeaux"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bordeaux"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burdeos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bordeaux"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バーガンディ"
+          }
+        }
+      }
+    },
+    "theme.champagne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Champagne"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Champagne"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Champagner"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Champán"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Champagne"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シャンパンゴールド"
+          }
+        }
+      }
+    },
+    "theme.contrast": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High Contrast"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraste élevé"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoher Kontrast"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alto contraste"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrasto elevato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ハイコントラスト"
+          }
+        }
+      }
+    },
+    "theme.daylight": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daylight"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plein jour"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tageslicht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luz de día"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luce del giorno"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デイライト"
+          }
+        }
+      }
+    },
+    "theme.deepBlack": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep Black"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noir profond"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiefschwarz"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negro profundo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nero profondo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディープブラック"
+          }
+        }
+      }
+    },
+    "theme.ember": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ember"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Braise"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glut"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brasa"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brace"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エンバー"
+          }
+        }
+      }
+    },
+    "theme.forest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forest"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forêt"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wald"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bosque"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foresta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォレスト"
+          }
+        }
+      }
+    },
+    "theme.graphite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphite"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafito"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グラファイト"
+          }
+        }
+      }
+    },
+    "theme.midnight": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Midnight Blue"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleu nuit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitternachtsblau"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azul medianoche"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blu notte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミッドナイトブルー"
+          }
+        }
+      }
+    },
+    "theme.paper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paper"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papel"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペーパー"
+          }
+        }
+      }
+    },
+    "theme.vintage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vintage Hi-Fi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi-fi vintage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vintage-HiFi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi-Fi vintage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi-Fi vintage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヴィンテージ・ハイファイ"
+          }
+        }
+      }
+    },
+    "theme.walnut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walnut"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noyer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nussbaum"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nogal"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noce"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウォールナット"
           }
         }
       }

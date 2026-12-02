@@ -113,13 +113,20 @@ struct ArtworkTests {
             return original
         }
         let url = URL(string: "http://h:60200/sony/contentdb/v100/audio/albums/images/cover_art/A0000010")!
-        let thumb = try #require(await cache.image(url, size: .thumb, priority: .background))
-        #expect(max(thumb.image.width, thumb.image.height) == 300)
-        let large = try #require(await cache.image(url, size: .large, priority: .background))
-        #expect(max(large.image.width, large.image.height) == 900)
-        #expect(calls.withLock { $0 } == 1)  // one download made both sizes
-        #expect(await cache.diskCount == 2)
-        #expect(cache.cached(url, .thumb) != nil)
+        let thumb = try #require(await cache.image(url, size: .grid, priority: .background))
+        #expect(max(thumb.image.width, thumb.image.height) == 400)
+        #expect(await cache.diskCount == 2)  // grid and row, never the original
+        let row = try #require(await cache.image(url, size: .row, priority: .background))
+        #expect(max(row.image.width, row.image.height) == 180)
+        #expect(calls.withLock { $0 } == 1)  // the row size came from disk
+        let large = try #require(await cache.image(url, size: .large, priority: .interactive))
+        #expect(max(large.image.width, large.image.height) == 1000)
+        #expect(calls.withLock { $0 } == 2)  // Now Playing size: fetched once more, when asked
+        #expect(await cache.diskCount == 3)
+        #expect(cache.cached(url, .grid) != nil)
+        #expect(ArtworkSize.fitting(points: 60) == .row)
+        #expect(ArtworkSize.fitting(points: 148) == .grid)
+        #expect(ArtworkSize.fitting(points: 300) == .large)
         // The same cover from another address of the player is the same cover.
         let moved = URL(string: "http://10.0.0.9:60200/sony/contentdb/v100/audio/albums/images/cover_art/A0000010")!
         #expect(ArtworkCache.key(for: moved) == ArtworkCache.key(for: url))
@@ -131,27 +138,27 @@ struct ArtworkTests {
         let dir = tempDir()
         let store = ArtworkDiskStore(directory: dir, capBytes: 10_000)
         let blob = Data(repeating: 1, count: 3_000)
-        store.write(blob, "a", .thumb)
+        store.write(blob, "a", .grid)
         Thread.sleep(forTimeInterval: 0.01)
-        store.write(blob, "b", .thumb)
+        store.write(blob, "b", .grid)
         Thread.sleep(forTimeInterval: 0.01)
-        store.write(blob, "c", .thumb)
+        store.write(blob, "c", .grid)
         #expect(store.count == 3)
-        store.write(blob, "d", .thumb)  // 12 KB > 10 KB: evict down to 8 KB, oldest first
-        #expect(store.contains("a", .thumb) == false)
-        #expect(store.contains("b", .thumb) == false)
-        #expect(store.contains("d", .thumb))
+        store.write(blob, "d", .grid)  // 12 KB > 10 KB: evict down to 8 KB, oldest first
+        #expect(store.contains("a", .grid) == false)
+        #expect(store.contains("b", .grid) == false)
+        #expect(store.contains("d", .grid))
         #expect(store.totalBytes <= 8_000)
         // A fresh store reads the same order back from the files.
         let again = ArtworkDiskStore(directory: dir, capBytes: 10_000)
-        #expect(again.contains("c", .thumb) && again.contains("d", .thumb))
+        #expect(again.contains("c", .grid) && again.contains("d", .grid))
     }
 
     @Test func memoryCacheIsLimitedByBytes() {
         let memory = MemoryCache(costLimit: 1_000)
         let ctx = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16,
                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        let img = CoverImage(image: ctx.makeImage()!, size: .thumb)
+        let img = CoverImage(image: ctx.makeImage()!, size: .grid)
         for i in 0..<20 { memory.set(img, "k\(i)", cost: 100) }
         #expect(memory.totalCost <= 1_000)
         #expect(memory.get("k19") != nil)
@@ -166,7 +173,7 @@ struct ArtworkTests {
             return original
         }
         let urls = (1...6).map { URL(string: "http://192.0.2.10:60200/sony/avContent/storage/cover_art/A\($0)")! }
-        _ = await cache.image(urls[0], size: .thumb, priority: .interactive)  // already seen
+        _ = await cache.image(urls[0], size: .grid, priority: .interactive)  // already seen
         let prefetcher = ArtworkPrefetcher(cache: cache, gate: connection.gate, pause: .milliseconds(1))
         let allowed = Mutex(false)
         await prefetcher.start(urls: urls) { allowed.withLock { $0 } }

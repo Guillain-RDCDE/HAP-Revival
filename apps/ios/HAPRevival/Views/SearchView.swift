@@ -48,8 +48,20 @@ struct SearchView: View {
         }
     }
 
+    @State private var searchTask: Task<Void, Never>?
+
+    /// Albums and artists from memory at once; every track from the database copy
+    /// a moment later (a few ms, off the main thread).
     private func search() {
-        results = catalog.search(query)
+        let q = query
+        results = catalog.search(q)
+        searchTask?.cancel()
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            let all = await catalog.searchAll(q)
+            if !Task.isCancelled && q == query { results = all }
+        }
     }
 
     // MARK: Browse (empty query)
@@ -69,7 +81,7 @@ struct SearchView: View {
                     model.tab = .library
                 }
             }
-            indexCard.padding(.top, 8)
+            if catalog.source == .rest { indexCard.padding(.top, 8) }
         }
     }
 
@@ -98,7 +110,7 @@ struct SearchView: View {
                 Button("search.index.build") { confirmHarvest = true }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.ember)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Theme.onAccent)
             }
         }
         .padding(14)
@@ -126,7 +138,7 @@ struct SearchView: View {
         if results.isEmpty {
             VStack(spacing: 8) {
                 Text("search.noResults \(query)").font(.system(size: 17, weight: .bold)).multilineTextAlignment(.center)
-                Text(catalog.tracks.isEmpty ? "search.noResults.hintIndex" : "search.noResults.hint")
+                Text(catalog.tracks.isEmpty && catalog.source == .rest ? "search.noResults.hintIndex" : "search.noResults.hint")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center)
@@ -154,7 +166,7 @@ struct SearchView: View {
                 ForEach(results.albums.prefix(12)) { album in
                     NavigationLink(value: Route.album(album)) {
                         LibraryRow(title: album.name, subtitle: [String(localized: "lib.album"), album.artistName].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                            CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 4)
+                            CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, cornerRadius: 4, size: .row)
                         }
                     }.buttonStyle(.plain)
                 }
@@ -169,7 +181,7 @@ struct SearchView: View {
                 }
             }
         }
-        if catalog.tracks.isEmpty && !results.isEmpty {
+        if catalog.tracks.isEmpty && catalog.source == .rest && !results.isEmpty {
             Text("search.partial")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.tertiaryText)
@@ -184,7 +196,7 @@ struct SearchView: View {
         }
         if let album = results.albums.first {
             return AnyView(NavigationLink(value: Route.album(album)) {
-                TopResultCard(title: album.name, subtitle: album.artistName) { CoverArt(url: catalog.coverURL(for: album), seed: album.name) }
+                TopResultCard(title: album.name, subtitle: album.artistName) { CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, size: .grid) }
             }.buttonStyle(PressScaleStyle()))
         }
         return nil
@@ -206,11 +218,11 @@ struct TopResultCard<Thumb: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             thumb.frame(width: 92, height: 92).shadow(radius: 8)
-            Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white).lineLimit(2)
+            Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.text).lineLimit(2)
             Text(subtitle).font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Color.black.opacity(0.35), in: Capsule())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,12 +242,12 @@ struct CategoryTile: View {
                 Theme.gradient(for: seed)
                 Text(title)
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                     .padding(12)
                     .lineLimit(2)
                 Image(systemName: symbol)
                     .font(.system(size: 44, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.secondaryText)
                     .rotationEffect(.degrees(22))
                     .shadow(color: .black.opacity(0.25), radius: 6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)

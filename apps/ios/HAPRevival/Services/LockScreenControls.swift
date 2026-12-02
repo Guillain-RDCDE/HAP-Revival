@@ -114,7 +114,7 @@ final class LockScreenControls {
         if let cover, cover != lastArtworkURL {
             lastArtworkURL = cover
             Task {
-                guard let image = await ArtworkStore.shared.image(for: cover) else { return }
+                guard let image = await ArtworkStore.shared.image(for: cover, size: .large, priority: .background) else { return }
                 let art = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
                 self.artwork = art
                 var current = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]

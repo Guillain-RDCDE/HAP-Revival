@@ -135,20 +135,22 @@ struct LibraryView: View {
                                 .padding(.horizontal, 14)
                                 .frame(height: 32)
                                 .background(filter == f ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.elevated), in: Capsule())
-                                .foregroundStyle(filter == f ? .black : .white)
+                                .foregroundStyle(filter == f ? Theme.onAccent : Theme.text)
                         }
                         .transition(.opacity)
                     }
                 }
             }
             .padding(.horizontal, 16)
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.text)
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        if catalog.isReadingRoots && catalog.albums.isEmpty && catalog.playlists.isEmpty {
+        if catalog.isDiscovering {
+            LibraryDiscoveryCard().padding(.bottom, 16)
+        } else if catalog.isReadingRoots && catalog.albums.isEmpty {
             SlowListingNote().padding(.bottom, 16)
         }
         switch filter {
@@ -165,16 +167,7 @@ struct LibraryView: View {
         }
     }
 
-    private var sortedAlbums: [Album] {
-        switch sort {
-        case .name: return catalog.albums.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        case .artist:
-            return catalog.albums.sorted {
-                let c = $0.artistName.localizedStandardCompare($1.artistName)
-                return c == .orderedSame ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : c == .orderedAscending
-            }
-        }
-    }
+    private var sortedAlbums: [Album] { catalog.albumsSorted(byArtist: sort == .artist) }
 
     /// Everything, Spotify-style: favourites and playlists first, then albums.
     private var overview: some View {
@@ -183,7 +176,7 @@ struct LibraryView: View {
                 LibraryRow(title: String(localized: "home.favorites"), subtitle: String(localized: "lib.trackCount \(catalog.favorites.count)")) {
                     ZStack {
                         Theme.accentGradient
-                        Image(systemName: "heart.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "heart.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.text)
                     }
                 }
             }
@@ -214,7 +207,7 @@ struct LibraryView: View {
                 ForEach(sortedAlbums) { album in
                     NavigationLink(value: Route.album(album)) {
                         LibraryRow(title: album.name, subtitle: [String(localized: "lib.album"), album.artistName].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                            CoverArt(url: catalog.coverURL(for: album), seed: album.name, cornerRadius: 4)
+                            CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: album.name, cornerRadius: 4, size: .row)
                         }
                     }
                     .buttonStyle(.plain)
@@ -229,7 +222,7 @@ struct LibraryView: View {
                 LibraryRow(title: String(localized: "playlist.new"), subtitle: String(localized: "playlist.new.hint")) {
                     ZStack {
                         Theme.elevated
-                        Image(systemName: "plus").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+                        Image(systemName: "plus").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
                     }
                 }
             }
@@ -250,7 +243,7 @@ struct LibraryView: View {
             if catalog.artists.isEmpty, case .failed(let message) = catalog.artistsPhase {
                 ErrorBox(error: message) { catalog.refreshAll() }
             }
-            ForEach(catalog.artists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { artist in
+            ForEach(catalog.artists) { artist in
                 NavigationLink(value: Route.artist(artist)) {
                     LibraryRow(title: artist.name, subtitle: String(localized: "lib.artist"), round: true) {
                         ArtistAvatar(artist: artist)
@@ -291,7 +284,7 @@ struct LibraryRow<Thumb: View>: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Text(subtitle)
                     .font(.system(size: 13))

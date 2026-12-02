@@ -2,8 +2,22 @@ import HAPKit
 import Observation
 import SwiftUI
 
-/// The library as the app knows it: the slow root listings (cached on disk,
-/// paid once), plus the fast scoped lists that are always read live.
+/// The library as the app knows it.
+///
+/// **Primary source: the player's own database**, downloaded once (~60 MB, about
+/// 15 s on the owner's player) and kept current with the player's diffs
+/// (`PlayerDatabase`). Every screen then reads a local SQLite copy
+/// (`LibraryReader`): albums, artists, an album's tracks, playlists, favourites,
+/// search. The player is only asked to play, for its four automatic lists (they
+/// are not in the file: read over REST, cached on disk) and for full-size covers.
+///
+/// **Fallback: the REST harvest** (root listings, minutes each), for a player
+/// whose database service does not answer. Kept as before, cached as JSON.
+///
+/// On launch the last copy shows at once; the check for changes (well under a
+/// second) runs behind it, and a diff of ten new albums is replayed in a couple
+/// of seconds. While the app is in front the player is asked every 10 s
+/// whether its library moved, as Sony's own app does.
 @MainActor
 @Observable
 final class CatalogStore {
@@ -12,132 +26,280 @@ final class CatalogStore {
         var isLoading: Bool { self == .loading }
     }
 
-    private(set) var artists: [Artist] = []
-    private(set) var albums: [Album] = []
+    enum Source: Equatable { case none, database, rest }
+
+    /// The first run's download, for the progress screen.
+    enum Sync: Equatable {
+        case idle
+        case checking
+        case downloading(received: Int64, total: Int64)
+        case indexing
+        case done
+        case failed(UserFacingError)
+    }
+
+    private(set) var artists: [Artist] = [] { didSet { artistIndexDirty = true } }
+    private(set) var albums: [Album] = [] { didSet { albumIndexDirty = true } }
     private(set) var playlists: [Playlist] = []
-    private(set) var tracks: [Track] = []
+    private(set) var tracks: [Track] = []  // REST fallback's optional full index only
     private(set) var favorites: [Track] = []
     private(set) var newlyAdded: [Track] = []
     private(set) var recentlyPlayed: [Track] = []
+    private(set) var mostPlayed: [Track] = []
 
     private(set) var artistsPhase: Phase = .idle
     private(set) var albumsPhase: Phase = .idle
     private(set) var playlistsPhase: Phase = .idle
     private(set) var favoritesPhase: Phase = .idle
     private(set) var harvestPhase: Phase = .idle
-    /// What a slow listing is doing right now, for the "reading your library" note.
     private(set) var progressNote: String?
     private(set) var snapshot: CatalogSnapshot?
 
+    private(set) var source: Source = .none
+    private(set) var sync: Sync = .idle
+    /// True until the first copy of the database is on the phone.
+    private(set) var isFirstRun = false
+    private(set) var counts = LibraryReader.Counts()
+    private(set) var syncStartedAt: Date?
+    private(set) var lastSyncedAt: Date?
+    /// One sentence after an update ("10 new albums"), for a toast.
+    var updateNote: String?
+
+    private(set) var reader: LibraryReader?
+    private var database: PlayerDatabase?
     private var library: HAPLibrary?
-    private var editor: PlaylistEditor?
+    private var editor: PlayerEditorBox?
+    private var host = ""
     private let cache = CatalogCache()
     private var loadTask: Task<Void, Never>?
     private var harvestTask: Task<Void, Never>?
+    private var pollTask: Task<Void, Never>?
+    private var syncing = false
+    /// Track lists read over REST (fallback, automatic lists), per id.
+    private var restTracks: [Int: [Track]] = [:]
 
-    var isReadingRoots: Bool { artistsPhase.isLoading || albumsPhase.isLoading || playlistsPhase.isLoading }
+    var isReadingRoots: Bool {
+        source != .database && (artistsPhase.isLoading || albumsPhase.isLoading || playlistsPhase.isLoading)
+    }
+    var isDiscovering: Bool { isFirstRun && sync != .done }
 
     // MARK: Lifecycle
 
     func start(connection: HAPConnection) {
         stop()
+        host = connection.host
         library = HAPLibrary(connection: connection)
-        editor = PlaylistEditor(connection: connection)
-        let host = connection.host
+        editor = PlayerEditorBox(PlaylistEditor(connection: connection))
+        let dir = PlayerDatabase.defaultDirectory(host: host)
+        let database = PlayerDatabase(connection: connection, directory: dir)
+        self.database = database
         loadTask = Task { [weak self] in
             guard let self else { return }
-            let snap = await cache.load(host: host)
-            self.applySnapshot(snap)
-            await self.loadFast()
-            await self.loadRoots(force: false)
+            self.loadAutoLists()
+            let hasCopy = await database.hasCopy
+            if hasCopy {
+                await self.openCopy()
+                Perf.mark("catalog.copyOpened albums=\(self.albums.count) artists=\(self.artists.count)")
+            } else {
+                self.isFirstRun = true
+            }
+            await self.refreshAutoLists()
+            await self.syncDatabase()
+            if self.source != .database {
+                await self.startRESTFallback()
+            }
         }
+        startPolling()
     }
 
     func stop() {
-        loadTask?.cancel()
-        harvestTask?.cancel()
-        loadTask = nil
-        harvestTask = nil
-        library = nil
-        editor = nil
+        loadTask?.cancel(); harvestTask?.cancel(); pollTask?.cancel()
+        loadTask = nil; harvestTask = nil; pollTask = nil
+        library = nil; editor = nil; reader = nil; database = nil
         artists = []; albums = []; playlists = []; tracks = []
-        favorites = []; newlyAdded = []; recentlyPlayed = []
+        favorites = []; newlyAdded = []; recentlyPlayed = []; mostPlayed = []
         artistsPhase = .idle; albumsPhase = .idle; playlistsPhase = .idle; favoritesPhase = .idle
         harvestPhase = .idle
-        snapshot = nil
+        snapshot = nil; source = .none; sync = .idle; isFirstRun = false; syncing = false
+        restTracks = [:]
     }
 
-    private func applySnapshot(_ snap: CatalogSnapshot) {
-        Perf.mark("catalog.diskLoaded albums=\(snap.albums?.count ?? 0) artists=\(snap.artists?.count ?? 0)")
+    /// Ask the player every 10 s whether its library moved, while the app is in front.
+    private func startPolling() {
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                guard let self, let database = self.database, self.source == .database, !self.syncing,
+                      UIApplication.shared.applicationState == .active
+                else { continue }
+                if let current = try? await database.isCurrent(), !current {
+                    await self.syncDatabase()
+                }
+            }
+        }
+    }
+
+    // MARK: The database copy
+
+    /// Open the copy and read what the lists show. Off the main thread; a few tens of ms.
+    private func openCopy() async {
+        guard let database else { return }
+        let url = await database.fileURL
+        let base = library?.connection.baseURL ?? URL(string: "http://\(host):\(HAPPort.api)")!
+        guard let reader = try? LibraryReader(url: url, base: base) else { return }
+        do {
+            let a = try await reader.albums()
+            let r = try await reader.artists()
+            let p = try await reader.playlists()
+            let f = try await reader.favorites()
+            let c = try await reader.counts()
+            self.reader = reader
+            source = .database
+            merge(albums: a, artists: r, userPlaylists: p, favorites: f)
+            counts = c
+            albumsPhase = .loaded; artistsPhase = .loaded; playlistsPhase = .loaded; favoritesPhase = .loaded
+            ArtworkStore.shared.reader = reader
+        } catch {
+            self.reader = nil
+        }
+    }
+
+    /// Replace a list only when it changed, so nothing redraws (or jumps) for nothing.
+    private func merge(albums a: [Album], artists r: [Artist], userPlaylists p: [Playlist], favorites f: [Track]) {
+        if a != albums { albums = a }
+        if r != artists { artists = r }
+        let merged = automaticPlaylists() + p
+        if merged != playlists { playlists = merged }
+        if f != favorites { favorites = f }
+    }
+
+    /// Bring the copy up to date, then reread it if it changed.
+    func syncDatabase() async {
+        guard let database, !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+        let before = albums.count
+        syncStartedAt = Date()
+        sync = .checking
+        do {
+            let result = try await database.sync { [weak self] stage in
+                Task { @MainActor in self?.apply(stage) }
+            }
+            if result.changed || reader == nil {
+                if isFirstRun { sync = .indexing }
+                await openCopy()
+                if !isFirstRun, albums.count > before {
+                    updateNote = String(localized: "catalog.newAlbums \(albums.count - before)")
+                }
+            }
+            sync = .done
+            lastSyncedAt = Date()
+            Perf.mark("catalog.synced kind=\(result.kind) full=\(result.fullDownloads) applied=\(result.applied) bytes=\(result.downloadedBytes) albums=\(albums.count)")
+            if isFirstRun {
+                try? await Task.sleep(for: .seconds(2.5))  // let the finished record show
+                isFirstRun = false
+            }
+        } catch {
+            Perf.mark("catalog.syncFailed \(error)")
+            sync = reader == nil ? .failed(UserFacingError(error)) : .done
+            if reader == nil { isFirstRun = false }
+        }
+    }
+
+    private func apply(_ stage: PlayerDatabase.Stage) {
+        switch stage {
+        case .checking:
+            if case .downloading = sync {} else { sync = .checking }
+        case .downloading(let r, let t):
+            if r == 0 { Perf.mark("catalog.download.start") }
+            sync = .downloading(received: r, total: t)
+        case .applyingChanges, .indexing:
+            sync = .indexing
+        }
+    }
+
+    // MARK: The four automatic lists (not in the file: REST, cached)
+
+    private struct AutoLists: Codable {
+        var newlyAdded: [Track] = []
+        var recentlyPlayed: [Track] = []
+        var mostPlayed: [Track] = []
+        var counts: [Int: Int] = [:]
+    }
+
+    private var autoListsURL: URL { PlayerDatabase.defaultDirectory(host: host).appendingPathComponent("automatic-lists.json") }
+    private var autoCounts: [Int: Int] = [:]
+
+    private func loadAutoLists() {
+        guard let data = try? Data(contentsOf: autoListsURL),
+              let lists = try? JSONDecoder().decode(AutoLists.self, from: data) else { return }
+        newlyAdded = lists.newlyAdded
+        recentlyPlayed = lists.recentlyPlayed
+        mostPlayed = lists.mostPlayed
+        autoCounts = lists.counts
+        restTracks[-1] = newlyAdded; restTracks[-2] = mostPlayed; restTracks[-4] = recentlyPlayed
+        playlists = automaticPlaylists() + playlists.filter { !$0.isAutomatic }
+    }
+
+    /// The lists, scoped and fast (~0.2 s each): read on every launch.
+    func refreshAutoLists() async {
+        guard let library else { return }
+        var lists = AutoLists()
+        if let t = try? await library.playlistTracks(Playlist.Automatic.newlyAdded.rawValue), t != newlyAdded { newlyAdded = t }
+        if let t = try? await library.playlistTracks(Playlist.Automatic.recentlyPlayed.rawValue), t != recentlyPlayed { recentlyPlayed = t }
+        if let t = try? await library.playlistTracks(Playlist.Automatic.mostPlayed.rawValue), t != mostPlayed { mostPlayed = t }
+        lists.newlyAdded = newlyAdded; lists.recentlyPlayed = recentlyPlayed; lists.mostPlayed = mostPlayed
+        autoCounts = [-1: newlyAdded.count, -2: mostPlayed.count, -4: recentlyPlayed.count]
+        lists.counts = autoCounts
+        restTracks[-1] = newlyAdded; restTracks[-2] = mostPlayed; restTracks[-4] = recentlyPlayed
+        let merged = automaticPlaylists() + playlists.filter { !$0.isAutomatic }
+        if merged != playlists { playlists = merged }
+        if let data = try? JSONEncoder().encode(lists) { try? data.write(to: autoListsURL, options: .atomic) }
+        if source != .database, favorites.isEmpty {
+            favoritesPhase = .loading
+            if let f = try? await library.favorites() { favorites = f; favoritesPhase = .loaded } else { favoritesPhase = .idle }
+        }
+        Perf.once("autolists.loaded", "newlyAdded=\(newlyAdded.count)")
+    }
+
+    private func automaticPlaylists() -> [Playlist] {
+        [Playlist.Automatic.newlyAdded, .mostPlayed, .leastPlayed, .recentlyPlayed].map {
+            Playlist(id: $0.rawValue, name: "", trackCount: autoCounts[$0.rawValue] ?? 0)
+        }
+    }
+
+    // MARK: REST fallback (a player whose database service does not answer)
+
+    private func startRESTFallback() async {
+        source = .rest
+        let snap = await cache.load(host: host)
         snapshot = snap
         if let a = snap.artists { artists = a; artistsPhase = .loaded }
         if let a = snap.albums { albums = a; albumsPhase = .loaded }
-        if let p = snap.playlists { playlists = p; playlistsPhase = .loaded }
+        if let p = snap.playlists { playlists = automaticPlaylists() + p.filter { !$0.isAutomatic }; playlistsPhase = .loaded }
         if let t = snap.tracks { tracks = t; harvestPhase = .loaded }
+        await loadRootsREST(force: false)
     }
 
-    /// For previews, tests and screenshots.
-    func inject(artists: [Artist] = [], albums: [Album] = [], playlists: [Playlist] = [], favorites: [Track] = [], newlyAdded: [Track] = []) {
-        self.artists = artists; self.albums = albums; self.playlists = playlists
-        self.favorites = favorites; self.newlyAdded = newlyAdded
-        artistsPhase = .loaded; albumsPhase = .loaded; playlistsPhase = .loaded; favoritesPhase = .loaded
-    }
-
-    // MARK: Fast lists (scoped, sub-second)
-
-    func loadFast() async {
-        guard let library else { return }
-        favoritesPhase = .loading
-        do {
-            favorites = try await library.favorites()
-            Perf.once("favorites.first", "n=\(favorites.count)")
-            favoritesPhase = .loaded
-        } catch {
-            favoritesPhase = .failed(UserFacingError(error))
-        }
-        newlyAdded = (try? await library.playlistTracks(Playlist.Automatic.newlyAdded.rawValue)) ?? newlyAdded
-        recentlyPlayed = (try? await library.playlistTracks(Playlist.Automatic.recentlyPlayed.rawValue)) ?? recentlyPlayed
-    }
-
-    // MARK: Root listings (slow, cached)
-
-    /// Playlists, albums, artists — in that order, one at a time, each saved as
-    /// soon as it arrives. Skipped when the cached copy is fresh, unless forced.
-    func loadRoots(force: Bool) async {
+    /// Albums, artists, playlists — one at a time, each saved as soon as it arrives.
+    func loadRootsREST(force: Bool) async {
         guard let library, var snap = snapshot else { return }
         let retryNote: @Sendable (Int, TimeInterval) -> Void = { [weak self] attempt, deadline in
-            Task { @MainActor in
-                self?.progressNote = String(localized: "catalog.retrying \(attempt + 1) \(Int(deadline))")
-            }
+            Task { @MainActor in self?.progressNote = String(localized: "catalog.retrying \(attempt + 1) \(Int(deadline))") }
         }
-
-        if force || !CatalogCache.isFresh(snap.playlistsAt) {
-            playlistsPhase = .loading
-            progressNote = String(localized: "catalog.reading.playlists")
-            do {
-                playlists = try await library.playlists(onRetry: retryNote)
-                snap.playlists = playlists; snap.playlistsAt = Date()
-                await cache.save(snap); snapshot = snap
-                playlistsPhase = .loaded
-            } catch {
-                playlistsPhase = playlists.isEmpty ? .failed(UserFacingError(error)) : .loaded
-            }
-        }
-        if Task.isCancelled { return }
-
         if force || !CatalogCache.isFresh(snap.albumsAt) {
             albumsPhase = .loading
             progressNote = String(localized: "catalog.reading.albums")
+            let firstTime = albums.isEmpty
             do {
-                albums = try await library.allAlbums(onPage: { [weak self] items, total in
+                let all = try await library.allAlbums(onPage: { [weak self] items, total in
                     await MainActor.run {
-                        Perf.once("albums.first", "n=\(items.count)")
-                        self?.albums = items
+                        if firstTime { self?.albums = items }
                         self?.progressNote = String(localized: "catalog.progress \(items.count) \(total)")
                     }
                 }, onRetry: retryNote)
-                Perf.mark("albums.complete n=\(albums.count)")
-                snap.albums = albums; snap.albumsAt = Date()
+                albums = all
+                snap.albums = all; snap.albumsAt = Date()
                 await cache.save(snap); snapshot = snap
                 albumsPhase = .loaded
             } catch {
@@ -145,22 +307,31 @@ final class CatalogStore {
             }
         }
         if Task.isCancelled { return }
-
         if force || !CatalogCache.isFresh(snap.artistsAt) {
             artistsPhase = .loading
             progressNote = String(localized: "catalog.reading.artists")
             do {
-                artists = try await library.allArtists(onPage: { [weak self] items, total in
-                    await MainActor.run {
-                        self?.artists = items
-                        self?.progressNote = String(localized: "catalog.progress \(items.count) \(total)")
-                    }
-                }, onRetry: retryNote)
-                snap.artists = artists; snap.artistsAt = Date()
+                let all = try await library.allArtists(onRetry: retryNote)
+                artists = all
+                snap.artists = all; snap.artistsAt = Date()
                 await cache.save(snap); snapshot = snap
                 artistsPhase = .loaded
             } catch {
                 artistsPhase = artists.isEmpty ? .failed(UserFacingError(error)) : .loaded
+            }
+        }
+        if Task.isCancelled { return }
+        if force || !CatalogCache.isFresh(snap.playlistsAt) {
+            playlistsPhase = .loading
+            progressNote = String(localized: "catalog.reading.playlists")
+            do {
+                let all = try await library.playlists(onRetry: retryNote)
+                playlists = automaticPlaylists() + all.filter { !$0.isAutomatic }
+                snap.playlists = all; snap.playlistsAt = Date()
+                await cache.save(snap); snapshot = snap
+                playlistsPhase = .loaded
+            } catch {
+                playlistsPhase = playlists.isEmpty ? .failed(UserFacingError(error)) : .loaded
             }
         }
         progressNote = nil
@@ -169,27 +340,25 @@ final class CatalogStore {
     func refreshAll() {
         loadTask?.cancel()
         loadTask = Task { [weak self] in
-            await self?.loadFast()
-            await self?.loadRoots(force: true)
+            guard let self else { return }
+            await self.refreshAutoLists()
+            if self.source == .rest {
+                await self.loadRootsREST(force: true)
+            } else {
+                await self.syncDatabase()
+            }
         }
     }
 
-    func refreshPlaylists() async {
-        guard let library, var snap = snapshot else { return }
-        if let fresh = try? await library.playlists() {
-            playlists = fresh
-            snap.playlists = fresh; snap.playlistsAt = Date()
-            await cache.save(snap); snapshot = snap
-        }
+    /// Pull to refresh on Home: the automatic lists and the database's latest changes.
+    func loadFast() async {
+        await refreshAutoLists()
+        if source == .database { await syncDatabase() }
     }
 
-    // MARK: Full index (search over tracks)
-
-    /// Every track, for search. About an hour and a half on a 78 000-track
-    /// library, and the player is busy meanwhile — so it is only ever started
-    /// by the person, after being told the cost.
+    /// The REST fallback's full track index (an hour and a half; the person asks for it).
     func startHarvest() {
-        guard let library, harvestTask == nil else { return }
+        guard let library, harvestTask == nil, source == .rest else { return }
         harvestPhase = .loading
         harvestTask = Task { [weak self] in
             do {
@@ -218,48 +387,72 @@ final class CatalogStore {
         progressNote = nil
     }
 
-    func clearCache() async {
-        guard let host = snapshot?.host else { return }
-        await cache.clear(host: host)
-        snapshot = CatalogSnapshot(host: host)
+    /// For previews, tests and screenshots.
+    func inject(artists: [Artist] = [], albums: [Album] = [], playlists: [Playlist] = [], favorites: [Track] = [], newlyAdded: [Track] = []) {
+        self.artists = artists; self.albums = albums; self.playlists = playlists
+        self.favorites = favorites; self.newlyAdded = newlyAdded
+        artistsPhase = .loaded; albumsPhase = .loaded; playlistsPhase = .loaded; favoritesPhase = .loaded
     }
 
-    // MARK: Scoped reads for detail screens
+    /// For tests and screenshots of the progress screen.
+    func injectSync(_ s: Sync, firstRun: Bool) {
+        sync = s
+        isFirstRun = firstRun
+        syncStartedAt = Date().addingTimeInterval(-6)
+    }
 
+    // MARK: Reads for detail screens (local first)
+
+    /// An album's tracks: from the copy (instant), else over REST.
     func albumTracks(_ id: Int) async throws -> [Track] {
+        if let reader, let t = try? await reader.tracks(albumID: id), !t.isEmpty { return t }
+        if let cached = restTracks[id] { return cached }
         guard let library else { throw HAPError.transport("not connected") }
-        return try await library.albumTracks(id, priority: .interactive)
+        let t = try await library.albumTracks(id, priority: .interactive)
+        restTracks[id] = t
+        return t
     }
 
     func artistAlbums(_ id: Int) async throws -> [Album] {
+        if let reader, let a = try? await reader.albums(artistID: id), !a.isEmpty { return a }
         guard let library else { throw HAPError.transport("not connected") }
         return try await library.artistAlbums(id, priority: .interactive)
     }
 
     func playlistTracks(_ id: Int) async throws -> [Track] {
+        if id > 0, let reader, let t = try? await reader.tracks(playlistID: id) { return t }
         guard let library else { throw HAPError.transport("not connected") }
-        return try await library.playlistTracks(id, priority: .interactive)
+        let t = try await library.playlistTracks(id, priority: .interactive)
+        restTracks[id] = t
+        return t
     }
+
+    /// Tracks of a list already known, without waiting (nil when unknown).
+    func cachedPlaylistTracks(_ id: Int) -> [Track]? { restTracks[id] }
 
     func reloadFavorites() async {
-        if let f = try? await library?.favorites() { favorites = f }
+        if source == .database {
+            await syncDatabase()
+            if let f = try? await reader?.favorites(), f != favorites { favorites = f }
+        } else if let f = try? await library?.favorites() {
+            favorites = f
+        }
     }
 
-    // MARK: Playlists
+    // MARK: Playlists (written on the player; the next diff confirms)
 
     func createPlaylist(named name: String, with trackIDs: [Int] = []) async throws -> Int {
-        guard let editor else { throw HAPError.transport("not connected") }
+        guard let editor = editor?.editor else { throw HAPError.transport("not connected") }
         let id = try await editor.create(name: name)
         var version = 0
         if !trackIDs.isEmpty { version = try await editor.append(trackIDs: trackIDs, to: id, version: 0) }
-        let playlist = Playlist(id: id, name: name, trackCount: trackIDs.count, version: version)
-        playlists.append(playlist)
+        playlists.append(Playlist(id: id, name: name, trackCount: trackIDs.count, version: version))
         await persistPlaylists()
         return id
     }
 
     func add(trackIDs: [Int], to playlist: Playlist, progress: (@Sendable (Int, Int) async -> Void)? = nil) async throws {
-        guard let editor else { throw HAPError.transport("not connected") }
+        guard let editor = editor?.editor else { throw HAPError.transport("not connected") }
         let current = playlists.first { $0.id == playlist.id } ?? playlist
         let version = try await editor.append(trackIDs: trackIDs, to: current.id, version: current.version, progress: progress)
         if let i = playlists.firstIndex(where: { $0.id == playlist.id }) {
@@ -270,43 +463,35 @@ final class CatalogStore {
     }
 
     func delete(_ playlist: Playlist) async throws {
-        guard let editor else { throw HAPError.transport("not connected") }
+        guard let editor = editor?.editor else { throw HAPError.transport("not connected") }
         try await editor.delete(playlistID: playlist.id)
         playlists.removeAll { $0.id == playlist.id }
         await persistPlaylists()
     }
 
-    /// Playlists whose version the player refused as stale: their next edit
-    /// reads the version from the player instead of trusting ours.
     private var staleVersions: Set<Int> = []
 
-    /// The version to send with the next edit; nil means "ask the player".
     private func knownVersion(of playlistID: Int) -> Int? {
         guard !staleVersions.contains(playlistID) else { return nil }
         return playlists.first { $0.id == playlistID }?.version
     }
 
-    /// Remove `trackID`, shown at `position`, from a user playlist on the player.
-    /// About half a minute on a real player.
     func removeTrack(_ trackID: Int, at position: Int, from playlist: Playlist) async throws {
-        guard let editor else { throw HAPError.transport("not connected") }
+        guard let editor = editor?.editor else { throw HAPError.transport("not connected") }
         let version = try await recordingStale(playlist.id) {
             try await editor.remove(trackID: trackID, at: position, from: playlist.id, version: knownVersion(of: playlist.id))
         }
         await edited(playlist.id, version: version, countChange: -1)
     }
 
-    /// Move `trackID` from `from` to `to` (0-based, `to` in the list after the move).
     func moveTrack(_ trackID: Int, from: Int, to: Int, in playlist: Playlist) async throws {
-        guard let editor else { throw HAPError.transport("not connected") }
+        guard let editor = editor?.editor else { throw HAPError.transport("not connected") }
         let version = try await recordingStale(playlist.id) {
             try await editor.move(trackID: trackID, from: from, to: to, in: playlist.id, version: knownVersion(of: playlist.id))
         }
         await edited(playlist.id, version: version, countChange: 0)
     }
 
-    /// SwiftUI's `onMove` gives the destination counted before the row is
-    /// taken out; the player wants the position in the list after the move.
     nonisolated static func playerPosition(movingFrom from: Int, toOffset destination: Int) -> Int {
         destination > from ? destination - 1 : destination
     }
@@ -330,73 +515,139 @@ final class CatalogStore {
     }
 
     private func persistPlaylists() async {
+        if source == .database {
+            Task { await self.syncDatabase() }  // the player's diff carries the edit
+            return
+        }
         guard var snap = snapshot else { return }
-        snap.playlists = playlists
+        snap.playlists = playlists.filter { !$0.isAutomatic }
         await cache.save(snap)
         snapshot = snap
     }
 
-    // MARK: Derived
+    // MARK: Derived, cached (5,833 albums and 22,096 artists: never recomputed per frame)
 
-    /// Albums of the newest tracks, newest first, each once.
-    var recentlyAddedAlbums: [Album] {
+    @ObservationIgnored private var albumIndexDirty = true
+    @ObservationIgnored private var artistIndexDirty = true
+    @ObservationIgnored private var _albumByID: [Int: Album] = [:]
+    @ObservationIgnored private var _coverByArtist: [String: Album] = [:]
+    @ObservationIgnored private var _albumsByName: [Album] = []
+    @ObservationIgnored private var _albumsByArtist: [Album] = []
+    @ObservationIgnored private var _albumPicks: [Album] = []
+    @ObservationIgnored private var _artistPicks: [Artist] = []
+
+    private func rebuildAlbumIndex() {
+        _ = albums  // observed: a view reading a derived list redraws when albums change
+        guard albumIndexDirty else { return }
+        albumIndexDirty = false
+        artistIndexDirty = true
+        _albumByID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var covers: [String: Album] = [:]
+        for a in albums where !a.artistName.isEmpty {
+            let k = CatalogSearch.fold(a.artistName)
+            if covers[k] == nil { covers[k] = a }
+        }
+        _coverByArtist = covers
+        _albumsByName = albums.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        _albumsByArtist = albums.sorted {
+            let c = $0.artistName.localizedStandardCompare($1.artistName)
+            return c == .orderedSame ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : c == .orderedAscending
+        }
+        if albums.count > 12 {
+            var rng = SeededGenerator(seed: UInt64(Self.dayNumber))
+            _albumPicks = Array(albums.shuffled(using: &rng).prefix(16))
+        } else {
+            _albumPicks = albums
+        }
+    }
+
+    private func rebuildArtistIndex() {
+        rebuildAlbumIndex()
+        _ = artists
+        guard artistIndexDirty else { return }
+        artistIndexDirty = false
+        let withCovers = artists.filter { _coverByArtist[CatalogSearch.fold($0.name)] != nil }
+        let pool = withCovers.count >= 6 ? withCovers : artists
+        if pool.count > 12 {
+            var rng = SeededGenerator(seed: UInt64(Self.dayNumber) &+ 7)
+            _artistPicks = Array(pool.shuffled(using: &rng).prefix(16))
+        } else {
+            _artistPicks = pool
+        }
+    }
+
+    private static var dayNumber: Int { Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0 }
+
+    func albumsSorted(byArtist: Bool) -> [Album] {
+        rebuildAlbumIndex()
+        return byArtist ? _albumsByArtist : _albumsByName
+    }
+
+    private func albums(from list: [Track]) -> [Album] {
+        rebuildAlbumIndex()
         var seen = Set<Int>()
         var out: [Album] = []
-        for track in newlyAdded {
+        for track in list {
             guard let stub = track.albumStub, seen.insert(stub.id).inserted else { continue }
-            out.append(albums.first { $0.id == stub.id } ?? stub)
+            out.append(_albumByID[stub.id] ?? stub)
         }
         return out
     }
 
-    var recentlyPlayedAlbums: [Album] {
-        var seen = Set<Int>()
-        var out: [Album] = []
-        for track in recentlyPlayed {
-            guard let stub = track.albumStub, seen.insert(stub.id).inserted else { continue }
-            out.append(albums.first { $0.id == stub.id } ?? stub)
-        }
-        return out
-    }
+    var recentlyAddedAlbums: [Album] { albums(from: newlyAdded) }
+    var recentlyPlayedAlbums: [Album] { albums(from: recentlyPlayed) }
+    var mostPlayedAlbums: [Album] { albums(from: mostPlayed) }
 
     var userPlaylists: [Playlist] { playlists.filter { !$0.isAutomatic } }
 
-    /// An album cover to stand for an artist (the player has no artist images).
     func coverAlbum(forArtist name: String) -> Album? {
-        albums.first { $0.artistName.caseInsensitiveCompare(name) == .orderedSame }
+        rebuildAlbumIndex()
+        return _coverByArtist[CatalogSearch.fold(name)]
     }
 
-    func album(id: Int) -> Album? { albums.first { $0.id == id } }
+    func album(id: Int) -> Album? {
+        rebuildAlbumIndex()
+        return _albumByID[id]
+    }
 
-    /// A daily-stable pick of albums for the Home screen.
     var albumPicks: [Album] {
-        guard albums.count > 12 else { return albums }
-        let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
-        var rng = SeededGenerator(seed: UInt64(day))
-        return Array(albums.shuffled(using: &rng).prefix(16))
+        rebuildAlbumIndex()
+        return _albumPicks
     }
 
     var artistPicks: [Artist] {
-        // Artists with an album cover to show first: the shelf reads better with faces.
-        let withCovers = artists.filter { coverAlbum(forArtist: $0.name) != nil }
-        let pool = withCovers.count >= 6 ? withCovers : artists
-        guard pool.count > 12 else { return pool }
-        let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
-        var rng = SeededGenerator(seed: UInt64(day) &+ 7)
-        return Array(pool.shuffled(using: &rng).prefix(16))
+        rebuildArtistIndex()
+        return _artistPicks
     }
 
+    /// Albums and artists in memory, plus tracks known without the index (sync, for tests).
     func search(_ query: String) -> CatalogSearch.Results {
         CatalogSearch.search(query, artists: artists, albums: albums, tracks: tracks.isEmpty ? favorites + newlyAdded : tracks)
+    }
+
+    /// The same, with every track of the library when the copy is there.
+    func searchAll(_ query: String) async -> CatalogSearch.Results {
+        var results = search(query)
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let reader, q.count >= 2, let t = try? await reader.searchTracks(q) {
+            var seen = Set(results.tracks.map(\.id))
+            results.tracks += t.filter { seen.insert($0.id).inserted }
+        }
+        return results
     }
 
     func coverURL(for album: Album) -> URL? { library?.coverURL(for: album) }
     func coverURL(for track: Track) -> URL? { library?.coverURL(for: track) }
 
-    /// One plain sentence for a toast or a footnote; the detail goes to the log.
     nonisolated static func message(_ error: Error) -> String {
         UserFacingError(error).message
     }
+}
+
+/// The playlist editor, boxed so the store can drop it on disconnect.
+struct PlayerEditorBox {
+    let editor: PlaylistEditor
+    init(_ editor: PlaylistEditor) { self.editor = editor }
 }
 
 /// A tiny deterministic generator, so "today's picks" stay put all day.

@@ -20,6 +20,10 @@ struct HomeView: View {
                     UnreachableCard(error: error)
                         .padding(.horizontal, 16)
                 }
+                if catalog.isDiscovering {
+                    LibraryDiscoveryCard()
+                        .padding(.horizontal, 16)
+                }
                 quickGrid
                     .padding(.horizontal, 16)
 
@@ -37,8 +41,8 @@ struct HomeView: View {
                         }
                     }
                 }
-                if catalog.isReadingRoots && catalog.albums.isEmpty {
-                    SlowListingNote().padding(.horizontal, 16)
+                if (catalog.isReadingRoots || catalog.isDiscovering) && catalog.albums.isEmpty {
+                    if !catalog.isDiscovering { SlowListingNote().padding(.horizontal, 16) }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("home.albums").shelfTitle().padding(.horizontal, 16)
                         SkeletonShelf()
@@ -68,6 +72,11 @@ struct HomeView: View {
                             NavigationLink(value: Route.playlist(playlist)) { PlaylistCard(playlist: playlist) }
                                 .buttonStyle(.plain)
                         }
+                    }
+                }
+                if !catalog.mostPlayedAlbums.isEmpty {
+                    Shelf(title: "home.mostPlayed") {
+                        ForEach(catalog.mostPlayedAlbums) { album in albumLink(album, size: 128) }
                     }
                 }
                 if !catalog.recentlyPlayedAlbums.isEmpty {
@@ -102,7 +111,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(greeting)
                     .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                 PlayerChip()
             }
             Spacer()
@@ -111,7 +120,7 @@ struct HomeView: View {
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.text.opacity(0.9))
                     .frame(width: 40, height: 40)
                     .background(Theme.elevated, in: Circle())
             }
@@ -143,17 +152,17 @@ struct HomeView: View {
                     HStack(spacing: 10) {
                         ZStack {
                             Theme.gradient(for: "\(item.1)")
-                            Image(systemName: item.1).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                            Image(systemName: item.1).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
                         }
                         .frame(width: 48, height: 48)
                         Text(item.0)
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.text)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }
-                    .background(Color.white.opacity(0.09))
+                    .background(Theme.text.opacity(0.09))
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(PressScaleStyle())
@@ -235,7 +244,7 @@ struct NowPlayingHero: View {
             model.showNowPlaying = true
         } label: {
             HStack(spacing: 14) {
-                CoverArt(url: player.coverURL(using: model.connection), seed: np.album, cornerRadius: 8, priority: .normal)
+                CoverArt(url: player.coverURL(using: model.connection), albumID: np.albumID, seed: np.album, cornerRadius: 8, size: .large, priority: .normal, tint: Theme.color(np.background))
                     .frame(width: 96, height: 96)
                     .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
                 VStack(alignment: .leading, spacing: 5) {
@@ -286,12 +295,12 @@ struct FavoriteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CoverArt(url: catalog.coverURL(for: track), seed: track.albumName, cornerRadius: 6)
+            CoverArt(url: catalog.coverURL(for: track), albumID: track.albumID, seed: track.albumName, cornerRadius: 6, size: .grid)
                 .frame(width: 136, height: 136)
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: player.currentTrackID == track.id && player.isPlaying ? "waveform" : "play.fill")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.onAccent)
                         .frame(width: 32, height: 32)
                         .background(Theme.accentGradient, in: Circle())
                         .shadow(radius: 4)
@@ -300,7 +309,7 @@ struct FavoriteCard: View {
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
             Text(track.name)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(player.currentTrackID == track.id ? Theme.ember : .white)
+                .foregroundStyle(player.currentTrackID == track.id ? Theme.ember : Theme.text)
                 .lineLimit(1)
             HStack(spacing: 4) {
                 FormatBadge(format: track.format, compact: true)

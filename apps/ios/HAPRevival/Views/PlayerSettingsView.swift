@@ -42,9 +42,12 @@ struct PlayerSettingsView: View {
                 LabeledContent { Text(count(catalog.artists.count, catalog.artistsPhase)) } label: { Label("lib.artists", systemImage: "music.mic") }
                 LabeledContent { Text(count(catalog.playlists.count, catalog.playlistsPhase)) } label: { Label("lib.playlists", systemImage: "music.note.list") }
                 LabeledContent {
-                    Text(catalog.tracks.isEmpty ? String(localized: "catalog.notIndexed") : "\(catalog.tracks.count)")
+                    Text(catalog.source == .database ? "\(catalog.counts.tracks)"
+                         : catalog.tracks.isEmpty ? String(localized: "catalog.notIndexed") : "\(catalog.tracks.count)")
                 } label: { Label("search.tracks", systemImage: "music.note") }
-                LabeledContent { Text(Format.ago(catalog.snapshot?.albumsAt)) } label: { Label("catalog.readAt", systemImage: "clock") }
+                LabeledContent {
+                    Text(Format.ago(catalog.source == .database ? catalog.lastSyncedAt : catalog.snapshot?.albumsAt))
+                } label: { Label("catalog.readAt", systemImage: "clock") }
                 Button {
                     catalog.refreshAll()
                     model.showToast(String(localized: "catalog.refreshing"))
@@ -53,7 +56,20 @@ struct PlayerSettingsView: View {
             } header: {
                 Text("catalog.title")
             } footer: {
-                Text("catalog.footer")
+                Text(catalog.source == .rest ? "catalog.footer" : "catalog.footer.database")
+            }
+
+            Section {
+                NavigationLink {
+                    AppearanceView()
+                } label: {
+                    LabeledContent {
+                        Text(ThemeStore.shared.theme.title)
+                    } label: { Label("appearance.title", systemImage: "paintpalette") }
+                }
+                LanguagePicker()
+            } header: {
+                Text("appearance.section")
             }
 
             Section {
@@ -103,7 +119,7 @@ struct PlayerSettingsView: View {
             HStack(spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accentGradient)
-                    Image(systemName: "hifispeaker.2.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(.black.opacity(0.85))
+                    Image(systemName: "hifispeaker.2.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.onAccent.opacity(0.85))
                 }
                 .frame(width: 60, height: 60)
                 VStack(alignment: .leading, spacing: 3) {
@@ -122,7 +138,7 @@ struct PlayerSettingsView: View {
                     Button { player.wake() } label: { Label("power.wake", systemImage: "power").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.ember)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.onAccent)
                 } else {
                     Button { confirmStandby = true } label: { Label("power.standby", systemImage: "power").frame(maxWidth: .infinity) }
                         .buttonStyle(.bordered)
@@ -134,7 +150,7 @@ struct PlayerSettingsView: View {
             .font(.system(size: 15, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .tint(.white)
+            .tint(Theme.text)
         }
         .padding(16)
         .background(
