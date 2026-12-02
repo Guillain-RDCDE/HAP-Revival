@@ -1,0 +1,407 @@
+package org.haprevival.android.data
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.annotation.StringRes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.haprevival.android.BuildConfig
+import org.haprevival.android.R
+import org.haprevival.hapkit.Hap
+import org.haprevival.hapkit.HapEndpoint
+import org.haprevival.hapkit.HapException
+import org.haprevival.hapkit.HapGate
+import org.haprevival.hapkit.NowPlaying
+import org.haprevival.hapkit.PlaybackState
+import org.haprevival.hapkit.SleepTimer
+import org.haprevival.hapkit.SoundSetting
+import org.haprevival.hapkit.SystemInfo
+import org.haprevival.hapkit.Track
+import org.haprevival.hapkit.VolumeInfo
+
+sealed interface Connection {
+    data object None : Connection
+    data class Connecting(val host: String) : Connection
+    data class Connected(val host: String, val info: SystemInfo) : Connection
+    data class Unreachable(val host: String, val info: SystemInfo?, val error: String) : Connection
+}
+
+/** A now-playing reading and when it was taken, so the position can run on between polls. */
+data class PlayingSnapshot(val np: NowPlaying, val sampledAt: Long) {
+    fun positionAt(now: Long): Double {
+        val base = np.positionSec
+        if (!np.isPlaying) return base
+        val p = base + (now - sampledAt) / 1000.0
+        return if (np.durationSec > 0) p.coerceAtMost(np.durationSec) else p
+    }
+}
+
+data class UiMessage(@param:StringRes val res: Int, val args: List<Any> = emptyList())
+
+/**
+ * The connection to one player and everything read from it.
+ *
+ * It polls like Sony's own app did (every few seconds) rather than subscribing to the
+ * player's UDP push: the player pushes to one subscriber only, and taking that slot
+ * would silently break a web remote running on the same network. Polls are paused
+ * while nothing shows them. All calls share the player's [HapGate], so a button press
+ * waits for at most the request in flight.
+ */
+class PlayerSession(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val prefs: Prefs,
+) {
+    lateinit var library: LibraryRepository
+
+    @Volatile
+    var hap: Hap? = null
+        private set
+
+    private val _connection = MutableStateFlow<Connection>(Connection.None)
+    val connection: StateFlow<Connection> = _connection.asStateFlow()
+
+    private val _playing = MutableStateFlow(PlayingSnapshot(NowPlaying.EMPTY, 0))
+    val playing: StateFlow<PlayingSnapshot> = _playing.asStateFlow()
+
+    private val _power = MutableStateFlow("")
+    val power: StateFlow<String> = _power.asStateFlow()
+
+    private val _sound = MutableStateFlow<List<SoundSetting>>(emptyList())
+    val sound: StateFlow<List<SoundSetting>> = _sound.asStateFlow()
+
+    private val _volume = MutableStateFlow(VolumeInfo.NONE)
+    val volume: StateFlow<VolumeInfo> = _volume.asStateFlow()
+
+    private val _sleep = MutableStateFlow(SleepTimer.NONE)
+    val sleep: StateFlow<SleepTimer> = _sleep.asStateFlow()
+
+    private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
+    val messages: SharedFlow<UiMessage> = _messages.asSharedFlow()
+
+    private val _gateActivity = MutableStateFlow<HapGate.Activity?>(null)
+
+    /** What the player is busy with, for the "slow library request" hint. */
+    val gateActivity: StateFlow<HapGate.Activity?> = _gateActivity.asStateFlow()
+
+    private var foreground = false
+    private var serviceActive = false
+    private var pollJob: Job? = null
+    private var gateJob: Job? = null
+    private val poke = Channel<Long>(Channel.CONFLATED)
+    private var failures = 0
+
+    val currentHost: String? get() = (connection.value as? Connection.Connected)?.host ?: prefs.host
+
+    fun message(@StringRes res: Int, vararg args: Any) {
+        _messages.tryEmit(UiMessage(res, args.toList()))
+    }
+
+    // ------------------------------------------------------------------ connection
+
+    fun restore() {
+        val host = prefs.host ?: return
+        connect(host, prefs.port)
+    }
+
+    /** A [Hap] for [host]: the live one when it is the connected player, so it shares the gate. */
+    fun hapFor(host: String, port: Int = HapEndpoint.API_PORT): Hap {
+        val live = hap
+        if (live != null && live.endpoint.host == host && live.endpoint.port == port) return live
+        return Hap(HapEndpoint(host, port), clientId = clientId())
+    }
+
+    private fun clientId() = "HAP-Revival:${BuildConfig.VERSION_NAME}:android"
+
+    /**
+     * Try [host]; on success it becomes the player. Returns null, or why it failed.
+     *
+     * Runs in the app's scope, not the caller's: the screen that asks is replaced as soon
+     * as the state turns to "connecting", and must not take the connection down with it.
+     */
+    suspend fun connectNow(host: String, port: Int = HapEndpoint.API_PORT): String? =
+        scope.async { doConnect(host, port) }.await()
+
+    private suspend fun doConnect(host: String, port: Int): String? {
+        if (!HapEndpoint.isLocalHost(host)) return context.getString(R.string.connect_not_local)
+        _connection.value = Connection.Connecting(host)
+        val candidate = hapFor(host, port)
+        return try {
+            val info = candidate.identify()
+            if (!Hap.looksLikeHap(info)) {
+                _connection.value = Connection.None
+                return context.getString(R.string.connect_failed, host)
+            }
+            attach(candidate, info)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HapException) {
+            _connection.value = if (prefs.host == host) Connection.Unreachable(host, null, e.message.orEmpty()) else Connection.None
+            if (prefs.host == host) {
+                hap = candidate
+                watchGate(candidate)
+                startPolling()
+            }
+            context.getString(R.string.connect_failed, host)
+        }
+    }
+
+    fun connect(host: String, port: Int = HapEndpoint.API_PORT) {
+        scope.launch { doConnect(host, port) }
+    }
+
+    private fun attach(candidate: Hap, info: SystemInfo) {
+        val changed = hap?.endpoint != candidate.endpoint
+        hap = candidate
+        prefs.host = candidate.endpoint.host
+        prefs.port = candidate.endpoint.port
+        prefs.model = info.model
+        failures = 0
+        _connection.value = Connection.Connected(candidate.endpoint.host, info)
+        watchGate(candidate)
+        if (changed) {
+            _playing.value = PlayingSnapshot(NowPlaying.EMPTY, 0)
+            _sound.value = emptyList()
+            _volume.value = VolumeInfo.NONE
+            _sleep.value = SleepTimer.NONE
+        }
+        library.onConnected(candidate.endpoint.host, changed)
+        startPolling()
+    }
+
+    fun forget() {
+        pollJob?.cancel()
+        gateJob?.cancel()
+        hap = null
+        prefs.host = null
+        _connection.value = Connection.None
+        _playing.value = PlayingSnapshot(NowPlaying.EMPTY, 0)
+        library.onDisconnected()
+    }
+
+    private fun watchGate(h: Hap) {
+        gateJob?.cancel()
+        gateJob = scope.launch { h.gate.active.collect { _gateActivity.value = it } }
+    }
+
+    // ------------------------------------------------------------------ polling
+
+    fun setForeground(value: Boolean) {
+        foreground = value
+        if (value) pokeSoon()
+    }
+
+    fun setServiceActive(value: Boolean) {
+        serviceActive = value
+    }
+
+    /** Ask for a fresh reading now, and again after [laterMs] (the player can lag). */
+    fun pokeSoon(laterMs: Long = 0) {
+        poke.trySend(laterMs)
+    }
+
+    private fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = scope.launch {
+            var tick = 0
+            var followUp = 0L
+            while (isActive) {
+                val h = hap ?: break
+                if (foreground || serviceActive) {
+                    poll(h, full = tick % 4 == 0, sound = tick % 12 == 0)
+                    tick++
+                }
+                val interval = when {
+                    _connection.value is Connection.Unreachable -> 6000L
+                    foreground -> 2500L
+                    serviceActive -> 5000L
+                    else -> 1000L
+                }
+                val wait = if (followUp > 0) minOf(followUp, interval) else interval
+                followUp = 0
+                val asked = withTimeoutOrNull(wait) { poke.receive() }
+                if (asked != null && asked > 0) followUp = asked
+            }
+        }
+    }
+
+    private suspend fun poll(h: Hap, full: Boolean, sound: Boolean) {
+        try {
+            val np = h.client.nowPlaying()
+            _playing.value = PlayingSnapshot(np, SystemClock.elapsedRealtime())
+            if (full || _power.value.isEmpty()) {
+                _power.value = h.client.powerStatus()
+                _volume.value = runCatching { h.client.volume() }.getOrDefault(VolumeInfo.NONE)
+                _sleep.value = runCatching { h.client.sleepTimer() }.getOrDefault(SleepTimer.NONE)
+            }
+            if (sound || _sound.value.isEmpty()) _sound.value = h.client.soundSettings()
+            if (_connection.value !is Connection.Connected) {
+                val info = (_connection.value as? Connection.Unreachable)?.info ?: h.identify()
+                _connection.value = Connection.Connected(h.endpoint.host, info)
+                library.onConnected(h.endpoint.host, false)
+            }
+            failures = 0
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HapException) {
+            failures++
+            if (failures >= 2) {
+                val info = (_connection.value as? Connection.Connected)?.info
+                    ?: (_connection.value as? Connection.Unreachable)?.info
+                _connection.value = Connection.Unreachable(h.endpoint.host, info, e.message.orEmpty())
+            }
+        }
+    }
+
+    fun refreshSound() = launchAction { h -> _sound.value = h.client.soundSettings() }
+
+    // ------------------------------------------------------------------ actions
+
+    private fun launchAction(block: suspend (Hap) -> Unit): Job = scope.launch {
+        val h = hap ?: return@launch
+        try {
+            block(h)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HapException) {
+            message(R.string.error_action, e.message.orEmpty())
+            pokeSoon()
+        }
+    }
+
+    private fun optimistic(update: (NowPlaying) -> NowPlaying) {
+        val now = SystemClock.elapsedRealtime()
+        val cur = _playing.value
+        val carried = cur.np.copy(positionSec = cur.positionAt(now))
+        _playing.value = PlayingSnapshot(update(carried), now)
+    }
+
+    fun togglePlayPause() {
+        val wasPlaying = _playing.value.np.isPlaying
+        if (_playing.value.np.hasMedia) {
+            optimistic { it.copy(state = if (wasPlaying) PlaybackState.PAUSED else PlaybackState.PLAYING) }
+        }
+        launchAction { h ->
+            h.client.togglePlayback()
+            pokeSoon(1500)
+        }
+    }
+
+    fun play() {
+        if (!_playing.value.np.isPlaying) togglePlayPause()
+    }
+
+    fun pause() {
+        if (_playing.value.np.isPlaying) togglePlayPause()
+    }
+
+    fun next() = launchAction { h ->
+        h.client.next()
+        pokeSoon(2500)
+    }
+
+    fun previous() = launchAction { h ->
+        h.client.previous()
+        pokeSoon(2500)
+    }
+
+    fun seekTo(seconds: Double) {
+        optimistic { it.copy(positionSec = seconds) }
+        launchAction { h ->
+            h.client.seek(seconds)
+            pokeSoon(1500)
+        }
+    }
+
+    /** Play one track. The read-back can lag several seconds, so show it at once. */
+    fun playTrack(track: Track) {
+        optimistic {
+            it.copy(
+                state = PlaybackState.PLAYING, title = track.name, artist = track.artist, album = track.album,
+                uri = "audio:track?id=${track.id}", positionSec = 0.0, durationSec = track.durationSec.toDouble(),
+                format = track.format ?: it.format, favoriteType = track.favoriteType,
+                coverArtUrl = track.coverId?.let { id -> hap?.endpoint?.coverArtUrl(id) } ?: it.coverArtUrl,
+                backgroundArgb = null, listIndex = 0, listCount = 1,
+            )
+        }
+        launchAction { h ->
+            h.client.playTrack(track.id)
+            pokeSoon(3000)
+            delay(3000)
+            pokeSoon(5000)
+        }
+    }
+
+    fun setSound(target: String, value: String) {
+        _sound.value = _sound.value.map { if (it.target == target) it.copy(value = value) else it }
+        launchAction { h ->
+            h.client.setSound(target, value)
+            _sound.value = h.client.soundSettings()
+        }
+    }
+
+    private var volumeJob: Job? = null
+
+    fun setVolume(level: Int) {
+        _volume.value = _volume.value.copy(volume = level)
+        volumeJob?.cancel()
+        volumeJob = launchAction { h ->
+            delay(150) // a slider sends many values; only the last one goes out
+            h.client.setVolume(level)
+        }
+    }
+
+    fun toggleMute() = launchAction { h ->
+        h.client.muteToggle()
+        _volume.value = h.client.volume()
+    }
+
+    fun setSleep(seconds: Int?) = launchAction { h ->
+        h.client.setSleepTimer(seconds)
+        _sleep.value = h.client.sleepTimer()
+    }
+
+    fun standby() = launchAction { h ->
+        h.client.standby()
+        _power.value = "standby"
+        pokeSoon(2000)
+    }
+
+    fun wake() = launchAction { h ->
+        h.client.wake()
+        _power.value = "active"
+        pokeSoon(2000)
+    }
+
+    /** Favourite on/off for a library track; updates the now-playing reading when it is the current one. */
+    fun setFavorite(trackId: Long, favorite: Boolean) {
+        val status = if (favorite) "favorite" else "normal"
+        if (_playing.value.np.trackId == trackId) optimistic { it.copy(favoriteType = status) }
+        library.markFavorite(trackId, favorite)
+        launchAction { h -> h.client.setFavorite(trackId, status) }
+    }
+
+    fun toggleCurrentFavorite() {
+        val np = _playing.value.np
+        val id = np.trackId
+        if (id == null) {
+            message(R.string.favorite_only_library)
+            return
+        }
+        setFavorite(id, !np.isFavorite)
+    }
+}
