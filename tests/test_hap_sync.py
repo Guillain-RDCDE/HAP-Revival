@@ -145,7 +145,7 @@ def test_scan_map_builds_the_plan_from_the_cache(tmp_path, capsys):
 
 
 def test_load_config_tolerant_never_raises(tmp_path):
-    empty = {"host": "", "mac": "", "maps": []}
+    empty = {"host": "", "mac": "", "maps": [], "covers": "off", "covers_existing": False}
     assert core.load_config_tolerant(tmp_path / "absent.json") == empty
     (tmp_path / "bad.json").write_bytes(b"{nope")
     assert core.load_config_tolerant(tmp_path / "bad.json")["host"] == ""
