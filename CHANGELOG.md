@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-02, smart lists)
+
+- **What the player records about our listening**, measured read-only on our Z1ES: a play counter
+  on every track (`number_of_plays`, in every REST track object), Recently Played and Most Played
+  capped at 100 tracks each, and no time of play anywhere. Recently Played holds each track once,
+  most recent first, about 7 to 8 hours of listening.
+  [The note](research/notes/2026-12-02-listening-data.md).
+- **[`docs/23-smart-lists.md`](docs/23-smart-lists.md)**: the design of Daily Mix 1–6, Discover
+  Weekly, On Repeat, Evening, Weekend, Time Capsule, decade mixes and radios, built from the music
+  on the disk and computed on the phone: plays rebuilt from successive readings and live
+  notifications, artist tags from MusicBrainz and similar artists from ListenBrainz (cached, one
+  request a second), taste clusters, sequencing without the same artist twice in a row, and
+  playlists written to the player without leaving old copies behind.
+- **`tools/smart_lists.py`**, the reference engine, deterministic (its own seeded generator,
+  integer sampling, rounded scores), and its `dry-run`, which prints the lists for a harvested
+  catalogue and writes nothing to the player. On our library: 4 tastes and 5 lists in 1.2 s,
+  before any enrichment.
+- **Shared test vectors** in `tests/fixtures/smart_lists/` (four simulated listeners, the play
+  reconstruction, the write plan, the primitives) for the coming Swift and Kotlin ports.
+
 ### Added (2026-12-01, the radio proxy)
 
 - **`tools/hap_radio_proxy.py` brings https radio stations back.** From any machine on the LAN, it
