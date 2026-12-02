@@ -7,13 +7,15 @@ filtering) and `hap_companion.py` (pre-flight validation + library diff), but wr
 double-click window instead of a command line. No JSON to hand-edit, no terminal: pick a
 folder, hit a button, watch the progress bar.
 
-Three tabs:
+Tabs:
   - Transfer        : map local folders -> HAP shares (and, after them, -> local folders such
                       as backup disks, each with its delete mode), Analyze (dry-run) then
-                      Sync, with a live progress bar and a cancel button. Optionally adds a
-                      missing album cover first (MusicBrainz, see hap_covers.py).
+                      Sync, with a live progress bar and a cancel button.
   - Validate        : scan a folder *before* transfer for junk / unsupported / >192 kHz /
                       missing cover.
+  - Covers          : count the albums whose files carry a cover, look the others up on
+                      MusicBrainz, tick the ones to fix, choose where (the HAP, your files,
+                      or both), Apply. The art goes inside the files (hap_embed.py).
   - Compare library : semantic diff of a local <Artist>/<Album>/ tree against the HAP's
                       SQLite catalog.
 
@@ -145,11 +147,12 @@ class App:
         # mirrors it — re-tagged / re-encoded ("changed") tracks MUST propagate to the HAP, no
         # exceptions. Tick this only for the rare "add without overwriting anything" case.
         self.new_only_var = tk.BooleanVar(value=False)
-        # Album covers from MusicBrainz (Gracenote goes dark on 28 Feb 2027). Saved in the
-        # source folder unless "only on the HAP" is ticked; remembered in hap_sync.json.
-        self.covers_var = tk.BooleanVar(value=cfg["covers"] != "off")
-        self.covers_player_var = tk.BooleanVar(value=cfg["covers"] == "player")
-        self.covers_existing_var = tk.BooleanVar(value=cfg["covers_existing"])
+        # Where the covers go (Covers tab): remembered in hap_sync.json, the HAP by default.
+        self.covers_where_var = tk.StringVar(value=cfg.get("covers_apply") or "player")
+        self._cover_report: core.CoverAudit | None = None
+        self._cover_rows: dict[str, object] = {}  # tree item -> hap_covers.AuditAlbum
+        self._cover_ticks: dict[str, bool] = {}
+        self._cover_sort: tuple[str, bool] = ("", False)
         self.map_rows: list[dict] = []
 
         self._build_menu()
@@ -317,8 +320,72 @@ class App:
         nb.pack(fill="both", expand=True, padx=10, pady=4)
         self._build_transfer_tab(nb)
         self._build_validate_tab(nb)
+        self._build_covers_tab(nb)
         self._build_diff_tab(nb)
         self._build_fix_tab(nb)
+
+    #: The Covers tab's columns, after the tick box.
+    COVER_COLUMNS = ("folder", "artist", "album", "result")
+
+    def _build_covers_tab(self, nb: ttk.Notebook) -> None:
+        """The cover audit: a sentence, a checklist of the albums without a cover, where
+        to put them, Apply. Tk shows no JPEG without an image library, so no thumbnails."""
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="Covers")
+        self._reg_tab(nb, tab, "gui.tab.covers")
+        help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=820)
+        self._reg(help_lbl, "gui.covers.help")
+        help_lbl.pack(anchor="w", padx=8, pady=(8, 2))
+        row = ttk.Frame(tab)
+        row.pack(fill="x", padx=8, pady=4)
+        b_check = ttk.Button(row, command=self.on_covers_check)
+        self._reg(b_check, "gui.btn.covers_check")
+        b_check.pack(side="left")
+        self.covers_summary = ttk.Label(row, justify="left", wraplength=640)
+        self.covers_summary.pack(side="left", padx=10)
+
+        frame = ttk.Frame(tab)
+        frame.pack(fill="both", expand=True, padx=8)
+        tree = ttk.Treeview(frame, columns=("tick", *self.COVER_COLUMNS), show="headings", height=7)
+        tree.heading("tick", text="✓", command=lambda: self._sort_covers("tick"))
+        tree.column("tick", width=34, anchor="center", stretch=False)
+        for col, width in (("folder", 230), ("artist", 150), ("album", 170), ("result", 260)):
+            tree.column(col, width=width)
+            tree.heading(col, command=lambda c=col: self._sort_covers(c))
+            self._i18n.append((lambda s, c=col: tree.heading(c, text=s), f"gui.covers.col.{col}"))
+            tree.heading(col, text=self._T(f"gui.covers.col.{col}"))
+        sb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=sb.set)
+        tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        tree.bind("<Button-1>", self._on_cover_click)
+        tree.bind("<space>", lambda _e: self._toggle_cover(tree.focus()))
+        self.covers_tree = tree
+        hint = ttk.Label(tab, foreground="#888")
+        self._reg(hint, "gui.covers.tick_hint")
+        hint.pack(anchor="w", padx=8)
+
+        where = ttk.LabelFrame(tab)
+        self._reg(where, "gui.covers.where")
+        where.pack(fill="x", padx=8, pady=4)
+        for i, target in enumerate(core.COVER_TARGETS):
+            rb = ttk.Radiobutton(where, variable=self.covers_where_var, value=target)
+            self._reg(rb, f"gui.covers.to_{target}")
+            rb.grid(row=i, column=0, sticky="w", padx=6)
+            explain = ttk.Label(where, foreground="#888")
+            self._reg(explain, f"gui.covers.to_{target}_help")
+            explain.grid(row=i, column=1, sticky="w", padx=6)
+        actions = ttk.Frame(tab)
+        actions.pack(fill="x", padx=8, pady=2)
+        b_apply = ttk.Button(actions, command=self.on_covers_apply)
+        self._reg(b_apply, "gui.btn.covers_apply")
+        b_apply.pack(side="left")
+        self.covers_stop_btn = ttk.Button(actions, command=self.on_stop, state="disabled")
+        self._reg(self.covers_stop_btn, "gui.btn.stop")
+        self.covers_stop_btn.pack(side="left", padx=6)
+        ttk.Label(tab, textvariable=self.status_var).pack(anchor="w", padx=8)
+        self._action_widgets += [b_check, b_apply]
+        self.covers_log = self._make_log(tab)
 
     def _build_transfer_tab(self, nb: ttk.Notebook) -> None:
         tab = ttk.Frame(nb)
@@ -346,17 +413,6 @@ class App:
         cb_rescan = ttk.Checkbutton(opts, variable=self.refresh_var)
         self._reg(cb_rescan, "gui.opt.rescan")
         cb_rescan.pack(side="left")
-
-        covers = ttk.Frame(tab)
-        covers.pack(fill="x", padx=8, pady=(4, 0))
-        for var, key, pad in (
-            (self.covers_var, "gui.opt.covers", 0),
-            (self.covers_player_var, "gui.opt.covers_player", 16),
-            (self.covers_existing_var, "gui.opt.covers_existing", 16),
-        ):
-            cb = ttk.Checkbutton(covers, variable=var)
-            self._reg(cb, key)
-            cb.pack(side="left", padx=(pad, 0))
 
         actions = ttk.Frame(tab)
         actions.pack(fill="x", padx=8, pady=8)
@@ -938,12 +994,15 @@ class App:
             messagebox.showerror(
                 self._T("gui.app_title"), self._T("gui.update.failed", err=d["err"], url=d["url"])
             )
+        elif tag == "covers_report":
+            self._show_cover_report(d["report"])
 
     def _set_busy(self, busy: bool) -> None:
         for w in self._action_widgets:
             with contextlib.suppress(tk.TclError):
                 w.configure(state="disabled" if busy else "normal")
         self.stop_btn.configure(state="normal" if busy else "disabled")
+        self.covers_stop_btn.configure(state="normal" if busy else "disabled")
         # The Fix button has its own enable rule: only when a check found pending fixes.
         self.fix_btn.configure(state="normal" if (not busy and self._has_fixes) else "disabled")
 
@@ -998,8 +1057,7 @@ class App:
                 self.host_var.get().strip(),
                 self.mac_var.get().strip(),
                 self._collect_maps(),
-                covers=self._covers_mode(),
-                covers_existing=self.covers_existing_var.get(),
+                covers_apply=self.covers_where_var.get(),
             )
             self._info("gui.msg.config_saved", path=CONFIG_PATH)
         except OSError as e:
@@ -1021,8 +1079,7 @@ class App:
                 host,
                 self.mac_var.get().strip(),
                 maps,
-                covers=self._covers_mode(),
-                covers_existing=self.covers_existing_var.get(),
+                covers_apply=self.covers_where_var.get(),
             )
 
     def _on_close(self) -> None:
@@ -1277,15 +1334,7 @@ class App:
             "include_unsupported": self.unsupported_var.get(),
             "refresh": self.refresh_var.get(),
             "new_only": self.new_only_var.get(),
-            "covers": self._covers_mode(),
-            "covers_existing": self.covers_existing_var.get(),
         }
-
-    def _covers_mode(self) -> str:
-        """'off', 'source' or 'player', from the three cover boxes (main thread only)."""
-        if not self.covers_var.get():
-            return "off"
-        return "player" if self.covers_player_var.get() else "source"
 
     def _scan_maps(self, lazy: core.LazySmb, opts: dict) -> tuple[list[dict], int]:
         """Analyse every mapped folder; returns (scans, number of maps whose folder is gone).
@@ -1300,14 +1349,6 @@ class App:
         )
         scans: list[dict] = []
         missing = 0
-        covers = core.make_cover_options(
-            cfg,
-            opts.get("covers", "off"),
-            opts.get("covers_existing", False),
-            dry_run=opts.get("dry_run", True),
-            on_event=self._cover_event,
-            should_cancel=self.stop_event.is_set,
-        )
         # The HAP lines first: keeping the player up to date is the point; copies follow.
         for m in sorted(maps, key=core.is_local_map):
             target = core.map_target(m)
@@ -1321,7 +1362,6 @@ class App:
                 new_only=new_only,
                 on_scan=self._log_scan,
                 on_progress=self._listing_progress(target),
-                covers=None if core.is_local_map(m) else covers,
             )
             if s is None:
                 problem = core.local_map_problem(m) if core.is_local_map(m) else None
@@ -1338,7 +1378,7 @@ class App:
         if not (self._need_host() and self._need_maps() and self._need_pysmb()):
             return
         self._persist()  # using the app remembers the setup — no manual save needed
-        opts = {**self._scan_options(), "dry_run": True}  # an analysis writes no cover
+        opts = self._scan_options()
 
         def job():
             lazy = core.LazySmb(opts["cfg"]["host"])
@@ -1363,7 +1403,7 @@ class App:
         if not (self._need_host() and self._need_maps() and self._need_pysmb()):
             return
         self._persist()  # using the app remembers the setup — no manual save needed
-        opts = {**self._scan_options(), "dry_run": False}
+        opts = self._scan_options()
         cfg = opts["cfg"]
 
         def job():
@@ -1475,6 +1515,163 @@ class App:
             )
         elif kind == "cancelled":
             self._emit("log", line="\n" + self._T("gui.log.cancelled", i=e["i"], total=e["total"]))
+
+    # ---------- covers ----------
+
+    def on_covers_check(self) -> None:
+        """Count the albums with a cover, look the others up, and list them to tick."""
+        if not (self._need_host() and self._need_maps() and self._need_pysmb()):
+            return
+        self._persist()
+        opts = self._scan_options()
+
+        def job():
+            lazy = core.LazySmb(opts["cfg"]["host"])
+            try:
+                report = core.audit_covers(
+                    opts["cfg"],
+                    lazy,
+                    opts["maps"],
+                    opts["refresh"],
+                    on_event=self._cover_audit_event,
+                    should_cancel=self.stop_event.is_set,
+                )
+            finally:
+                lazy.close()
+            self._emit("covers_report", report=report)
+            self._status_t("gui.status.ready")
+
+        self._run_async(job, self.covers_log)
+
+    def _cover_audit_event(self, kind: str, **d) -> None:
+        """Audit progress (worker thread): the status line; the lost connection once."""
+        if kind == "cover_check":
+            self._status_t("gui.status.covers_checking", i=d["i"], total=d["total"])
+        elif kind == "cover_lookup":
+            self._status_t("gui.status.covers_looking", i=d["i"], total=d["total"], rel=d["rel"])
+        elif kind == "covers_offline":
+            self._log_t("gui.log.covers_offline")
+
+    def _cover_result(self, a) -> str:
+        """The 'Cover found' column, in the current language."""
+        if a.status == "not_found" and a.detail == "no_art":
+            return self._T("gui.covers.r.no_art")
+        return self._T(f"gui.covers.r.{a.status}", found=a.found, ext=a.detail, detail=a.detail)
+
+    def _show_cover_report(self, report) -> None:
+        """Fill the checklist (main thread). Found albums are ticked, uncertain ones not."""
+        self._cover_report = report
+        tree = self.covers_tree
+        tree.delete(*tree.get_children())
+        self._cover_rows.clear()
+        self._cover_ticks.clear()
+        n = hap_covers.counts(report.albums, report.missing)
+        key = "gui.covers.summary" if n["missing"] else "gui.covers.summary_all"
+        self.covers_summary.configure(text=self._T(key, have=n["have"], missing=n["missing"]))
+        for a in report.missing:
+            artist, album = a.artist, a.album
+            iid = tree.insert("", "end", values=("", a.rel, artist, album, self._cover_result(a)))
+            self._cover_rows[iid] = a
+            self._cover_ticks[iid] = a.ticked_by_default
+            self._draw_tick(iid)
+
+    def _draw_tick(self, iid: str) -> None:
+        a = self._cover_rows[iid]
+        mark = ("☑" if self._cover_ticks[iid] else "☐") if a.applicable else "–"
+        self.covers_tree.set(iid, "tick", mark)
+
+    def _toggle_cover(self, iid: str) -> None:
+        if iid in self._cover_rows and self._cover_rows[iid].applicable:
+            self._cover_ticks[iid] = not self._cover_ticks[iid]
+            self._draw_tick(iid)
+
+    def _on_cover_click(self, event) -> None:
+        tree = self.covers_tree
+        if (
+            tree.identify_region(event.x, event.y) == "cell"
+            and tree.identify_column(event.x) == "#1"
+        ):
+            self._toggle_cover(tree.identify_row(event.y))
+
+    def _sort_covers(self, col: str) -> None:
+        """Sort the checklist by a column; a second click on it reverses the order."""
+        last, reverse = self._cover_sort
+        reverse = not reverse if last == col else False
+        self._cover_sort = (col, reverse)
+        tree = self.covers_tree
+
+        def key(iid: str):
+            if col == "tick":
+                return (not self._cover_ticks.get(iid, False), tree.set(iid, "folder").lower())
+            return (tree.set(iid, col).lower(),)
+
+        for i, iid in enumerate(sorted(tree.get_children(), key=key, reverse=reverse)):
+            tree.move(iid, "", i)
+
+    def on_covers_apply(self) -> None:
+        report = self._cover_report
+        if report is None:
+            self._warn("gui.covers.check_first")
+            return
+        chosen = [self._cover_rows[i] for i, on in self._cover_ticks.items() if on]
+        if not chosen:
+            self._warn("gui.covers.nothing_ticked")
+            return
+        where = self.covers_where_var.get()
+        if where not in core.COVER_TARGETS:
+            where = "player"
+        if where != "files" and not self._need_pysmb():
+            return
+        label = self._T(f"gui.covers.to_{where}")
+        if not messagebox.askyesno(
+            self._T("gui.app_title"), self._T("gui.covers.confirm", n=len(chosen), where=label)
+        ):
+            return
+        self._persist()
+        cfg = self._cfg()
+
+        def job():
+            lazy = core.LazySmb(cfg["host"])
+            try:
+                r = core.apply_covers(
+                    cfg,
+                    lazy,
+                    report,
+                    chosen,
+                    where,
+                    on_event=self._cover_apply_event,
+                    should_cancel=self.stop_event.is_set,
+                )
+            finally:
+                lazy.close()
+            self._emit(
+                "log",
+                line="\n"
+                + self._T("gui.log.covers_done", albums=r.albums, files=r.files, failed=r.failed),
+            )
+            if r.backup:
+                self._log_t("gui.log.covers_backup", path=r.backup)
+            if where == "files":
+                self._log_t("gui.log.covers_next_sync")
+            self._status_t("gui.status.ready")
+
+        self._run_async(job, self.covers_log)
+
+    def _cover_apply_event(self, kind: str, **d) -> None:
+        """Apply progress (worker thread)."""
+        if kind == "cover_album":
+            a = d["album"]
+            line = self._T("gui.covers.album_line", i=d["i"], total=d["total"], rel=a.rel)
+            self._emit("status", text=line)
+            self._emit("log", line=line + f"  ({a.found})")
+        elif kind == "cover_file_failed":
+            self._log_t("gui.log.cover_file_failed", rel=d["rel"], error=d["error"])
+        elif kind == "cover_not_local":
+            self._log_t("gui.log.cover_not_local")
+        elif kind == "cover_album_failed":
+            self._log_t("gui.log.cover_album_failed", error=d["error"])
+        elif kind == "cancelled":
+            self._log_t("gui.log.cancelled", i=d["i"], total=d["total"])
 
     def on_validate(self) -> None:
         folder = self.validate_dir.get().strip()
@@ -1589,7 +1786,6 @@ class App:
             if len(new) > cap:
                 self._emit("log", line="      " + self._T("gui.log.more_in_file", n=len(new) - cap))
         self._log_orphans(s)
-        self._log_covers(s)
 
         # Always dump the COMPLETE plan to a file so nothing is ever hidden behind a cap.
         try:
@@ -1617,49 +1813,6 @@ class App:
             self._emit("log", line=f"      - {d.rel}  ({human_size(d.size)})")
         if len(orphans) > cap:
             self._emit("log", line="      " + self._T("gui.log.more_in_file", n=len(orphans) - cap))
-
-    def _cover_event(self, kind: str, **d) -> None:
-        """Progress of the cover step (worker thread): the album in the status line, each
-        outcome in the log as it comes, the lost connection once."""
-        if kind == "cover_lookup":
-            self._status_t("gui.status.covers", i=d["i"], total=d["total"], rel=d["rel"])
-            if d["i"] == 1:
-                self._emit("log", line="  " + self._T("gui.log.covers_start", n=d["total"]))
-        elif kind == "covers_offline":
-            self._emit("log", line="  " + self._T("gui.log.covers_offline"))
-        elif kind == "cover_result":
-            line = self._cover_line(d["result"])
-            if line:
-                self._emit("log", line="      " + line)
-
-    def _cover_line(self, r) -> str:
-        """One translated line for a cover result ('' for the offline ones: said once)."""
-        if r.status == "offline":
-            return ""
-        key = {
-            "added": "gui.cover.added_source" if r.in_source else "gui.cover.added_player",
-            "would_add": "gui.cover.would_source" if r.in_source else "gui.cover.would_player",
-            "uncertain": "gui.cover.uncertain_close" if r.detail else "gui.cover.uncertain_many",
-        }.get(r.status, f"gui.cover.{r.status}")
-        return self._T(
-            key, rel=r.rel, found=r.detail, artist=r.artist, album=r.album, detail=r.detail
-        )
-
-    def _log_covers(self, s: dict) -> None:
-        results = s.get("covers")
-        if not results:
-            return
-        n = hap_covers.summary(results)
-        self._emit(
-            "log",
-            line="\n  "
-            + self._T(
-                "gui.log.covers_summary",
-                added=n["added"] + n["would_add"],
-                skipped=n["skipped"],
-                uncertain=n["uncertain"],
-            ),
-        )
 
     def _log_section(self, title: str, items: list, marker: str = "-", limit: int = 25) -> None:
         if not items:
