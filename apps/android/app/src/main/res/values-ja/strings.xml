@@ -22,7 +22,6 @@
     <string name="library_reading_artists">アーティスト: %1$d</string>
     <string name="library_reading_playlists">プレイリスト…</string>
     <string name="library_busy">プレーヤーは時間のかかるライブラリ要求を処理中です</string>
-    <string name="library_error">ライブラリを読み込めません: %1$s</string>
     <string name="library_empty">まだ何もありません。</string>
     <string name="library_not_read">ライブラリはまだ読み込まれていません。</string>
     <string name="library_read_now">今すぐ読み込む</string>
@@ -167,7 +166,6 @@
     <string name="cancel">キャンセル</string>
     <string name="retry">再試行</string>
     <string name="delete">削除</string>
-    <string name="error_action">操作に失敗しました: %1$s</string>
     <string name="notif_channel">再生中</string>
     <string name="notif_channel_desc">HAPプレーヤーの操作</string>
     <plurals name="n_tracks">
@@ -176,4 +174,15 @@
     <plurals name="n_albums">
         <item quantity="other">%dアルバム</item>
     </plurals>
+    <!-- Errors: one plain sentence each; the technical detail goes under "Details". -->
+    <string name="error_timeout">プレーヤーが応答しません。電源が入っていて、同じWi-Fiにつながっているか確認してください。</string>
+    <string name="error_refused">プレーヤーの準備がまだできていません。電源を入れたばかりなら、1分ほど待ってからもう一度お試しください。</string>
+    <string name="error_no_wifi">このスマートフォンはWi-Fiにつながっていません。プレーヤーと同じネットワークに接続してください。</string>
+    <string name="error_local_network">アプリにプレーヤーへのアクセスが許可されていません。設定でローカルネットワーク上のデバイスへのアクセスを許可してください。</string>
+    <string name="error_busy">プレーヤーが処理中です。少し待ってからもう一度お試しください。</string>
+    <string name="error_stale_playlist">プレーヤー上でプレイリストが変わりました。もう一度開いてください。</string>
+    <string name="error_not_found">プレーヤーにこの項目はもうありません。削除された可能性があります。</string>
+    <string name="error_unknown">プレーヤーとの通信で問題が起きました。もう一度お試しください。</string>
+    <string name="error_details">詳細</string>
+    <string name="error_hide_details">詳細を隠す</string>
 </resources>

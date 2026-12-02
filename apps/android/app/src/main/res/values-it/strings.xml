@@ -22,7 +22,6 @@
     <string name="library_reading_artists">Artisti: %1$d</string>
     <string name="library_reading_playlists">Playlist…</string>
     <string name="library_busy">Il lettore è occupato con una richiesta lenta della libreria</string>
-    <string name="library_error">Impossibile leggere la libreria: %1$s</string>
     <string name="library_empty">Ancora niente qui.</string>
     <string name="library_not_read">La libreria non è ancora stata letta.</string>
     <string name="library_read_now">Leggila ora</string>
@@ -167,7 +166,6 @@
     <string name="cancel">Annulla</string>
     <string name="retry">Riprova</string>
     <string name="delete">Elimina</string>
-    <string name="error_action">Azione non riuscita: %1$s</string>
     <string name="notif_channel">In riproduzione</string>
     <string name="notif_channel_desc">Controlli del lettore HAP</string>
     <plurals name="n_tracks">
@@ -180,4 +178,15 @@
         <item quantity="many">%d album</item>
         <item quantity="other">%d album</item>
     </plurals>
+    <!-- Errors: one plain sentence each; the technical detail goes under "Details". -->
+    <string name="error_timeout">Il lettore non risponde. Controlla che sia acceso e sulla stessa rete Wi-Fi.</string>
+    <string name="error_refused">Il lettore non è ancora pronto. Se l\'hai appena acceso, attendi un minuto e riprova.</string>
+    <string name="error_no_wifi">Questo telefono non è connesso al Wi-Fi. Collegati alla rete del lettore.</string>
+    <string name="error_local_network">L\'app non ha il permesso di raggiungere il lettore. Consenti i dispositivi della rete locale nelle Impostazioni.</string>
+    <string name="error_busy">Il lettore è occupato. Riprova tra un attimo.</string>
+    <string name="error_stale_playlist">La playlist è cambiata sul lettore. Riaprila.</string>
+    <string name="error_not_found">Il lettore non ha più questo elemento. Forse è stato rimosso.</string>
+    <string name="error_unknown">Qualcosa non ha funzionato con il lettore. Riprova.</string>
+    <string name="error_details">Dettagli</string>
+    <string name="error_hide_details">Nascondi dettagli</string>
 </resources>

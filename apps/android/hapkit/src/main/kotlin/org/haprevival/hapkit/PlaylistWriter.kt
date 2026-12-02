@@ -151,7 +151,7 @@ class PlaylistWriter(
         while (clock() < deadline) {
             sleep(pollMs)
             try {
-                library.playlist(playlistId) ?: throw HapPlaylistException("no playlist $playlistId on the player")
+                library.playlist(playlistId) ?: throw HapPlaylistException("no playlist $playlistId on the player", kind = HapErrorKind.NOT_FOUND)
                 return
             } catch (e: HapPlaylistException) {
                 throw e
@@ -159,11 +159,11 @@ class PlaylistWriter(
                 // still restarting
             }
         }
-        throw HapPlaylistException("the player did not come back within ${comebackMs / 1000} s")
+        throw HapPlaylistException("the player did not come back within ${comebackMs / 1000} s", kind = HapErrorKind.TIMEOUT)
     }
 
     private suspend fun currentVersion(playlistId: Long): Int =
-        library.playlist(playlistId)?.version ?: throw HapPlaylistException("no playlist $playlistId on the player")
+        library.playlist(playlistId)?.version ?: throw HapPlaylistException("no playlist $playlistId on the player", kind = HapErrorKind.NOT_FOUND)
 
     private suspend fun trackIdsOf(playlistId: Long): List<Long> =
         library.playlistTracks(playlistId, priority = Priority.CONTROL).items.map { it.id }

@@ -103,7 +103,7 @@ class HapLibrary(
                 }
             }
         }
-        if (reply.status != 200) throw HapLibraryException("HTTP ${reply.status} on $target")
+        if (reply.status != 200) throw HapLibraryException("HTTP ${reply.status} on $target", status = reply.status)
         val data = try {
             parseJson(reply.text) as? JsonObject
         } catch (e: IllegalArgumentException) {

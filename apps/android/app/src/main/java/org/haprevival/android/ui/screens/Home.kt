@@ -56,6 +56,7 @@ import org.haprevival.android.ui.components.SectionHeader
 import org.haprevival.android.ui.components.Shelf
 import org.haprevival.android.ui.components.TrackCard
 import org.haprevival.android.ui.components.coverUrl
+import org.haprevival.android.ui.components.ErrorText
 import org.haprevival.android.ui.components.pressable
 import org.haprevival.android.ui.theme.Hap
 import org.haprevival.hapkit.Album
@@ -127,7 +128,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp, onTab: (Tab) -> Unit)
             }
             if (progress == null && catalog == null && error != null) {
                 Column(Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(Hap.SurfaceHigh).padding(16.dp)) {
-                    Text(stringResource(R.string.library_error, error.orEmpty()), style = MaterialTheme.typography.bodyMedium)
+                    error?.let { ErrorText(it, color = MaterialTheme.colorScheme.onSurface) }
                     Text(
                         stringResource(R.string.retry), color = Hap.Gold, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(top = 8.dp).pressable({ app.library.refreshCatalog() }),

@@ -23,7 +23,6 @@
     <string name="library_reading_artists">Artists: %1$d</string>
     <string name="library_reading_playlists">Playlists…</string>
     <string name="library_busy">The player is busy with a slow library request</string>
-    <string name="library_error">Could not read the library: %1$s</string>
     <string name="library_empty">Nothing here yet.</string>
     <string name="library_not_read">The library has not been read yet.</string>
     <string name="library_read_now">Read it now</string>
@@ -168,7 +167,6 @@
     <string name="cancel">Cancel</string>
     <string name="retry">Retry</string>
     <string name="delete">Delete</string>
-    <string name="error_action">Action failed: %1$s</string>
     <string name="notif_channel">Now playing</string>
     <string name="notif_channel_desc">Controls for the HAP player</string>
     <plurals name="n_tracks">
@@ -179,4 +177,15 @@
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <!-- Errors: one plain sentence each; the technical detail goes under "Details". -->
+    <string name="error_timeout">The player isn\'t answering. Check it\'s switched on and on the same Wi-Fi.</string>
+    <string name="error_refused">The player isn\'t ready yet. If you just switched it on, wait a minute and try again.</string>
+    <string name="error_no_wifi">This phone isn\'t on Wi-Fi. Join the network the player is on.</string>
+    <string name="error_local_network">The app isn\'t allowed to reach your player. Allow devices on your local network in Settings.</string>
+    <string name="error_busy">The player is busy. Try again in a moment.</string>
+    <string name="error_stale_playlist">The playlist changed on the player. Open it again.</string>
+    <string name="error_not_found">The player no longer has this. It may have been removed.</string>
+    <string name="error_unknown">Something went wrong with the player. Try again.</string>
+    <string name="error_details">Details</string>
+    <string name="error_hide_details">Hide details</string>
 </resources>

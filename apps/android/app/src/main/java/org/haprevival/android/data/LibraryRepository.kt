@@ -16,6 +16,7 @@ import org.haprevival.hapkit.Album
 import org.haprevival.hapkit.Artist
 import org.haprevival.hapkit.Catalog
 import org.haprevival.hapkit.HapException
+import org.haprevival.hapkit.HapNotConnectedException
 import org.haprevival.hapkit.HapPlaylistChangedException
 import org.haprevival.hapkit.Playlist
 import org.haprevival.hapkit.Priority
@@ -64,8 +65,8 @@ class LibraryRepository(
     private val _progress = MutableStateFlow<CatalogProgress?>(null)
     val progress: StateFlow<CatalogProgress?> = _progress.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    private val _error = MutableStateFlow<PlainError?>(null)
+    val error: StateFlow<PlainError?> = _error.asStateFlow()
 
     private val _home = MutableStateFlow(HomeData())
     val home: StateFlow<HomeData> = _home.asStateFlow()
@@ -152,7 +153,7 @@ class LibraryRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HapException) {
-                _error.value = e.message
+                _error.value = PlainErrors.of(context, e)
             } finally {
                 _progress.value = null
             }
@@ -177,7 +178,7 @@ class LibraryRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HapException) {
-                _error.value = e.message
+                _error.value = PlainErrors.of(context, e)
             } finally {
                 _progress.value = null
             }
@@ -246,7 +247,7 @@ class LibraryRepository(
         shortCache.keys.removeAll { it.startsWith(prefix) }
     }
 
-    private fun need() = session.hap ?: throw HapException(context.getString(R.string.connection_lost))
+    private fun need() = session.hap ?: throw HapNotConnectedException()
 
     suspend fun albumTracks(albumId: Long): List<Track> = cached("album:$albumId") {
         need().library.albumTracks(albumId).items.also { remember(it) }
@@ -292,7 +293,7 @@ class LibraryRepository(
             session.message(R.string.playlist_created, name.trim())
             p
         } catch (e: HapException) {
-            session.message(R.string.error_action, e.message.orEmpty())
+            session.failed(e)
             null
         }
     }
@@ -317,7 +318,7 @@ class LibraryRepository(
                 throw e
             } catch (e: HapException) {
                 afterWrite(playlist.id) { it }
-                session.message(R.string.error_action, e.message.orEmpty())
+                session.failed(e)
             } finally {
                 _playlistJob.value = null
             }
@@ -383,7 +384,7 @@ class LibraryRepository(
             session.message(R.string.playlist_deleted)
             true
         } catch (e: HapException) {
-            session.message(R.string.error_action, e.message.orEmpty())
+            session.failed(e)
             false
         }
     }

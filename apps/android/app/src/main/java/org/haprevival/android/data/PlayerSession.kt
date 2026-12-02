@@ -36,7 +36,7 @@ sealed interface Connection {
     data object None : Connection
     data class Connecting(val host: String) : Connection
     data class Connected(val host: String, val info: SystemInfo) : Connection
-    data class Unreachable(val host: String, val info: SystemInfo?, val error: String) : Connection
+    data class Unreachable(val host: String, val info: SystemInfo?, val error: PlainError?) : Connection
 }
 
 /** A now-playing reading and when it was taken, so the position can run on between polls. */
@@ -110,6 +110,11 @@ class PlayerSession(
         _messages.tryEmit(UiMessage(res, args.toList()))
     }
 
+    /** Say in one plain sentence that [error] happened; the details go to the log. */
+    fun failed(error: Throwable) {
+        message(PlainErrors.of(context, error).res)
+    }
+
     // ------------------------------------------------------------------ connection
 
     fun restore() {
@@ -132,31 +137,32 @@ class PlayerSession(
      * Runs in the app's scope, not the caller's: the screen that asks is replaced as soon
      * as the state turns to "connecting", and must not take the connection down with it.
      */
-    suspend fun connectNow(host: String, port: Int = HapEndpoint.API_PORT): String? =
+    suspend fun connectNow(host: String, port: Int = HapEndpoint.API_PORT): PlainError? =
         scope.async { doConnect(host, port) }.await()
 
-    private suspend fun doConnect(host: String, port: Int): String? {
-        if (!HapEndpoint.isLocalHost(host)) return context.getString(R.string.connect_not_local)
+    private suspend fun doConnect(host: String, port: Int): PlainError? {
+        if (!HapEndpoint.isLocalHost(host)) return PlainError(R.string.connect_not_local)
         _connection.value = Connection.Connecting(host)
         val candidate = hapFor(host, port)
         return try {
             val info = candidate.identify()
             if (!Hap.looksLikeHap(info)) {
                 _connection.value = Connection.None
-                return context.getString(R.string.connect_failed, host)
+                return PlainError(R.string.connect_failed, args = listOf(host))
             }
             attach(candidate, info)
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: HapException) {
-            _connection.value = if (prefs.host == host) Connection.Unreachable(host, null, e.message.orEmpty()) else Connection.None
+            val why = PlainErrors.of(context, e)
+            _connection.value = if (prefs.host == host) Connection.Unreachable(host, null, why) else Connection.None
             if (prefs.host == host) {
                 hap = candidate
                 watchGate(candidate)
                 startPolling()
             }
-            context.getString(R.string.connect_failed, host)
+            why
         }
     }
 
@@ -264,7 +270,7 @@ class PlayerSession(
             if (failures >= 2) {
                 val info = (_connection.value as? Connection.Connected)?.info
                     ?: (_connection.value as? Connection.Unreachable)?.info
-                _connection.value = Connection.Unreachable(h.endpoint.host, info, e.message.orEmpty())
+                _connection.value = Connection.Unreachable(h.endpoint.host, info, PlainErrors.of(context, e))
             }
         }
     }
@@ -280,7 +286,7 @@ class PlayerSession(
         } catch (e: CancellationException) {
             throw e
         } catch (e: HapException) {
-            message(R.string.error_action, e.message.orEmpty())
+            failed(e)
             pokeSoon()
         }
     }

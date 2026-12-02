@@ -22,7 +22,6 @@
     <string name="library_reading_artists">Artistes : %1$d</string>
     <string name="library_reading_playlists">Playlists…</string>
     <string name="library_busy">La platine traite une lecture lente de la bibliothèque</string>
-    <string name="library_error">Impossible de lire la bibliothèque : %1$s</string>
     <string name="library_empty">Rien ici pour l\'instant.</string>
     <string name="library_not_read">La bibliothèque n\'a pas encore été lue.</string>
     <string name="library_read_now">La lire maintenant</string>
@@ -167,7 +166,6 @@
     <string name="cancel">Annuler</string>
     <string name="retry">Réessayer</string>
     <string name="delete">Supprimer</string>
-    <string name="error_action">Échec de l\'action : %1$s</string>
     <string name="notif_channel">Lecture en cours</string>
     <string name="notif_channel_desc">Commandes du lecteur HAP</string>
     <plurals name="n_tracks">
@@ -180,4 +178,15 @@
         <item quantity="many">%d albums</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <!-- Errors: one plain sentence each; the technical detail goes under "Details". -->
+    <string name="error_timeout">Le lecteur ne répond pas. Vérifiez qu\'il est allumé et sur le même Wi-Fi.</string>
+    <string name="error_refused">Le lecteur n\'est pas encore prêt. S\'il vient d\'être allumé, attendez une minute et réessayez.</string>
+    <string name="error_no_wifi">Ce téléphone n\'est pas en Wi-Fi. Rejoignez le réseau du lecteur.</string>
+    <string name="error_local_network">L\'appli n\'a pas le droit de joindre le lecteur. Autorisez les appareils du réseau local dans les Réglages.</string>
+    <string name="error_busy">Le lecteur est occupé. Réessayez dans un instant.</string>
+    <string name="error_stale_playlist">La playlist a changé sur le lecteur. Rouvrez-la.</string>
+    <string name="error_not_found">Le lecteur n\'a plus cet élément. Il a peut-être été supprimé.</string>
+    <string name="error_unknown">Un problème est survenu avec le lecteur. Réessayez.</string>
+    <string name="error_details">Détails</string>
+    <string name="error_hide_details">Masquer les détails</string>
 </resources>

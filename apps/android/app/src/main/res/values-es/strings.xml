@@ -22,7 +22,6 @@
     <string name="library_reading_artists">Artistas: %1$d</string>
     <string name="library_reading_playlists">Listas…</string>
     <string name="library_busy">El reproductor atiende una consulta lenta de la biblioteca</string>
-    <string name="library_error">No se pudo leer la biblioteca: %1$s</string>
     <string name="library_empty">Aún no hay nada aquí.</string>
     <string name="library_not_read">La biblioteca aún no se ha leído.</string>
     <string name="library_read_now">Leerla ahora</string>
@@ -167,7 +166,6 @@
     <string name="cancel">Cancelar</string>
     <string name="retry">Reintentar</string>
     <string name="delete">Eliminar</string>
-    <string name="error_action">Acción fallida: %1$s</string>
     <string name="notif_channel">Reproduciendo ahora</string>
     <string name="notif_channel_desc">Controles del reproductor HAP</string>
     <plurals name="n_tracks">
@@ -180,4 +178,15 @@
         <item quantity="many">%d álbumes</item>
         <item quantity="other">%d álbumes</item>
     </plurals>
+    <!-- Errors: one plain sentence each; the technical detail goes under "Details". -->
+    <string name="error_timeout">El reproductor no responde. Comprueba que está encendido y en la misma red Wi-Fi.</string>
+    <string name="error_refused">El reproductor aún no está listo. Si acabas de encenderlo, espera un minuto y vuelve a intentarlo.</string>
+    <string name="error_no_wifi">Este teléfono no está conectado a Wi-Fi. Únete a la red del reproductor.</string>
+    <string name="error_local_network">La app no tiene permiso para llegar al reproductor. Permite los dispositivos de la red local en Ajustes.</string>
+    <string name="error_busy">El reproductor está ocupado. Inténtalo de nuevo en un momento.</string>
+    <string name="error_stale_playlist">La lista cambió en el reproductor. Ábrela de nuevo.</string>
+    <string name="error_not_found">El reproductor ya no tiene esto. Puede que se haya eliminado.</string>
+    <string name="error_unknown">Algo salió mal con el reproductor. Inténtalo de nuevo.</string>
+    <string name="error_details">Detalles</string>
+    <string name="error_hide_details">Ocultar detalles</string>
 </resources>

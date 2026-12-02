@@ -105,7 +105,7 @@ class HapClient(
             parseJson(reply.text) as? JsonObject
         } catch (e: IllegalArgumentException) {
             null
-        } ?: throw HapTransportException("HTTP ${reply.status}, non-JSON answer from $url: ${reply.text.take(200)}")
+        } ?: throw HapTransportException("HTTP ${reply.status}, non-JSON answer from $url: ${reply.text.take(200)}", status = reply.status)
 
         body["error"]?.let { err ->
             if (err is JsonArray && err.size >= 2) {
@@ -114,7 +114,7 @@ class HapClient(
             }
             if (err !is kotlinx.serialization.json.JsonNull) throw HapMethodException(-1, err.toString(), method, version)
         }
-        if (reply.status != 200) throw HapTransportException("HTTP ${reply.status} on $url")
+        if (reply.status != 200) throw HapTransportException("HTTP ${reply.status} on $url", status = reply.status)
         val result = body["result"] ?: return JsonArray(emptyList())
         return if (result is JsonArray && result.size == 1) result[0] else result
     }

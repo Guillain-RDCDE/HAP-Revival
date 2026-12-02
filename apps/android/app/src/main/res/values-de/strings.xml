@@ -22,7 +22,6 @@
     <string name="library_reading_artists">Künstler: %1$d</string>
     <string name="library_reading_playlists">Playlists…</string>
     <string name="library_busy">Der Player bearbeitet eine langsame Mediathek-Anfrage</string>
-    <string name="library_error">Mediathek nicht lesbar: %1$s</string>
     <string name="library_empty">Hier ist noch nichts.</string>
     <string name="library_not_read">Die Mediathek wurde noch nicht gelesen.</string>
     <string name="library_read_now">Jetzt lesen</string>
@@ -167,7 +166,6 @@
     <string name="cancel">Abbrechen</string>
     <string name="retry">Erneut versuchen</string>
     <string name="delete">Löschen</string>
-    <string name="error_action">Aktion fehlgeschlagen: %1$s</string>
     <string name="notif_channel">Aktuelle Wiedergabe</string>
     <string name="notif_channel_desc">Steuerung des HAP-Players</string>
     <plurals name="n_tracks">
@@ -178,4 +176,15 @@
         <item quantity="one">%d Album</item>
         <item quantity="other">%d Alben</item>
     </plurals>
+    <!-- Errors: one plain sentence each; the technical detail goes under "Details". -->
+    <string name="error_timeout">Der Player antwortet nicht. Prüfen Sie, ob er eingeschaltet und im selben WLAN ist.</string>
+    <string name="error_refused">Der Player ist noch nicht bereit. Wenn Sie ihn gerade eingeschaltet haben, warten Sie eine Minute und versuchen Sie es erneut.</string>
+    <string name="error_no_wifi">Dieses Telefon ist nicht im WLAN. Verbinden Sie es mit dem Netz des Players.</string>
+    <string name="error_local_network">Die App darf den Player nicht erreichen. Erlauben Sie Geräte im lokalen Netzwerk in den Einstellungen.</string>
+    <string name="error_busy">Der Player ist beschäftigt. Versuchen Sie es gleich noch einmal.</string>
+    <string name="error_stale_playlist">Die Playlist wurde auf dem Player geändert. Öffnen Sie sie erneut.</string>
+    <string name="error_not_found">Der Player hat diesen Eintrag nicht mehr. Er wurde vielleicht entfernt.</string>
+    <string name="error_unknown">Mit dem Player ist etwas schiefgegangen. Versuchen Sie es erneut.</string>
+    <string name="error_details">Details</string>
+    <string name="error_hide_details">Details ausblenden</string>
 </resources>

@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -90,6 +91,9 @@ import org.haprevival.android.ui.components.TrackRow
 import org.haprevival.android.ui.components.coverUrl
 import org.haprevival.android.ui.components.formatLength
 import org.haprevival.android.ui.components.playlistDisplayName
+import org.haprevival.android.data.PlainError
+import org.haprevival.android.data.PlainErrors
+import org.haprevival.android.ui.components.ErrorText
 import org.haprevival.android.ui.components.pressable
 import org.haprevival.android.ui.components.rememberCoverColor
 import org.haprevival.android.ui.theme.Hap
@@ -101,20 +105,21 @@ import org.haprevival.hapkit.Track
 /** Loading, failed, or loaded. */
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
-    data class Failed(val message: String) : Load<Nothing>
+    data class Failed(val error: PlainError) : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
 }
 
 @Composable
 fun <T> load(vararg keys: Any?, block: suspend () -> T): Load<T> {
     var attempt by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
     val state by produceState<Load<T>>(Load.Loading, *keys, attempt) {
         value = try {
             Load.Ready(block())
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Load.Failed(e.message ?: e.javaClass.simpleName)
+            Load.Failed(PlainErrors.of(context, e))
         }
     }
     return state
@@ -186,8 +191,8 @@ private fun LoadingRow() {
 }
 
 @Composable
-private fun FailedRow(message: String) {
-    Text(stringResource(R.string.library_error, message), style = MaterialTheme.typography.bodyMedium, color = Hap.Muted, modifier = Modifier.padding(24.dp))
+private fun FailedRow(error: PlainError) {
+    ErrorText(error, modifier = Modifier.padding(24.dp))
 }
 
 fun LazyListScope.trackItems(
@@ -202,7 +207,7 @@ fun LazyListScope.trackItems(
 ) {
     when (state) {
         Load.Loading -> item { LoadingRow() }
-        is Load.Failed -> item { FailedRow(state.message) }
+        is Load.Failed -> item { FailedRow(state.error) }
         is Load.Ready -> {
             if (state.value.isEmpty()) {
                 item { Text(stringResource(R.string.library_empty), color = Hap.Muted, modifier = Modifier.padding(24.dp)) }
@@ -306,7 +311,7 @@ fun ArtistScreen(dest: Dest.Artist, bottomPadding: Dp) {
     }) {
         when (albums) {
             Load.Loading -> item { LoadingRow() }
-            is Load.Failed -> item { FailedRow(albums.message) }
+            is Load.Failed -> item { FailedRow(albums.error) }
             is Load.Ready -> {
                 list.sortedByDescending { it.year }.chunked(2).forEach { pair ->
                     item(key = pair.joinToString { it.id.toString() }) {
@@ -381,7 +386,7 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
         }
     }) {
         if (editable && loaded != null) {
-            if (tracks is Load.Failed) item { FailedRow(tracks.message) }
+            if (tracks is Load.Failed) item { FailedRow(tracks.error) }
             editableTrackItems(
                 edits, busy = job != null, currentId = snap.np.trackId, playing = snap.np.isPlaying,
                 onPlay = { actions.playList(edits.tracks, it) }, onMore = actions::trackMenu,

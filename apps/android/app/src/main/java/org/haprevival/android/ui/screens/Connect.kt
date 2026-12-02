@@ -68,6 +68,8 @@ import kotlinx.coroutines.launch
 import org.haprevival.android.HapApp
 import org.haprevival.android.R
 import org.haprevival.android.data.FoundPlayer
+import org.haprevival.android.data.PlainError
+import org.haprevival.android.ui.components.ErrorText
 import org.haprevival.android.ui.components.pressable
 import org.haprevival.android.ui.theme.Hap
 
@@ -80,7 +82,7 @@ fun ConnectScreen(onDone: () -> Unit, onBack: (() -> Unit)?) {
     var searching by remember { mutableStateOf(true) }
     var round by remember { mutableIntStateOf(0) }
     var address by remember { mutableStateOf(app.prefs.host.orEmpty()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<PlainError?>(null) }
     var connecting by remember { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
 
@@ -175,7 +177,7 @@ fun ConnectScreen(onDone: () -> Unit, onBack: (() -> Unit)?) {
                 }
             }
             error?.let {
-                Text(it, color = Hap.Danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                ErrorText(it, color = Hap.Danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             Spacer(Modifier.height(40.dp))
         }
