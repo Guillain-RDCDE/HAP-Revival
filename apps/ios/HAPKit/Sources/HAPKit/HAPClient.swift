@@ -73,9 +73,20 @@ public struct HAPClient: Sendable {
         VolumeInfo(json: try await connection.rpc("audio", "getVolumeInformation", version: "1.1"))
     }
 
+    /// An absolute level (an S1: 0…74), as Sony's app sends it for an S1.
     public func setVolume(_ volume: Int) async throws {
         try await connection.rpc(
-            "audio", "setAudioVolume", version: "1.0", params: [["volume": .string(String(volume))]],
+            "audio", "setAudioVolume", version: "1.0", params: [["target": "", "volume": .string(String(volume))]],
+            priority: .interactive, isWrite: true)
+    }
+
+    /// One step up or down, as Sony's app sends it for a Z1ES ("+1" / "-1",
+    /// `CommonControl.createMsgForSetAudioVolume`, model type 2). The Z1ES has
+    /// no volume stage of its own and reports no level (-1): the step goes to
+    /// the amplifier through the player's Amp Control (docs/17-amp-control.md).
+    public func stepVolume(up: Bool) async throws {
+        try await connection.rpc(
+            "audio", "setAudioVolume", version: "1.0", params: [["target": "", "volume": .string(up ? "+1" : "-1")]],
             priority: .interactive, isWrite: true)
     }
 

@@ -201,3 +201,35 @@ struct ArtworkTests {
         #expect(await connection.gate.sent[.prefetch] == 5)
     }
 }
+
+@Suite("Volume, as Sony's app sends it")
+struct VolumeTests {
+    @Test func aZ1ESGetsRelativeStepsAndAToggle() async throws {
+        let (connection, stub) = makeConnection(writePause: .zero)
+        let client = HAPClient(connection: connection)
+        let info = try await client.volumeInfo()
+        #expect(info.isStepOnly)  // volume -1: no level of its own
+        try await client.stepVolume(up: true)
+        try await client.stepVolume(up: false)
+        try await client.toggleMute()
+        let sent = stub.seen.filter { $0.rpcMethod.hasPrefix("setAudio") }
+        #expect(sent.map(\.rpcMethod) == ["setAudioVolume", "setAudioVolume", "setAudioMute"])
+        #expect(sent[0].body?["params"][0]["volume"].string == "+1")
+        #expect(sent[0].body?["params"][0]["target"].string == "")
+        #expect(sent[0].body?["version"].string == "1.0")
+        #expect(sent[1].body?["params"][0]["volume"].string == "-1")
+        #expect(sent[2].body?["params"][0]["mute"].string == "toggle")
+        #expect(sent[2].body?["version"].string == "1.1")
+        #expect(sent.allSatisfy { $0.url.path == "/sony/audio" })
+    }
+
+    @Test func anS1GetsAnAbsoluteLevel() async throws {
+        let (connection, stub) = makeConnection(model: "s1", writePause: .zero)
+        let client = HAPClient(connection: connection)
+        let info = try await client.volumeInfo()
+        #expect(info.isAdjustable)
+        try await client.setVolume(info.volume + info.step)
+        let sent = try #require(stub.seen.last)
+        #expect(sent.body?["params"][0]["volume"].string == String(info.volume + info.step))
+    }
+}

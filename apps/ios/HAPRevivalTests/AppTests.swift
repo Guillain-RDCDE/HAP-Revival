@@ -84,6 +84,23 @@ struct AppTests {
         #expect(PlayerStore.realState(radio, previous: .init(np: radio, raw: .playing, at: t0), power: "active", now: t0.addingTimeInterval(30)).state == .playing)
     }
 
+    @Test func listsGroupByAlbumInTheirOwnOrder() {
+        let tracks = [
+            Track(id: 1, name: "a", artistName: "X", albumID: 20, albumName: "Twenty"),
+            Track(id: 2, name: "b", artistName: "Y", albumID: 10, albumName: "Ten"),
+            Track(id: 3, name: "c", artistName: "X", albumID: 20, albumName: "Twenty"),
+            Track(id: 4, name: "d"),  // no album: left out
+            Track(id: 5, name: "e", artistName: "Y", albumID: 10, albumName: "Ten"),
+            Track(id: 6, name: "f", artistName: "Z", albumID: 30, albumName: "Thirty"),
+        ]
+        let full = Album(id: 10, name: "Ten (Deluxe)", artistName: "Y", trackCount: 12)
+        let groups = CatalogStore.albumGroups(tracks) { $0 == 10 ? full : nil }
+        #expect(groups.map(\.album.id) == [20, 10, 30])  // first occurrence decides
+        #expect(groups.map(\.count) == [2, 2, 1])
+        #expect(groups[1].album.name == "Ten (Deluxe)")  // the database's record when known
+        #expect(groups[0].album.name == "Twenty")         // else the track's
+    }
+
     @Test func durations() {
         #expect(Format.duration(0) == "0:00")
         #expect(Format.duration(61.9) == "1:01")
@@ -199,6 +216,23 @@ struct MockPlayerTests {
         np = try await client.nowPlaying()
         #expect(np.listIndex == 0 && np.trackID == tracks[0].id)
         #expect(np.listCount == tracks.count)
+    }
+
+    @Test func volumeStepsAndMuteComeBackToWhereTheyWere() async throws {
+        let client = HAPClient(connection: connection)
+        let before = try await client.volumeInfo()
+        if before.isAdjustable {
+            try await client.setVolume(before.volume + before.step)
+            try await client.setVolume(before.volume)
+        } else {
+            try await client.stepVolume(up: true)
+            try await client.stepVolume(up: false)
+        }
+        try await client.toggleMute()
+        try await client.toggleMute()
+        let after = try await client.volumeInfo()
+        #expect(after.volume == before.volume)
+        #expect(after.mute == before.mute)
     }
 
     @Test func aPlaylistTrackIsRemovedAndMoved() async throws {

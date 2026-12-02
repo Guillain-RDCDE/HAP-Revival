@@ -1,12 +1,18 @@
-// Draws the HAP Revival app icon: a vinyl record on a deep plum-to-black field,
-// its label an ember-to-amber gradient with a soft glow, a single amber
-// "revival" arc around it. Pure CoreGraphics, no assets.
+// Draws the HAP Revival app icon: a vinyl record, its label an ember-to-amber
+// gradient with a soft glow, a single "revival" arc around it, on a field
+// that has to stand out on a home screen. Pure CoreGraphics, no assets.
 //
-//   swift apps/ios/Tools/make_app_icon.swift apps/ios/HAPRevival/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+//   swift apps/ios/Tools/make_app_icon.swift <out.png> [ember|cream|petrol|night]
+//
+// ember (the app's icon since 2026-12-02): a bright ember-to-red field.
+// cream: a light warm field, the black record at full contrast.
+// petrol: a deep teal-blue field, the amber label glowing against it.
+// night: the first icon, plum to near-black (too dark on a home screen).
 import AppKit
 import CoreGraphics
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "AppIcon.png"
+let variant = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "ember"
 let size = 1024
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: space,
@@ -14,11 +20,29 @@ let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, b
 let s = CGFloat(size)
 func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
 
-// Background: diagonal gradient, dark plum to near-black.
-let bg = CGGradient(colorsSpace: space, colors: [rgb(0.20, 0.07, 0.10), rgb(0.05, 0.04, 0.06)] as CFArray, locations: [0, 1])!
+struct Look {
+    var top: CGColor, bottom: CGColor, glow: CGColor
+    var groove: CGFloat      // groove line opacity
+    var arc: CGColor, arcHead: CGColor
+    var rim: CGFloat         // a light ring on the record's edge
+}
+let looks: [String: Look] = [
+    "night": Look(top: rgb(0.20, 0.07, 0.10), bottom: rgb(0.05, 0.04, 0.06), glow: rgb(1, 0.48, 0.24, 0.45),
+                  groove: 0.10, arc: rgb(1, 0.71, 0.28), arcHead: rgb(1, 0.85, 0.55), rim: 0),
+    "ember": Look(top: rgb(1.00, 0.58, 0.26), bottom: rgb(0.78, 0.17, 0.10), glow: rgb(1, 0.86, 0.55, 0.55),
+                  groove: 0.16, arc: rgb(1, 0.97, 0.90), arcHead: rgb(1, 1, 1), rim: 0.22),
+    "cream": Look(top: rgb(1.00, 0.96, 0.88), bottom: rgb(1.00, 0.80, 0.60), glow: rgb(1, 0.62, 0.30, 0.45),
+                  groove: 0.14, arc: rgb(0.86, 0.33, 0.12), arcHead: rgb(0.95, 0.45, 0.18), rim: 0.0),
+    "petrol": Look(top: rgb(0.16, 0.52, 0.62), bottom: rgb(0.05, 0.22, 0.33), glow: rgb(1, 0.62, 0.30, 0.40),
+                   groove: 0.15, arc: rgb(1, 0.76, 0.34), arcHead: rgb(1, 0.90, 0.62), rim: 0.18),
+]
+let look = looks[variant] ?? looks["ember"]!
+
+// Background: a diagonal gradient.
+let bg = CGGradient(colorsSpace: space, colors: [look.top, look.bottom] as CFArray, locations: [0, 1])!
 ctx.drawLinearGradient(bg, start: CGPoint(x: 0, y: s), end: CGPoint(x: s, y: 0), options: [])
 // Warm glow behind the record.
-let glow = CGGradient(colorsSpace: space, colors: [rgb(1, 0.48, 0.24, 0.45), rgb(1, 0.48, 0.24, 0)] as CFArray, locations: [0, 1])!
+let glow = CGGradient(colorsSpace: space, colors: [look.glow, look.glow.copy(alpha: 0)!] as CFArray, locations: [0, 1])!
 ctx.drawRadialGradient(glow, startCenter: CGPoint(x: s * 0.5, y: s * 0.5), startRadius: 0,
                        endCenter: CGPoint(x: s * 0.5, y: s * 0.5), endRadius: s * 0.55, options: [])
 
@@ -34,8 +58,14 @@ ctx.restoreGState()
 ctx.setLineWidth(s * 0.0025)
 for i in 0..<14 {
     let r = recordR * (0.42 + 0.56 * CGFloat(i) / 13)
-    ctx.setStrokeColor(rgb(1, 1, 1, i % 3 == 0 ? 0.10 : 0.05))
+    ctx.setStrokeColor(rgb(1, 1, 1, i % 3 == 0 ? look.groove : look.groove / 2))
     ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+}
+// A light rim so the record reads against any field.
+if look.rim > 0 {
+    ctx.setLineWidth(s * 0.006)
+    ctx.setStrokeColor(rgb(1, 1, 1, look.rim))
+    ctx.strokeEllipse(in: CGRect(x: center.x - recordR, y: center.y - recordR, width: recordR * 2, height: recordR * 2))
 }
 // Sheen: two light wedges.
 ctx.saveGState()
@@ -66,11 +96,11 @@ ctx.fillEllipse(in: CGRect(x: center.x - hole, y: center.y - hole, width: hole *
 let arcR = recordR * 1.17
 ctx.setLineCap(.round)
 ctx.setLineWidth(s * 0.03)
-ctx.setStrokeColor(rgb(1, 0.71, 0.28))
+ctx.setStrokeColor(look.arc)
 ctx.addArc(center: center, radius: arcR, startAngle: .pi * 0.62, endAngle: .pi * 0.10, clockwise: true)
 ctx.strokePath()
 let head = CGPoint(x: center.x + arcR * cos(.pi * 0.10), y: center.y + arcR * sin(.pi * 0.10))
-ctx.setFillColor(rgb(1, 0.85, 0.55))
+ctx.setFillColor(look.arcHead)
 ctx.fillEllipse(in: CGRect(x: head.x - s * 0.03, y: head.y - s * 0.03, width: s * 0.06, height: s * 0.06))
 
 let image = ctx.makeImage()!

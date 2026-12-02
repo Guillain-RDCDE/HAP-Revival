@@ -343,6 +343,18 @@ final class PlayerStore {
         perform({ try await $0.setVolume(value) }, thenRefresh: false)
     }
 
+    /// + / −: one step on an S1's own level, a relative step otherwise (a Z1ES
+    /// passes it to the amplifier). Never more than one step per tap.
+    func stepVolume(up: Bool) {
+        Haptics.tap()
+        if let v = volume, v.isAdjustable {
+            let next = min(v.maxVolume, max(v.minVolume, v.volume + (up ? v.step : -v.step)))
+            setVolume(next)
+            return
+        }
+        perform({ try await $0.stepVolume(up: up) }, thenRefresh: false)
+    }
+
     func toggleMute() {
         Haptics.tap()
         perform({ try await $0.toggleMute() }, thenRefresh: false)

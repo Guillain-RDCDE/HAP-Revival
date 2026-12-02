@@ -30,10 +30,16 @@ struct PlayerSettingsView: View {
             Section("playback.title") {
                 if let volume = player.volume, volume.isAdjustable {
                     VolumeRow(volume: volume)
-                } else {
-                    LabeledContent { Text("vol.fixed.short").foregroundStyle(Theme.secondaryText) } label: {
-                        Label("vol.title", systemImage: "speaker.wave.2")
+                } else if player.volume != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("vol.amp", systemImage: "speaker.wave.2")
+                        VolumeStepRow(light: false)
+                        Text("vol.amp.note")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.vertical, 4)
                 }
                 SleepTimerRow()
             }

@@ -335,6 +335,7 @@ struct PlaylistDetailView: View {
     @State private var saving = false
     @State private var editMessage: String?
     @State private var editMode: EditMode = LaunchOptions.editing ? .active : .inactive
+    @State private var byAlbum = true
 
     /// User playlists only: the player's automatic ones cannot be edited.
     private var editable: Bool { !playlist.isAutomatic && playlist.id >= 1 }
@@ -392,17 +393,32 @@ struct PlaylistDetailView: View {
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
             }
-            ForEach(tracks) { track in
-                Button { play(track) } label: { TrackRow(track: track, showArtwork: true) }
-                    .buttonStyle(.plain)
-                    .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+            // The player's automatic lists read best by album; the owner's own
+            // playlists are ordered lists and stay tracks.
+            if playlist.isAutomatic && !tracks.isEmpty {
+                ListModePicker(listKey: "playlist\(playlist.id)", byAlbum: $byAlbum)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                    .deleteDisabled(!editable || saving)
-                    .moveDisabled(!editable || saving)
+                    .listRowSeparator(.hidden)
             }
-            .onDelete(perform: deleteAction)
-            .onMove(perform: moveAction)
+            if playlist.isAutomatic && byAlbum {
+                ForEach(catalog.albumGroups(tracks)) { group in
+                    AlbumGroupRow(group: group)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            } else {
+                ForEach(tracks) { track in
+                    Button { play(track) } label: { TrackRow(track: track, showArtwork: true) }
+                        .buttonStyle(.plain)
+                        .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .deleteDisabled(!editable || saving)
+                        .moveDisabled(!editable || saving)
+                }
+                .onDelete(perform: deleteAction)
+                .onMove(perform: moveAction)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -450,7 +466,10 @@ struct PlaylistDetailView: View {
             AddToPlaylistSheet(trackIDs: target.ids, title: target.title)
                 .presentationDetents([.medium, .large])
         }
-        .task(id: playlist.id) { await load() }
+        .task(id: playlist.id) {
+            byAlbum = ListModePicker.load("playlist\(playlist.id)")
+            await load()
+        }
     }
 
     @ViewBuilder
@@ -570,6 +589,7 @@ struct FavoritesView: View {
     @Environment(CatalogStore.self) private var catalog
     @Environment(PlayerStore.self) private var player
     @State private var addTarget: AddTarget?
+    @State private var byAlbum = ListModePicker.load("favorites")
 
     var body: some View {
         List {
@@ -593,12 +613,25 @@ struct FavoritesView: View {
             if catalog.favoritesPhase.isLoading && catalog.favorites.isEmpty {
                 SkeletonRows(count: 6, artwork: true).listRowBackground(Color.clear)
             }
-            ForEach(catalog.favorites) { track in
-                Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
-                    .buttonStyle(.plain)
-                    .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+            if !catalog.favorites.isEmpty {
+                ListModePicker(listKey: "favorites", byAlbum: $byAlbum)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+            }
+            if byAlbum {
+                ForEach(catalog.albumGroups(catalog.favorites)) { group in
+                    AlbumGroupRow(group: group)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
+            } else {
+                ForEach(catalog.favorites) { track in
+                    Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
+                        .buttonStyle(.plain)
+                        .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                }
             }
         }
         .listStyle(.plain)
@@ -753,5 +786,51 @@ struct AddToPlaylistSheet: View {
             }
             working = false
         }
+    }
+}
+
+
+// MARK: - Lists by album
+
+/// Albums or tracks, remembered per list. Default: albums (the owner listens by album).
+struct ListModePicker: View {
+    let listKey: String
+    @Binding var byAlbum: Bool
+
+    var body: some View {
+        Picker("", selection: $byAlbum) {
+            Text("lib.albums").tag(true)
+            Text("search.tracks").tag(false)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .onChange(of: byAlbum) { ListModePicker.save(byAlbum, listKey) }
+    }
+
+    static func load(_ key: String) -> Bool {
+        UserDefaults.standard.object(forKey: "list.byAlbum." + key) as? Bool ?? true
+    }
+
+    static func save(_ value: Bool, _ key: String) {
+        UserDefaults.standard.set(value, forKey: "list.byAlbum." + key)
+    }
+}
+
+/// One row per album of a list: cover, title, artist, how many of the list's tracks.
+struct AlbumGroupRow: View {
+    let group: CatalogStore.AlbumGroup
+    @Environment(CatalogStore.self) private var catalog
+
+    var body: some View {
+        NavigationLink(value: Route.album(group.album)) {
+            LibraryRow(
+                title: group.album.name,
+                subtitle: [group.album.artistName, String(localized: "lib.trackCount \(group.count)")]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
+            ) {
+                CoverArt(url: catalog.coverURL(for: group.album), albumID: group.album.id, seed: group.album.name, cornerRadius: 4, size: .row)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

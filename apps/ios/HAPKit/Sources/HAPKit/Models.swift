@@ -493,6 +493,9 @@ public struct VolumeInfo: Sendable, Hashable {
 
     /// A Z1ES has no amplifier and reports -1 everywhere; an S1 has a real range.
     public var isAdjustable: Bool { volume >= 0 && maxVolume > minVolume }
+    /// No level, but steps and mute accepted (a Z1ES: they reach the amplifier
+    /// through Amp Control). Sony's app shows +, − and mute for it.
+    public var isStepOnly: Bool { !isAdjustable }
     public var isMuted: Bool { mute == "on" }
 }
 

@@ -607,6 +607,38 @@ final class CatalogStore {
 
     var userPlaylists: [Playlist] { playlists.filter { !$0.isAutomatic } }
 
+    // MARK: Lists by album
+
+    struct AlbumGroup: Identifiable, Equatable {
+        var album: Album
+        /// How many of the list's tracks are on this album.
+        var count: Int
+        var id: Int { album.id }
+    }
+
+    /// One entry per album, in the list's own order (each album where it first
+    /// appears), with the number of the list's tracks on it. Tracks without an
+    /// album are left out.
+    nonisolated static func albumGroups(_ tracks: [Track], lookup: (Int) -> Album?) -> [AlbumGroup] {
+        var order: [Int] = []
+        var groups: [Int: AlbumGroup] = [:]
+        for t in tracks {
+            guard let stub = t.albumStub else { continue }
+            if groups[stub.id] == nil {
+                order.append(stub.id)
+                groups[stub.id] = AlbumGroup(album: lookup(stub.id) ?? stub, count: 0)
+            }
+            groups[stub.id]!.count += 1
+        }
+        return order.compactMap { groups[$0] }
+    }
+
+    func albumGroups(_ tracks: [Track]) -> [AlbumGroup] {
+        rebuildAlbumIndex()
+        let index = _albumByID
+        return Self.albumGroups(tracks) { index[$0] }
+    }
+
     // MARK: Pictures for things the player has no picture for
 
     @ObservationIgnored private var mosaicCache: [Int: [Album]] = [:]

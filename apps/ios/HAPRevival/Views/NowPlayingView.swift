@@ -273,8 +273,12 @@ struct NowPlayingView: View {
     @ViewBuilder
     private func bottomBar(_ np: NowPlaying) -> some View {
         VStack(spacing: 14) {
-            if let volume = player.volume, volume.isAdjustable {
-                VolumeRow(volume: volume)
+            if let volume = player.volume {
+                if volume.isAdjustable {
+                    VolumeRow(volume: volume)
+                } else {
+                    VolumeStepRow()
+                }
             }
             HStack {
                 HStack(spacing: 6) {
@@ -290,12 +294,7 @@ struct NowPlayingView: View {
                 .accessibilityLabel(Text("sound.title"))
                 .accessibilityIdentifier("np.sound")
             }
-            if player.volume.map({ !$0.isAdjustable }) == true {
-                Text("vol.fixed")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+
         }
     }
 }
@@ -381,6 +380,34 @@ struct VolumeRow: View {
         .foregroundStyle(.white.opacity(0.85))
         .onAppear { value = Double(volume.volume) }
         .onChange(of: volume.volume) { if !editing { value = Double(volume.volume) } }
+    }
+}
+
+/// −, mute, + for a player that reports no level (a Z1ES): each tap is one
+/// step, sent to the amplifier through the player's Amp Control.
+struct VolumeStepRow: View {
+    @Environment(PlayerStore.self) private var player
+    var light = true
+
+    var body: some View {
+        HStack(spacing: 10) {
+            button("speaker.minus.fill", label: "vol.down") { player.stepVolume(up: false) }
+            button("speaker.slash.fill", label: "vol.mute") { player.toggleMute() }
+            button("speaker.plus.fill", label: "vol.up") { player.stepVolume(up: true) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func button(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background((light ? Color.white.opacity(0.12) : Theme.elevated), in: Capsule())
+        }
+        .buttonStyle(PressScaleStyle())
+        .foregroundStyle(light ? Color.white.opacity(0.9) : Theme.text)
+        .accessibilityLabel(Text(label))
     }
 }
 
