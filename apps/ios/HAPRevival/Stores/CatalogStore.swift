@@ -101,6 +101,7 @@ final class CatalogStore {
             if hasCopy {
                 await self.openCopy()
                 Perf.mark("catalog.copyOpened albums=\(self.albums.count) artists=\(self.artists.count)")
+                await self.refreshAutoLists()  // from the copy: instant
             } else {
                 self.isFirstRun = true
                 self.sync = .checking
@@ -109,7 +110,8 @@ final class CatalogStore {
             // (the automatic lists) can take 20–57 s each, and the download
             // used to wait behind three of them.
             await self.syncDatabase()
-            await self.refreshAutoLists()
+            if !hasCopy { await self.refreshAutoLists() }
+            self.startCoverPrefetch()
             if self.source != .database {
                 await self.startRESTFallback()
             }
@@ -193,6 +195,7 @@ final class CatalogStore {
             if result.changed || reader == nil {
                 if isFirstRun { sync = .indexing }
                 await openCopy()
+                if result.changed { await refreshAutoLists() }
                 if !isFirstRun, albums.count > before {
                     updateNote = String(localized: "catalog.newAlbums \(albums.count - before)")
                 }
@@ -248,25 +251,51 @@ final class CatalogStore {
         playlists = automaticPlaylists() + playlists.filter { !$0.isAutomatic }
     }
 
-    /// The lists, scoped and fast (~0.2 s each): read on every launch.
+    private(set) var leastPlayed: [Track] = []
+
+    /// The player's automatic lists. From the database copy when there is one
+    /// (instant: play counts, play order and import order are in it); only
+    /// Recently Played may still need the player, when the copy holds no play
+    /// order. A REST list can take minutes on a cold player and cannot be
+    /// interrupted once sent, so it is only sent after 10 s without a tap.
     func refreshAutoLists() async {
-        guard let library else { return }
         var lists = AutoLists()
-        if let t = try? await library.playlistTracks(Playlist.Automatic.newlyAdded.rawValue), t != newlyAdded { newlyAdded = t }
-        if let t = try? await library.playlistTracks(Playlist.Automatic.recentlyPlayed.rawValue), t != recentlyPlayed { recentlyPlayed = t }
-        if let t = try? await library.playlistTracks(Playlist.Automatic.mostPlayed.rawValue), t != mostPlayed { mostPlayed = t }
+        if let reader, source == .database {
+            if let t = try? await reader.newlyAdded(), t != newlyAdded { newlyAdded = t }
+            if let t = try? await reader.mostPlayed(), t != mostPlayed { mostPlayed = t }
+            if let t = try? await reader.leastPlayed(), t != leastPlayed { leastPlayed = t }
+            if let t = try? await reader.recentlyPlayed(), !t.isEmpty {
+                if t != recentlyPlayed { recentlyPlayed = t }
+            } else if let library {
+                try? await library.connection.gate.waitUntilIdle(for: .seconds(10))
+                if let t = try? await library.playlistTracks(Playlist.Automatic.recentlyPlayed.rawValue, priority: .background),
+                   t != recentlyPlayed { recentlyPlayed = t }
+            }
+        } else if let library {
+            // No copy (yet), or the REST fallback: the player's lists, one by one, when quiet.
+            for list in [Playlist.Automatic.newlyAdded, .recentlyPlayed, .mostPlayed] {
+                try? await library.connection.gate.waitUntilIdle(for: .seconds(10))
+                if Task.isCancelled || source == .database { break }
+                guard let t = try? await library.playlistTracks(list.rawValue, priority: .background) else { continue }
+                switch list {
+                case .newlyAdded: newlyAdded = t
+                case .recentlyPlayed: recentlyPlayed = t
+                default: mostPlayed = t
+                }
+            }
+            if source != .database, favorites.isEmpty {
+                try? await library.connection.gate.waitUntilIdle(for: .seconds(10))
+                if let f = try? await library.favorites(priority: .background) { favorites = f; favoritesPhase = .loaded }
+            }
+        }
         lists.newlyAdded = newlyAdded; lists.recentlyPlayed = recentlyPlayed; lists.mostPlayed = mostPlayed
-        autoCounts = [-1: newlyAdded.count, -2: mostPlayed.count, -4: recentlyPlayed.count]
+        autoCounts = [-1: newlyAdded.count, -2: mostPlayed.count, -3: leastPlayed.count, -4: recentlyPlayed.count]
         lists.counts = autoCounts
-        restTracks[-1] = newlyAdded; restTracks[-2] = mostPlayed; restTracks[-4] = recentlyPlayed
+        restTracks[-1] = newlyAdded; restTracks[-2] = mostPlayed; restTracks[-3] = leastPlayed; restTracks[-4] = recentlyPlayed
         let merged = automaticPlaylists() + playlists.filter { !$0.isAutomatic }
         if merged != playlists { playlists = merged }
         if let data = try? JSONEncoder().encode(lists) { try? data.write(to: autoListsURL, options: .atomic) }
-        if source != .database, favorites.isEmpty {
-            favoritesPhase = .loading
-            if let f = try? await library.favorites() { favorites = f; favoritesPhase = .loaded } else { favoritesPhase = .idle }
-        }
-        Perf.once("autolists.loaded", "newlyAdded=\(newlyAdded.count)")
+        Perf.once("autolists.loaded", "newlyAdded=\(newlyAdded.count) local=\(source == .database)")
     }
 
     private func automaticPlaylists() -> [Playlist] {
@@ -428,6 +457,8 @@ final class CatalogStore {
 
     func playlistTracks(_ id: Int) async throws -> [Track] {
         if id > 0, let reader, let t = try? await reader.tracks(playlistID: id) { return t }
+        // The automatic lists: computed from the copy (or cached), never a slow REST list on a tap.
+        if id < 0, let cached = restTracks[id], source == .database || !cached.isEmpty { return cached }
         guard let library else { throw HAPError.transport("not connected") }
         let t = try await library.playlistTracks(id, priority: .interactive)
         restTracks[id] = t
@@ -606,6 +637,44 @@ final class CatalogStore {
     var mostPlayedAlbums: [Album] { albums(from: mostPlayed) }
 
     var userPlaylists: [Playlist] { playlists.filter { !$0.isAutomatic } }
+
+    // MARK: Every cover, ahead of time
+
+    private(set) var coversReady = 0
+    private(set) var coversTotal = 0
+    @ObservationIgnored private var coverURLs: [URL] = []
+    @ObservationIgnored private var coverProgressTask: Task<Void, Never>?
+
+    /// The covers of every album, most played and newest first, then the rest
+    /// in library order: fetched only while the app sits idle in front (or in a
+    /// background task on Wi-Fi and power), never ahead of a tap.
+    func startCoverPrefetch(background: Bool = false) {
+        guard let reader, let library else { return }
+        Task {
+            let withArt = (try? await reader.albumIDsWithArtwork()) ?? []
+            var seen = Set<Int>()
+            var ordered: [Album] = []
+            for a in mostPlayedAlbums + recentlyAddedAlbums + recentlyPlayedAlbums + albumsSorted(byArtist: false)
+            where withArt.contains(a.id) && seen.insert(a.id).inserted {
+                ordered.append(a)
+            }
+            coverURLs = ordered.map { library.coverURL(for: $0) }
+            coversTotal = coverURLs.count
+            coversReady = await ArtworkStore.shared.countOnDisk(coverURLs)
+            let start = coversReady
+            ArtworkStore.shared.prefetchLibrary(coverURLs, background: background)
+            coverProgressTask?.cancel()
+            coverProgressTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard let p = ArtworkStore.shared.libraryPrefetcher else { continue }
+                    let fetched = await p.fetched
+                    self?.coversReady = min(self?.coversTotal ?? 0, start + fetched)
+                    if await !p.isRunning { break }
+                }
+            }
+        }
+    }
 
     // MARK: Lists by album
 

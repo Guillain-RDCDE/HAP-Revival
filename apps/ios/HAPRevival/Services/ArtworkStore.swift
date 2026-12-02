@@ -74,6 +74,38 @@ final class ArtworkStore {
         return image
     }
 
+    /// The whole library's covers, fetched while nobody uses the app.
+    private(set) var libraryPrefetcher: ArtworkPrefetcher?
+
+    /// Fetch every cover ahead of time, one at a time at the lowest priority,
+    /// only after 10 s without a tap, in the foreground, not in Low Power Mode
+    /// (`background: true`: a background processing task, which the system only
+    /// grants on Wi-Fi and power). Covers already on disk are skipped, so it
+    /// resumes where it stopped.
+    func prefetchLibrary(_ urls: [URL], background: Bool = false) {
+        guard let connection else { return }
+        let prefetcher = libraryPrefetcher ?? ArtworkPrefetcher(cache: cache, gate: connection.gate, pause: .milliseconds(100))
+        libraryPrefetcher = prefetcher
+        let gate = connection.gate
+        Task {
+            await prefetcher.start(urls: urls) {
+                if background { return true }
+                let foreground = await MainActor.run {
+                    !ProcessInfo.processInfo.isLowPowerModeEnabled && UIApplication.shared.applicationState == .active
+                }
+                guard foreground else { return false }
+                return await gate.isQuiet(for: .seconds(10))
+            }
+        }
+    }
+
+    /// How many of `urls` are on disk already (at grid size).
+    func countOnDisk(_ urls: [URL]) async -> Int {
+        var n = 0
+        for url in urls where await cache.isOnDisk(url, .grid) { n += 1 }
+        return n
+    }
+
     /// Covers for the next screenful, at the lowest priority (replaces the previous window).
     func prefetch(_ urls: [URL]) {
         guard let prefetcher else { return }

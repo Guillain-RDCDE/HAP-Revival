@@ -433,6 +433,7 @@ public actor ArtworkPrefetcher {
         task?.cancel()
         total = urls.count
         done = 0
+        fetched = 0
         task = Task { [cache, gate, pause] in
             for url in urls {
                 if Task.isCancelled { break }

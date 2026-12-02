@@ -11,7 +11,7 @@ struct LocalizationTests {
     static let languages = ["en", "fr", "de", "es", "it", "ja"]
     /// Words that stay the same in every language: names and technical terms.
     static let sameEverywhere: Set<String> = [
-        "DSEE", "DSEE HX", "HAP Revival", "%lld min", "Graphite", "Champagne", "Normal", "Bordeaux",
+        "DSEE", "DSEE HX", "HAP Revival", "%lld min", "Graphite", "Champagne", "Normal", "Bordeaux", "Petrol",
         "%1$lld of %2$lld", "Shuffle", "Repeat", "Album", "Albums", "Playlist", "Playlists", "Artist", "Hi-Res",
     ]
 

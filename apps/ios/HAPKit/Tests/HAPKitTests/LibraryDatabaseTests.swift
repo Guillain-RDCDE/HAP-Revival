@@ -344,6 +344,25 @@ struct LibraryDatabaseTests {
         #expect(fake.rangeRequests == 0)
     }
 
+    @Test func theAutomaticListsComeFromTheCopy() async throws {
+        let dir = tempDir()
+        let file = dir.appendingPathComponent("hdd_browse.db")
+        try SyntheticLibrary.build(at: file, .init(albums: 6, tracksPerAlbum: 3, artists: 2))
+        let db = try SQLiteDB(path: file.path)
+        // Plays: track 4 five times (last played first), track 9 twice, track 2 once (most recent).
+        try db.exec("UPDATE FT0002 SET PROP3046 = 5, PROPAA0E = 10 WHERE PROP3601 = 4")
+        try db.exec("UPDATE FT0002 SET PROP3046 = 2, PROPAA0E = 20 WHERE PROP3601 = 9")
+        try db.exec("UPDATE FT0002 SET PROP3046 = 1, PROPAA0E = 30 WHERE PROP3601 = 2")
+        try PlayerDatabase.index(file)
+        let reader = try LibraryReader(url: file, base: URL(string: "http://h")!)
+        #expect(try await reader.mostPlayed().map(\.id) == [4, 9, 2])
+        #expect(try await reader.recentlyPlayed().map(\.id) == [2, 9, 4])
+        #expect(try await reader.newlyAdded(limit: 3).map(\.id) == [18, 17, 16])
+        let least = try await reader.leastPlayed(limit: 18)
+        #expect(least.prefix(15).allSatisfy { ![2, 4, 9].contains($0.id) })  // never played first
+        #expect(least.suffix(3).map(\.id) == [2, 9, 4])
+    }
+
     /// The owner's library size: 5,833 albums, 22,096 artists, ~80,000 tracks.
     @Test func realSizeLibraryLoadsFast() async throws {
         let dir = tempDir()

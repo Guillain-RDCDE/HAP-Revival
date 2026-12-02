@@ -327,6 +327,7 @@ public actor PlayerDatabase {
     static func rebuildDerived(_ db: SQLiteDB) throws {
         try db.exec("""
             CREATE INDEX IF NOT EXISTS idx_FT0002_PROPB2BB ON FT0002(PROPB2BB);
+            CREATE INDEX IF NOT EXISTS rv_track_playorder ON FT0002(PROPAA0E);
             DROP TABLE IF EXISTS rv_album;
             CREATE TABLE rv_album (id INTEGER PRIMARY KEY, n INTEGER, dur INTEGER);
             INSERT INTO rv_album SELECT PROPB2BB, count(*), sum(PROP3047) FROM FT0002 GROUP BY PROPB2BB;

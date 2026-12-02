@@ -20,7 +20,8 @@ struct MiniPlayerBar: View {
                 .frame(width: style == .accessory ? 32 : 40, height: style == .accessory ? 32 : 40)
                 .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
             VStack(alignment: .leading, spacing: 1) {
-                Text(player.isFresh && !np.title.isEmpty ? np.title : String(localized: "np.nothing"))
+                Text(player.isStandby ? String(localized: "standby.title")
+                     : player.isFresh && !np.title.isEmpty ? np.title : String(localized: "np.nothing"))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Group {
@@ -53,16 +54,25 @@ struct MiniPlayerBar: View {
                 }
                 .accessibilityLabel(Text("np.favorite"))
             }
-            Button {
-                player.togglePlayPause()
-            } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 20, weight: .bold))
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 36, height: 36)
+            if player.isStandby {
+                Button { player.wake() } label: {
+                    Image(systemName: "power")
+                        .font(.system(size: 20, weight: .bold))
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel(Text("power.wake"))
+            } else {
+                Button {
+                    player.togglePlayPause()
+                } label: {
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel(Text(player.isPlaying ? "np.pause" : "np.play"))
+                .disabled(!np.state.isActive)
             }
-            .accessibilityLabel(Text(player.isPlaying ? "np.pause" : "np.play"))
-            .disabled(!np.state.isActive)
         }
         .foregroundStyle(style == .floating ? Color.white : Theme.text)
         .padding(.leading, style == .accessory ? 10 : 8)

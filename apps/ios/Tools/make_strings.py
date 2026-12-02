@@ -98,6 +98,21 @@ OWN = {
     # now playing
     "np.nothing": ["Not playing", "Rien en lecture", "Keine Wiedergabe", "Nada en reproducción", "Nessuna riproduzione", "再生していません"],
     "np.nowPlaying": ["Now playing", "En lecture", "Läuft gerade", "Sonando ahora", "In riproduzione", "再生中"],
+    "catalog.covers": ["Covers", "Pochettes", "Cover", "Portadas", "Copertine", "ジャケット"],
+    "standby.title": ["The player is in standby", "Le lecteur est en veille", "Der Player ist im Standby", "El reproductor está en espera", "Il lettore è in standby", "プレーヤーはスタンバイ中です"],
+    "standby.note": ["Switch it on to play and change its settings.", "Allumez-le pour écouter et modifier ses réglages.", "Schalten Sie ihn ein, um zu hören und Einstellungen zu ändern.", "Enciéndalo para escuchar y cambiar sus ajustes.", "Accendilo per ascoltare e cambiare le impostazioni.", "電源を入れると、再生や設定の変更ができます。"],
+    "appicon.title": ["App icon", "Icône de l'app", "App-Symbol", "Icono de la app", "Icona dell'app", "アプリアイコン"],
+    "appicon.ember": ["Ember", "Braise", "Glut", "Brasa", "Brace", "エンバー"],
+    "appicon.cream": ["Cream", "Crème", "Creme", "Crema", "Crema", "クリーム"],
+    "appicon.petrol": ["Petrol", "Bleu pétrole", "Petrol", "Azul petróleo", "Blu petrolio", "ペトロール"],
+    "appicon.walnut": ["Walnut", "Noyer", "Nussbaum", "Nogal", "Noce", "ウォールナット"],
+    "appicon.forest": ["Forest", "Forêt", "Wald", "Bosque", "Foresta", "フォレスト"],
+    "appicon.midnight": ["Midnight Blue", "Bleu nuit", "Mitternachtsblau", "Azul medianoche", "Blu notte", "ミッドナイトブルー"],
+    "appicon.burgundy": ["Burgundy", "Bordeaux", "Bordeaux", "Burdeos", "Bordeaux", "バーガンディ"],
+    "appicon.graphite": ["Graphite", "Graphite", "Graphit", "Grafito", "Grafite", "グラファイト"],
+    "appicon.champagne": ["Champagne", "Champagne", "Champagner", "Champán", "Champagne", "シャンパンゴールド"],
+    "appicon.vintage": ["Vintage Hi-Fi", "Hi-fi vintage", "Vintage-HiFi", "Hi-Fi vintage", "Hi-Fi vintage", "ヴィンテージ・ハイファイ"],
+    "appicon.night": ["Night (original)", "Nuit (d'origine)", "Nacht (Original)", "Noche (original)", "Notte (originale)", "ナイト（オリジナル）"],
     "np.lastPlayed": ["Last played", "Dernière écoute", "Zuletzt gespielt", "Última escucha", "Ultimo ascolto", "最後に再生"],
     "catalog.checking": ["Checking the player for changes…", "Recherche de changements sur le lecteur…", "Änderungen auf dem Player werden gesucht …", "Buscando cambios en el reproductor…", "Ricerca di modifiche sul lettore…", "プレーヤーの変更を確認中…"],
     "np.paused": ["Paused", "En pause", "Pausiert", "En pausa", "In pausa", "一時停止中"],
@@ -178,7 +193,7 @@ OWN = {
     "connect.manual.hint": ["The player shows it under Settings › Network Settings › View Network Status.", "La platine l'affiche dans Réglages › Réglages réseau › Afficher l'état du réseau.", "Der Player zeigt sie unter Einstellungen › Netzwerkeinstellungen › Netzwerkstatus anzeigen.", "El reproductor la muestra en Ajustes › Ajustes de red › Ver estado de la red.", "Il lettore la mostra in Impostazioni › Impostazioni di rete › Visualizza stato rete.", "プレーヤーの 設定 › ネットワーク設定 › ネットワーク状態を表示 で確認できます。"],
     # power, player, app, about
     "power.standby": ["Standby", "Veille", "Standby", "En espera", "Standby", "スタンバイ"],
-    "power.wake": ["Wake up", "Réveiller", "Aufwecken", "Encender", "Riattiva", "起動"],
+    "power.wake": ["Switch on", "Allumer", "Einschalten", "Encender", "Accendi", "電源を入れる"],
     "app.title": ["This app", "Cette appli", "Diese App", "Esta app", "Questa app", "このアプリ"],
     "lockscreen.title": ["Lock screen controls", "Commandes sur l'écran verrouillé", "Steuerung auf dem Sperrbildschirm", "Controles en la pantalla bloqueada", "Controlli sulla schermata di blocco", "ロック画面での操作"],
     "lockscreen.footer": ["Shows the HAP on the lock screen and in Control Center. To do that iOS needs the app to hold a silent audio session, which pauses other audio on this phone and uses a little battery.", "Affiche le HAP sur l'écran verrouillé et dans le Centre de contrôle. Pour cela, iOS demande à l'appli de garder une session audio silencieuse, qui met en pause les autres sons du téléphone et consomme un peu de batterie.", "Zeigt den HAP auf dem Sperrbildschirm und im Kontrollzentrum. Dafür muss die App eine stille Audiositzung halten; andere Audiowiedergabe auf dem Telefon pausiert, und es kostet etwas Akku.", "Muestra el HAP en la pantalla bloqueada y en el Centro de control. Para ello iOS exige que la app mantenga una sesión de audio silenciosa, que pausa el resto del audio del teléfono y gasta algo de batería.", "Mostra l'HAP sulla schermata di blocco e nel Centro di Controllo. Per farlo iOS richiede che l'app tenga una sessione audio silenziosa, che mette in pausa l'altro audio del telefono e consuma un po' di batteria.", "ロック画面とコントロールセンターにHAPを表示します。そのためiOSでは無音のオーディオセッションを保持する必要があり、端末の他の音声は停止し、バッテリーを少し消費します。"],
@@ -281,6 +296,7 @@ NEW = {
 }
 
 NEW_FORMATS = {
+    "catalog.coversReady %lld %lld": ["%1$lld / %2$lld ready", "%1$lld / %2$lld prêtes", "%1$lld / %2$lld bereit", "%1$lld / %2$lld listas", "%1$lld / %2$lld pronte", "%1$lld / %2$lld 準備済み"],
     "discovery.percent %lld": ["Downloading · %lld %%", "Téléchargement · %lld %%", "Download · %lld %%", "Descargando · %lld %%", "Download · %lld %%", "ダウンロード中・%lld%%"],
     "discovery.done %lld %lld %lld": ["%1$lld albums · %2$lld artists · %3$lld tracks", "%1$lld albums · %2$lld artistes · %3$lld pistes", "%1$lld Alben · %2$lld Interpreten · %3$lld Titel", "%1$lld álbumes · %2$lld artistas · %3$lld pistas", "%1$lld album · %2$lld artisti · %3$lld tracce", "%1$lldアルバム・%2$lldアーティスト・%3$lld曲"],
 }

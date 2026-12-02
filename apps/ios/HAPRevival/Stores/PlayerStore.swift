@@ -52,6 +52,7 @@ final class PlayerStore {
                 for await event in events {
                     guard let self else { return }
                     self.pushActive = true
+                    if event.event == "powerstateChanged" { await self.refreshPower() }
                     if event.affectsNowPlaying { await self.refresh() }
                 }
             }
@@ -69,11 +70,31 @@ final class PlayerStore {
         client = nil
     }
 
+    /// Now playing every 3 s (10 s with push), the power state with it, and
+    /// slower in standby: nothing plays, and the player is left in peace.
     private func pollLoop() async {
+        var n = 0
         while !Task.isCancelled {
             await refresh()
-            let interval: Duration = pushActive ? .seconds(10) : .seconds(3)
+            if isStandby || n % 2 == 0 { await refreshPower() }
+            n += 1
+            let interval: Duration = isStandby ? .seconds(15) : pushActive ? .seconds(10) : .seconds(3)
             try? await Task.sleep(for: interval)
+        }
+    }
+
+    var isStandby: Bool { power == "standby" }
+
+    /// Read the power state. After a change (the remote, the front panel, the
+    /// app) the rest follows: settings and now playing on wake.
+    func refreshPower() async {
+        guard let client, let p = try? await client.powerStatus() else { return }
+        guard p != power else { return }
+        let wasStandby = isStandby
+        power = p
+        if wasStandby && !isStandby {
+            await refreshSettings()
+            await refresh()
         }
     }
 
@@ -396,21 +417,27 @@ final class PlayerStore {
         perform { try await $0.setShuffle(next) }
     }
 
+    /// Power: shown at once, confirmed by the player's own reading.
     func wake() {
         Haptics.tap()
+        power = "active"
         perform({ try await $0.wake() })
         Task {
             try? await Task.sleep(for: .seconds(2))
             await refreshSettings()
+            await refresh()
         }
     }
 
     func standby() {
         Haptics.tap()
-        perform({ try await $0.standby() })
+        power = "standby"
+        var np = nowPlaying
+        if np.state == .playing { np.state = .stopped; apply(np) }
+        perform({ try await $0.standby() }, thenRefresh: false)
         Task {
-            try? await Task.sleep(for: .seconds(2))
-            await refreshSettings()
+            try? await Task.sleep(for: .seconds(3))
+            if let client, let p = try? await client.powerStatus() { power = p }
         }
     }
 }

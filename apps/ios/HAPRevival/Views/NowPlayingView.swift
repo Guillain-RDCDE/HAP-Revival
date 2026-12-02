@@ -267,7 +267,7 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel(Text("np.repeat"))
         }
-        .disabled(!np.state.isActive)
+        .disabled(!np.state.isActive || player.isStandby)
     }
 
     @ViewBuilder
@@ -396,6 +396,7 @@ struct VolumeStepRow: View {
             button("speaker.plus.fill", label: "vol.up") { player.stepVolume(up: true) }
         }
         .frame(maxWidth: .infinity)
+        .disabled(player.isStandby)
     }
 
     private func button(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {

@@ -14,6 +14,9 @@ final class AppModel {
         case disconnected, connecting, connected, unreachable(UserFacingError)
     }
 
+    /// One per app: the background task and the scene share it.
+    static let shared = AppModel()
+
     private(set) var host: String?
     private(set) var connection: HAPConnection?
     private(set) var systemInfo: SystemInfo?
@@ -60,9 +63,29 @@ final class AppModel {
             connect(to: host)
         }
         if let tab = LaunchOptions.tab { self.tab = tab }
+        if LaunchOptions.arguments.contains("-HAPTapTest") { runTapTest() }
     }
 
     var isConnected: Bool { connection != nil }
+
+    /// `-HAPTapTest` (timed scenarios): from 2 s after launch, a play/pause tap
+    /// every 1.7 s for 40 s, each one timed from the tap to the player's answer.
+    private func runTapTest() {
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            var worst = 0
+            for i in 0..<24 {
+                guard let connection else { break }
+                let t0 = ContinuousClock.now
+                try? await HAPClient(connection: connection).togglePlayback()
+                let d = ContinuousClock.now - t0
+                let ms = Int(d.components.seconds * 1000 + d.components.attoseconds / 1_000_000_000_000_000)
+                worst = max(worst, ms)
+                Perf.mark("tap \(i) answered after \(ms) ms (worst \(worst) ms)")
+                try? await Task.sleep(for: .milliseconds(1700))
+            }
+        }
+    }
 
     func connect(to host: String, port: Int = HAPPort.api) {
         let host = host.trimmingCharacters(in: .whitespacesAndNewlines)

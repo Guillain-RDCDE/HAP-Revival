@@ -21,6 +21,7 @@ struct PlayerSettingsView: View {
 
             Section {
                 SoundSettingsRows()
+                    .disabled(player.isStandby)
             } header: {
                 Text("sound.title")
             } footer: {
@@ -52,6 +53,12 @@ struct PlayerSettingsView: View {
                     Text(catalog.source == .database ? "\(catalog.counts.tracks)"
                          : catalog.tracks.isEmpty ? String(localized: "catalog.notIndexed") : "\(catalog.tracks.count)")
                 } label: { Label("search.tracks", systemImage: "music.note") }
+                if catalog.coversTotal > 0 {
+                    LabeledContent {
+                        Text(String(localized: "catalog.coversReady \(catalog.coversReady) \(catalog.coversTotal)"))
+                            .monospacedDigit()
+                    } label: { Label("catalog.covers", systemImage: "photo.stack") }
+                }
                 LabeledContent {
                     Text(Format.ago(catalog.source == .database ? catalog.lastSyncedAt : catalog.snapshot?.albumsAt))
                 } label: { Label("catalog.readAt", systemImage: "clock") }
@@ -73,6 +80,11 @@ struct PlayerSettingsView: View {
                     LabeledContent {
                         Text(ThemeStore.shared.theme.title)
                     } label: { Label("appearance.title", systemImage: "paintpalette") }
+                }
+                NavigationLink {
+                    AppIconPicker()
+                } label: {
+                    Label("appicon.title", systemImage: "app.badge")
                 }
                 LanguagePicker()
             } header: {

@@ -84,6 +84,11 @@ public actor LibraryReader {
             [.int(artistID)]) { album($0) }
     }
 
+    /// The albums the player has a cover for (`PROPAA10`, the "thumbnail exists" flag).
+    public func albumIDsWithArtwork() throws -> Set<Int> {
+        Set(try db.rows("SELECT PROP3601 FROM FT000A WHERE PROPAA10 != 0 OR length(PROP78D9) > 0") { $0.int(0) })
+    }
+
     /// The 46 × 46 JPEG the player keeps for an album, if any.
     public func thumbnail(albumID: Int) throws -> Data? {
         try db.rows("SELECT PROP78D9 FROM FT000A WHERE PROP3601 = ?", [.int(albumID)]) { $0.blob(0) }.first
@@ -144,6 +149,37 @@ public actor LibraryReader {
         return try db.rows(
             Self.trackSQL + " WHERE t.PROP7020 LIKE ? OR r.PROP7020 LIKE ? LIMIT ?",
             [.text(needle), .text(needle), .int(limit)]) { track($0) }
+    }
+
+    // MARK: The player's automatic lists, from the copy (instant)
+    //
+    // The player computes Newly Added, Most Played, Least Played and Recently
+    // Played on request, over REST, and a cold request takes minutes on a large
+    // library. The copy has what they are made of: the play count (`PROP3046`),
+    // the play order (`PROPAA0E`, set with each play: the player's own history
+    // statement is `UPDATE FT0002 SET PROP3046=PROP3046+1,PROPAA0E=? …`) and the
+    // track id, which grows with each import (the schema has no date added).
+
+    /// Most played first (played at least once).
+    public func mostPlayed(limit: Int = 100) throws -> [Track] {
+        try db.rows(Self.trackSQL + " WHERE t.PROP3046 > 0 ORDER BY t.PROP3046 DESC, t.PROPAA0E DESC LIMIT ?", [.int(limit)]) { track($0) }
+    }
+
+    /// The least played: never played first, newest imports first among equals
+    /// (the player's own list is 100 unplayed tracks picked at random).
+    public func leastPlayed(limit: Int = 200) throws -> [Track] {
+        try db.rows(Self.trackSQL + " ORDER BY t.PROP3046 ASC, t.PROPB2BB DESC, t.PROP10A3, t.PROP2053 LIMIT ?", [.int(limit)]) { track($0) }
+    }
+
+    /// The newest imports first (track ids grow with each import).
+    public func newlyAdded(limit: Int = 200) throws -> [Track] {
+        try db.rows(Self.trackSQL + " ORDER BY t.PROP3601 DESC LIMIT ?", [.int(limit)]) { track($0) }
+    }
+
+    /// The most recently played first, from the play order the player records.
+    /// Empty when the copy holds no play order (then ask the player).
+    public func recentlyPlayed(limit: Int = 100) throws -> [Track] {
+        try db.rows(Self.trackSQL + " WHERE t.PROPAA0E > 0 ORDER BY t.PROPAA0E DESC LIMIT ?", [.int(limit)]) { track($0) }
     }
 
     // MARK: Playlists

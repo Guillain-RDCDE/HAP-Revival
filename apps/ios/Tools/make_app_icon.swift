@@ -36,7 +36,22 @@ let looks: [String: Look] = [
     "petrol": Look(top: rgb(0.16, 0.52, 0.62), bottom: rgb(0.05, 0.22, 0.33), glow: rgb(1, 0.62, 0.30, 0.40),
                    groove: 0.15, arc: rgb(1, 0.76, 0.34), arcHead: rgb(1, 0.90, 0.62), rim: 0.18),
 ]
-let look = looks[variant] ?? looks["ember"]!
+var allLooks = looks
+allLooks["walnut"] = Look(top: rgb(0.62, 0.40, 0.24), bottom: rgb(0.30, 0.17, 0.09), glow: rgb(1, 0.78, 0.45, 0.45),
+                          groove: 0.15, arc: rgb(0.98, 0.84, 0.58), arcHead: rgb(1, 0.93, 0.75), rim: 0.18)
+allLooks["forest"] = Look(top: rgb(0.30, 0.58, 0.38), bottom: rgb(0.08, 0.26, 0.16), glow: rgb(0.85, 1, 0.70, 0.35),
+                          groove: 0.15, arc: rgb(0.86, 0.94, 0.62), arcHead: rgb(0.95, 1, 0.80), rim: 0.18)
+allLooks["midnight"] = Look(top: rgb(0.24, 0.38, 0.78), bottom: rgb(0.06, 0.10, 0.30), glow: rgb(0.70, 0.80, 1, 0.40),
+                            groove: 0.15, arc: rgb(0.72, 0.82, 1), arcHead: rgb(0.88, 0.92, 1), rim: 0.18)
+allLooks["burgundy"] = Look(top: rgb(0.66, 0.16, 0.20), bottom: rgb(0.28, 0.05, 0.09), glow: rgb(1, 0.70, 0.55, 0.40),
+                            groove: 0.15, arc: rgb(1, 0.78, 0.62), arcHead: rgb(1, 0.90, 0.80), rim: 0.18)
+allLooks["graphite"] = Look(top: rgb(0.46, 0.48, 0.52), bottom: rgb(0.16, 0.17, 0.19), glow: rgb(1, 0.70, 0.40, 0.35),
+                            groove: 0.15, arc: rgb(1, 0.72, 0.36), arcHead: rgb(1, 0.86, 0.60), rim: 0.20)
+allLooks["champagne"] = Look(top: rgb(0.93, 0.85, 0.68), bottom: rgb(0.72, 0.58, 0.36), glow: rgb(1, 0.95, 0.80, 0.45),
+                             groove: 0.14, arc: rgb(0.40, 0.27, 0.12), arcHead: rgb(0.52, 0.36, 0.18), rim: 0.0)
+allLooks["vintage"] = Look(top: rgb(0.80, 0.82, 0.85), bottom: rgb(0.50, 0.53, 0.57), glow: rgb(1, 0.72, 0.20, 0.45),
+                           groove: 0.14, arc: rgb(1, 0.66, 0.0), arcHead: rgb(1, 0.80, 0.30), rim: 0.0)
+let look = allLooks[variant] ?? allLooks["ember"]!
 
 // Background: a diagonal gradient.
 let bg = CGGradient(colorsSpace: space, colors: [look.top, look.bottom] as CFArray, locations: [0, 1])!

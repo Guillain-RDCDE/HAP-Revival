@@ -69,6 +69,7 @@ DB_RATE = 4.2e6  # bytes per second, measured on the real player
 SERIAL = "20191008090815"
 UDN = "00000000-0000-1010-8000-5CF3709E0001"
 SCHEMA = HERE / "db-schema"
+COLD_LISTS = 0.0  # --cold-lists: a REST list of tracks, cold
 PREPARE = 0.0  # --prepare: the player's own wait before a full download's first byte
 _PREPARED = False
 
@@ -261,6 +262,13 @@ def build_db(path: Path) -> None:
             n_tracks += len(rows)
         db.execute("INSERT INTO FTF003(PROP3601, PROP7020, PROP106E, PROPAA70) VALUES(1, 'Late Night Hi-Res', 3, 5)")
         db.executemany("INSERT INTO FTF004 VALUES(?,?,?)", [(200016, 1, 0), (200017, 1, 1), (200009, 1, 2)])
+        # Play counts and the play order (PROPAA0E), as the player records them.
+        recent = [200012, 200001, 200021, 163902, 200031, 200008, 200040, 200017]
+        for order, tid in enumerate(reversed(recent), 1):
+            db.execute("UPDATE FT0002 SET PROP3046 = PROP3046 + ?, PROPAA0E = ? WHERE PROP3601 = ?", (order, 1000 + order, tid))
+        rng = random.Random(7)
+        for aid in rng.sample(LIB.album_ids, 300):
+            db.execute("UPDATE FT0002 SET PROP3046 = ? WHERE PROPB2BB = ?", (rng.randrange(1, 40), aid))
         db.executemany("INSERT INTO FTF0FF VALUES(?,?,?)", [(0, LIB.version, ""), (1, 0, SERIAL), (256, 0, "ver 14.00")])
         # The real file also holds folders, composers, sort and reading columns: 61 MB in all.
         # A table nobody reads brings this one to the same size, so the download takes as long.
@@ -390,13 +398,16 @@ def route_contentdb(handler, path: str, query: dict) -> tuple[float, dict | None
         if aid >= FIRST_ID:
             return SCOPED, ({"albums": [LIB.album_json(aid, host)]} if LIB.exists(aid) else {})
         return SCOPED, None
+    if COLD_LISTS and len(parts) == 4 and parts[:2] == ["audio", "playlists"] and parts[3] == "tracks":
+        if parts[2] != "-1":
+            return COLD_LISTS, None
     if len(parts) == 4 and parts[:2] == ["audio", "playlists"] and parts[3] == "tracks" and parts[2] == "-1":
         # Newly Added: the demo's newest, then the synthetic library's newest albums.
         payload = mock_hap.contentdb_get(path, {"limit": ["5000"]}, host) or {"tracks": []}
         newest = sorted(LIB.all_album_ids(), reverse=True)[:12]
         extra = [LIB.tracks_json(a, host)[0] for a in newest]
         items = extra + payload.get("tracks", [])
-        return SCOPED, _page(items, "tracks", query, host, path)
+        return (COLD_LISTS or SCOPED), _page(items, "tracks", query, host, path)
     return SCOPED, None
 
 
@@ -560,12 +571,15 @@ def main() -> int:
     p.add_argument("--port", type=int, default=60200)
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--scale", type=float, default=1.0, help="multiply every delay (0.1 = ten times faster)")
+    p.add_argument("--cold-lists", type=float, default=0.0,
+                   help="seconds a REST list of tracks takes (a cold contentdb list: 20–57 s on the real player)")
     p.add_argument("--prepare", type=float, default=0.0,
                    help="seconds the player takes before the first byte of a full database download")
     a = p.parse_args()
     SCALE = a.scale
-    global PREPARE
+    global PREPARE, COLD_LISTS
     PREPARE = a.prepare
+    COLD_LISTS = a.cold_lists
     mock_hap.STATE = mock_hap.DeviceState(mock_hap.MODELS[0])
     demo_player.build()
     LIB = Library()

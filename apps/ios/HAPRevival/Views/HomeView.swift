@@ -12,8 +12,10 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
-                // Only once the player has answered since launch or since the app came back.
-                if player.isFresh && !player.nowPlaying.title.isEmpty {
+                if player.isStandby {
+                    StandbyCard().padding(.horizontal, 16)
+                } else if player.isFresh && !player.nowPlaying.title.isEmpty {
+                    // Only once the player has answered since launch or since the app came back.
                     NowPlayingHero()
                         .padding(.horizontal, 16)
                 }
@@ -354,5 +356,38 @@ struct UnreachableCard: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+
+/// The player is in standby: say so plainly, and offer to switch it on.
+struct StandbyCard: View {
+    @Environment(PlayerStore.self) private var player
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "moon.zzz.fill")
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Theme.ember)
+                .frame(width: 56, height: 56)
+                .background(Theme.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("standby.title").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.text)
+                Text("standby.note").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button { player.wake() } label: {
+                Label("power.wake", systemImage: "power")
+                    .font(.system(size: 15, weight: .bold))
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Theme.accentGradient, in: Capsule())
+                    .foregroundStyle(Theme.onAccent)
+            }
+            .buttonStyle(PressScaleStyle())
+        }
+        .padding(14)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
     }
 }

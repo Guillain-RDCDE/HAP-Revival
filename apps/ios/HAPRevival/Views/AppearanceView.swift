@@ -136,3 +136,65 @@ struct LanguagePicker: View {
         }
     }
 }
+
+
+/// Settings › Display › App icon: the same record on other colours, for those who care.
+struct AppIconPicker: View {
+    /// (asset name, nil for the default icon)
+    static let icons: [(preview: String, name: String?, title: LocalizedStringKey)] = [
+        ("IconPreview-Ember", nil, "appicon.ember"),
+        ("IconPreview-Cream", "AppIcon-Cream", "appicon.cream"),
+        ("IconPreview-Petrol", "AppIcon-Petrol", "appicon.petrol"),
+        ("IconPreview-Walnut", "AppIcon-Walnut", "appicon.walnut"),
+        ("IconPreview-Forest", "AppIcon-Forest", "appicon.forest"),
+        ("IconPreview-Midnight", "AppIcon-Midnight", "appicon.midnight"),
+        ("IconPreview-Burgundy", "AppIcon-Burgundy", "appicon.burgundy"),
+        ("IconPreview-Graphite", "AppIcon-Graphite", "appicon.graphite"),
+        ("IconPreview-Champagne", "AppIcon-Champagne", "appicon.champagne"),
+        ("IconPreview-Vintage", "AppIcon-Vintage", "appicon.vintage"),
+        ("IconPreview-Night", "AppIcon-Night", "appicon.night"),
+    ]
+    @State private var current: String? = UIApplication.shared.alternateIconName
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 16)], spacing: 20) {
+                ForEach(Self.icons, id: \.preview) { icon in
+                    Button {
+                        guard UIApplication.shared.supportsAlternateIcons, current != icon.name else { return }
+                        Haptics.select()
+                        let name = icon.name
+                        Task {
+                            do {
+                                try await UIApplication.shared.setAlternateIconName(name)
+                                current = name
+                            } catch {}
+                        }
+                    } label: {
+                        VStack(spacing: 8) {
+                            Image(icon.preview)
+                                .resizable()
+                                .frame(width: 76, height: 76)
+                                .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                        .strokeBorder(current == icon.name ? Theme.ember : .clear, lineWidth: 3)
+                                        .padding(-5)
+                                )
+                                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                            Text(icon.title)
+                                .font(.system(size: 12, weight: current == icon.name ? .bold : .medium))
+                                .foregroundStyle(current == icon.name ? Theme.ember : Theme.text)
+                        }
+                    }
+                    .buttonStyle(PressScaleStyle())
+                    .accessibilityAddTraits(current == icon.name ? .isSelected : [])
+                }
+            }
+            .padding(20)
+        }
+        .background(Theme.background)
+        .navigationTitle(Text("appicon.title"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

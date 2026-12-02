@@ -170,6 +170,34 @@ public actor RequestGate {
         self.writePause = writePause
     }
 
+    /// The last time a person acted (an interactive request, or the app said so).
+    /// Starts at creation: right after launch is when a person starts tapping.
+    private var lastUserActivity: ContinuousClock.Instant? = .now
+
+    /// The person is doing something: slow work holds off for a while.
+    public func noteUserActivity() { lastUserActivity = .now }
+
+    /// True when nobody has acted for `quiet` and no tap is waiting.
+    public func isQuiet(for quiet: Duration) -> Bool {
+        let tapWaiting = waiters.contains { $0.priority == .interactive }
+        let recent = lastUserActivity.map { ContinuousClock.now - $0 < quiet } ?? false
+        return !tapWaiting && !recent
+    }
+
+    /// Wait until nobody has acted for `quiet`. Slow requests (a REST list that
+    /// can take tens of seconds on a cold player) call this first: once sent
+    /// they cannot be interrupted, so they are only sent when the person is not
+    /// using the app, and a tap meanwhile waits at most for one short request.
+    public func waitUntilIdle(for quiet: Duration, poll: Duration = .milliseconds(250)) async throws {
+        while true {
+            try Task.checkCancellation()
+            let tapWaiting = waiters.contains { $0.priority == .interactive }
+            let recent = lastUserActivity.map { ContinuousClock.now - $0 < quiet } ?? false
+            if !tapWaiting && !recent { return }
+            try await Task.sleep(for: poll)
+        }
+    }
+
     /// How many requests are waiting for their turn (not counting the one running).
     public var queueLength: Int { waiters.count }
     public var isBusy: Bool { busy }
@@ -181,6 +209,7 @@ public actor RequestGate {
 
     func acquire(priority: RequestPriority, key: String?) async throws {
         try Task.checkCancellation()
+        if priority == .interactive { lastUserActivity = .now }
         if !busy {
             busy = true
         } else {
@@ -196,6 +225,7 @@ public actor RequestGate {
         }
         inFlight += 1
         peakInFlight = max(peakInFlight, inFlight)
+        if priority == .interactive { lastUserActivity = .now }
         sent[priority, default: 0] += 1
         sendOrder.append(priority)
     }

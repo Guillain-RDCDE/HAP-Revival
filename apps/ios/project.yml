@@ -56,7 +56,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIUserInterfaceStyle: Dark
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, processing]
+        BGTaskSchedulerPermittedIdentifiers: [us.poulpe.haprevival.covers]
         NSLocalNetworkUsageDescription: HAP Revival talks to your Sony HAP player on your home network to show what is playing, browse your music and control playback.
         NSBonjourServices:
           - _spotify-connect._tcp
@@ -66,6 +67,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: us.poulpe.haprevival
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The icon colours offered in Settings › Display › App icon.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Cream AppIcon-Petrol AppIcon-Night AppIcon-Walnut AppIcon-Forest AppIcon-Midnight AppIcon-Burgundy AppIcon-Graphite AppIcon-Champagne AppIcon-Vintage"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
         # Runs on an Apple-silicon Mac as "Designed for iPhone" (not Mac Catalyst).

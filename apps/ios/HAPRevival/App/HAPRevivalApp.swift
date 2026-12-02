@@ -1,11 +1,40 @@
+import BackgroundTasks
 import HAPKit
 import SwiftUI
 
 @main
 struct HAPRevivalApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel.shared
     @State private var themes = ThemeStore.shared
     @Environment(\.scenePhase) private var scenePhase
+
+    static let coverTaskID = "us.poulpe.haprevival.covers"
+
+    init() {
+        // Covers ahead of time when the system allows it: on Wi-Fi and power.
+        let model = AppModel.shared
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.coverTaskID, using: .main) { task in
+            MainActor.assumeIsolated {
+                model.catalog.startCoverPrefetch(background: true)
+                task.expirationHandler = {
+                    Task { await ArtworkStore.shared.libraryPrefetcher?.stop() }
+                }
+                Task {
+                    while let p = ArtworkStore.shared.libraryPrefetcher, await p.isRunning {
+                        try? await Task.sleep(for: .seconds(5))
+                    }
+                    task.setTaskCompleted(success: true)
+                }
+            }
+        }
+    }
+
+    static func scheduleCoverTask() {
+        let request = BGProcessingTaskRequest(identifier: coverTaskID)
+        request.requiresNetworkConnectivity = true
+        request.requiresExternalPower = true
+        try? BGTaskScheduler.shared.submit(request)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -20,6 +49,10 @@ struct HAPRevivalApp: App {
                     themes.systemIsDark = UIScreen.main.traitCollection.userInterfaceStyle != .light
                     if new == .active && old != .active && model.isConnected {
                         Task { await model.player.becameActive() }
+                        model.catalog.startCoverPrefetch()
+                    }
+                    if new == .background, model.catalog.coversReady < model.catalog.coversTotal {
+                        Self.scheduleCoverTask()
                     }
                 }
         }
