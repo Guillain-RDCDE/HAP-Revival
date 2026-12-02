@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-12-02, live track changes on macOS)
+
+- **`hap_notify.py` crashed on macOS** with `OSError: [Errno 48] Address already in use`:
+  `main()` opened the listening socket, then `with notifier:` opened it a second time. Windows
+  accepts a second bind of the same port; macOS refuses it. `open()` now does nothing when the
+  socket is already open, and the start-up line shows the port actually used (it said `0` when
+  the system picked one). Checked live on a Mac against a HAP-Z1ES; a test covers the double open.
+
 ### Added (2026-12-01, the radio proxy)
 
 - **`tools/hap_radio_proxy.py` brings https radio stations back.** From any machine on the LAN, it
