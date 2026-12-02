@@ -78,6 +78,8 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: model.host == nil)
         .background(Theme.background.ignoresSafeArea())
+        // Is a newer version on the App Store? Quietly, once a day at most.
+        .task { if !LaunchOptions.noUpdateCheck { await UpdateChecker.shared.checkIfDue() } }
     }
 }
 
@@ -91,7 +93,8 @@ struct MainTabs: View {
         TabView(selection: $model.tab) {
             Tab(String(localized: "tab.home"), systemImage: "house.fill", value: AppTab.home) {
                 NavigationStack(path: $model.homePath) {
-                    HomeView().withRoutes()
+                    // Home hides its navigation bar: the bar goes on the page itself.
+                    HomeView().modifier(DemoBarInset()).withRoutes()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace))
             }
@@ -100,18 +103,21 @@ struct MainTabs: View {
                     SearchView().withRoutes()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(DemoBarInset())
             }
             Tab(String(localized: "tab.library"), systemImage: "square.stack.fill", value: AppTab.library) {
                 NavigationStack(path: $model.libraryPath) {
                     LibraryView().withRoutes()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(DemoBarInset())
             }
             Tab(String(localized: "tab.player"), systemImage: "hifispeaker.fill", value: AppTab.player) {
                 NavigationStack {
                     PlayerSettingsView()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(DemoBarInset())
             }
         }
         .modifier(MiniPlayerAccessory(namespace: playerNamespace))

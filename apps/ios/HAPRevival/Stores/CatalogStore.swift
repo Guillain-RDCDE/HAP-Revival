@@ -725,7 +725,8 @@ final class CatalogStore {
 
     /// The app leaves the screen: if every cover was asked for, the daemon takes over.
     func handCoversToBackground() {
-        guard BackgroundCovers.shared.isWanted else { return }
+        // The demo player lives inside the app: the system's transfer daemon cannot reach it.
+        guard BackgroundCovers.shared.isWanted, !DemoPlayer.isDemo(host: host) else { return }
         let token = UIApplication.shared.beginBackgroundTask(withName: "covers.handover") {}
         Task {
             defer { UIApplication.shared.endBackgroundTask(token) }
@@ -755,7 +756,7 @@ final class CatalogStore {
         }
         if coversTotal > 0, coversReady >= coversTotal {
             finishedAll()
-        } else if UIApplication.shared.applicationState == .background {
+        } else if UIApplication.shared.applicationState == .background, !DemoPlayer.isDemo(host: host) {
             await BackgroundCovers.shared.handOver(coverURLs)
         }
     }

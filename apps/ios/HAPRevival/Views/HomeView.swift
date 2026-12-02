@@ -226,7 +226,8 @@ struct PlayerChip: View {
             case .connected: return player.power == "standby" ? String(localized: "conn.state.standby") : String(localized: "conn.state.connected")
             }
         }
-        let name = model.systemInfo?.model ?? model.host ?? "HAP"
+        var name = model.systemInfo?.model ?? model.host ?? "HAP"
+        if model.isDemo { name = String(localized: "demo.chip \(model.systemInfo?.model ?? DemoPlayer.model)") }
         switch model.state {
         case .connecting: return String(localized: "conn.connecting \(name)")
         case .unreachable: return String(localized: "conn.unreachable \(name)")

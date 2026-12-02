@@ -32,6 +32,12 @@ targets:
       - path: HAPRevival
         excludes:
           - "**/.DS_Store"
+          - "Resources/DemoLibrary"
+          - "Resources/DemoLibrary/**"
+      # The demo player's invented library, kept as one folder in the app (Tools/make_demo_library.py).
+      - path: HAPRevival/Resources/DemoLibrary
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: HAPKit
         product: HAPKit

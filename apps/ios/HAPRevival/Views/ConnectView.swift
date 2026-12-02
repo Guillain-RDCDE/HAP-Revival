@@ -92,6 +92,8 @@ struct ConnectView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.tertiaryText)
                 }
+
+                DemoEntry()
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 30)

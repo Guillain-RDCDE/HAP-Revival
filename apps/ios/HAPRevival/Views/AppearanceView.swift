@@ -59,8 +59,8 @@ struct ThemePreviewCard: View {
                     .fill(LinearGradient(colors: [palette.accent.color, palette.accent2.color.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: "Kind of Blue").font(.system(size: 11, weight: .bold)).foregroundStyle(palette.text.color)
-                    Text(verbatim: "Miles Davis").font(.system(size: 10)).foregroundStyle(palette.secondaryText.color)
+                    Text(verbatim: "Copper Skies").font(.system(size: 11, weight: .bold)).foregroundStyle(palette.text.color)
+                    Text(verbatim: "Ines Morow").font(.system(size: 10)).foregroundStyle(palette.secondaryText.color)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "play.fill")

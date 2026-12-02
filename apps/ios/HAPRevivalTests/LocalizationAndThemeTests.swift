@@ -19,7 +19,7 @@ struct LocalizationTests {
     /// (checked one by one: "Version", "Pause", "Position", "Standby", "Auto"…).
     static let cognates: Set<String> = [
         "about.version", "catalog.title", "connect.manual.placeholder", "error.details", "np.hiRes", "np.pause",
-        "np.position", "power.standby", "sound.bass", "sound.oversampling", "sound.value.auto", "tab.player", "vol.title",
+        "np.position", "power.standby", "sound.bass", "sound.oversampling", "sound.value.auto", "tab.player", "update.section", "vol.title",
     ]
 
     func catalog() throws -> [String: [String: Any]] {

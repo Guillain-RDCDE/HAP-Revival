@@ -326,6 +326,34 @@ NEW_PLURALS = {
 }
 
 
+# The built-in demo player and the App Store update check. key -> [en, fr, de, es, it, ja]
+DEMO_AND_UPDATES = {
+    "demo.title": ["No player at hand?", "Pas de lecteur sous la main ?", "Kein Player zur Hand?", "¿No tiene un reproductor a mano?", "Nessun lettore a portata di mano?", "プレーヤーがお手元にありませんか？"],
+    "demo.try": ["Try without a player (demo)", "Essayer sans lecteur (démo)", "Ohne Player ausprobieren (Demo)", "Probar sin reproductor (demo)", "Prova senza lettore (demo)", "プレーヤーなしで試す（デモ）"],
+    "demo.hint": ["A simulated player with an invented library shows every feature. Nothing goes over the network.", "Un lecteur simulé, avec une bibliothèque inventée, montre toutes les fonctions. Rien ne passe par le réseau.", "Ein simulierter Player mit einer erfundenen Sammlung zeigt alle Funktionen. Nichts geht über das Netzwerk.", "Un reproductor simulado con una biblioteca inventada muestra todas las funciones. Nada pasa por la red.", "Un lettore simulato con una libreria inventata mostra tutte le funzioni. Nulla passa dalla rete.", "架空のライブラリを持つ模擬プレーヤーで、すべての機能を試せます。ネットワークには何も送信しません。"],
+    "demo.bar": ["Demo mode — simulated player", "Mode démo — lecteur simulé", "Demomodus — simulierter Player", "Modo demo — reproductor simulado", "Modalità demo — lettore simulato", "デモモード — 模擬プレーヤー"],
+    "demo.quit": ["Quit demo", "Quitter la démo", "Demo beenden", "Salir de la demo", "Esci dalla demo", "デモを終了"],
+    "demo.playerNote": ["Demo player, simulated in the app", "Lecteur de démonstration, simulé dans l'appli", "Demo-Player, in der App simuliert", "Reproductor de demostración, simulado en la app", "Lettore dimostrativo, simulato nell'app", "アプリ内で模擬したデモ用プレーヤー"],
+    "update.section": ["Updates", "Mises à jour", "Updates", "Actualizaciones", "Aggiornamenti", "アップデート"],
+    "update.installed": ["Installed version", "Version installée", "Installierte Version", "Versión instalada", "Versione installata", "インストール済みのバージョン"],
+    "update.check": ["Check for updates", "Vérifier les mises à jour", "Nach Updates suchen", "Buscar actualizaciones", "Cerca aggiornamenti", "アップデートを確認"],
+    "update.upToDate": ["Up to date", "À jour", "Aktuell", "Actualizada", "Aggiornata", "最新です"],
+    "update.notPublished": ["Not on the App Store yet", "Pas encore sur l'App Store", "Noch nicht im App Store", "Aún no está en el App Store", "Non ancora sull'App Store", "まだApp Storeにありません"],
+    "update.failed": ["Could not check", "Vérification impossible", "Prüfung nicht möglich", "No se pudo comprobar", "Verifica non riuscita", "確認できませんでした"],
+    "update.available": ["Update available", "Mise à jour disponible", "Update verfügbar", "Actualización disponible", "Aggiornamento disponibile", "アップデートがあります"],
+    "update.install": ["Install", "Installer", "Installieren", "Instalar", "Installa", "インストール"],
+    "update.testflight": ["Updates via TestFlight", "Mises à jour par TestFlight", "Updates über TestFlight", "Actualizaciones por TestFlight", "Aggiornamenti tramite TestFlight", "TestFlightでアップデート"],
+    "update.testflight.note": ["This copy comes from TestFlight: new builds arrive in the TestFlight app.", "Cette copie vient de TestFlight : les nouvelles versions arrivent dans l'appli TestFlight.", "Diese Kopie stammt aus TestFlight: Neue Versionen kommen über die TestFlight-App.", "Esta copia procede de TestFlight: las nuevas versiones llegan en la app TestFlight.", "Questa copia viene da TestFlight: le nuove versioni arrivano nell'app TestFlight.", "このアプリはTestFlightから入手したものです。新しいビルドはTestFlightアプリに届きます。"],
+    "update.openTestFlight": ["Open", "Ouvrir", "Öffnen", "Abrir", "Apri", "開く"],
+    "update.note": ["Once a day, HAP Revival asks the App Store whether a newer version exists, sending only the app's identifier and a country code. An app cannot update itself on iOS: Install opens the App Store page, and iOS's automatic updates do the rest.", "Une fois par jour, HAP Revival demande à l'App Store s'il existe une version plus récente, en n'envoyant que l'identifiant de l'appli et un code pays. Sur iOS, une appli ne peut pas se mettre à jour toute seule : Installer ouvre sa page sur l'App Store, et les mises à jour automatiques d'iOS font le reste.", "Einmal am Tag fragt HAP Revival den App Store, ob es eine neuere Version gibt, und sendet dabei nur die Kennung der App und einen Ländercode. Unter iOS kann sich eine App nicht selbst aktualisieren: Installieren öffnet ihre Seite im App Store, die automatischen Updates von iOS erledigen den Rest.", "Una vez al día, HAP Revival pregunta al App Store si hay una versión más reciente, enviando solo el identificador de la app y un código de país. En iOS una app no puede actualizarse sola: Instalar abre su página en el App Store y las actualizaciones automáticas de iOS hacen el resto.", "Una volta al giorno HAP Revival chiede all'App Store se esiste una versione più recente, inviando solo l'identificativo dell'app e un codice paese. Su iOS un'app non può aggiornarsi da sola: Installa apre la sua pagina sull'App Store e gli aggiornamenti automatici di iOS fanno il resto.", "HAP Revivalは1日に1回、新しいバージョンがあるかをApp Storeに問い合わせます。送るのはアプリの識別子と国コードだけです。iOSではアプリが自分自身をアップデートすることはできません。「インストール」でApp Storeのページが開き、あとはiOSの自動アップデートが行います。"],
+}
+
+DEMO_AND_UPDATES_FORMATS = {
+    "demo.chip %@": ["%@ · demo", "%@ · démo", "%@ · Demo", "%@ · demo", "%@ · demo", "%@・デモ"],
+    "update.version %@": ["Version %@ on the App Store", "Version %@ sur l'App Store", "Version %@ im App Store", "Versión %@ en el App Store", "Versione %@ sull'App Store", "App Storeにバージョン%@があります"],
+}
+
+
 def unit(value):
     return {"stringUnit": {"state": "translated", "value": value}}
 
@@ -334,7 +362,7 @@ def main():
     strings = {}
     for key, web_key in BORROWED.items():
         strings[key] = {"localizations": {l: unit(LOCALES[l][web_key]) for l in LANGS}}
-    for key, values in {**OWN, **FORMATS, **NEW, **NEW_FORMATS, **SOUND}.items():
+    for key, values in {**OWN, **FORMATS, **NEW, **NEW_FORMATS, **SOUND, **DEMO_AND_UPDATES, **DEMO_AND_UPDATES_FORMATS}.items():
         assert len(values) == 6, key
         strings[key] = {"localizations": {l: unit(v) for l, v in zip(LANGS, values)}}
     for key, forms in {**PLURALS, **NEW_PLURALS}.items():

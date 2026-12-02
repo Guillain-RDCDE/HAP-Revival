@@ -45,6 +45,16 @@ directly over your home network; no helper computer, no web view.
   elsewhere. Each change takes about half a minute on the player; if it fails the list goes back as it was.
 - Optional lock-screen and Control Center controls (Player tab › This app).
 - English, French, German, Spanish, Italian, Japanese.
+- **Demo mode** (connect screen › *Try without a player*): an imaginary HAP-S1 inside the app
+  (`HAPKit/DemoPlayer.swift`, an `HTTPTransport`), so every screen and control works with no player and no
+  network — playback, queue, volume, standby, sound settings, favourites, playlists, the first-run download. Its
+  library is invented: names, tracks and abstract covers made by `Tools/make_demo_library.py`
+  (`Resources/DemoLibrary/`). A bar over the tabs says it is a demo and leads out.
+- **Updates** (Player › Updates): the installed version, a quiet check at most once a day plus *Check for
+  updates*, against Apple's public lookup (`itunes.apple.com/lookup`, the bundle id and a country code only;
+  the device's storefront, then us, fr, jp, de). A newer version shows *Update available — Install*, which opens
+  the App Store page: iOS does not let an app update itself; the App Store (and automatic updates) do. A
+  TestFlight build says so and opens TestFlight. Privacy: `docs/PRIVACY.md`.
 
 The player's quirks it is built around are in `docs/16-gotchas.md`; the client is `HAPKit/`.
 
@@ -74,6 +84,9 @@ prints the app's `PERF` marks (ms since launch, memory) and the player's request
 Run against the mock without a player: `python3 Tools/demo_player.py`, then launch the app in the
 simulator with the argument `-HAPHost 127.0.0.1` (or type `127.0.0.1` on the connect screen).
 `Tools/screenshots.sh <simulator-udid>` recaptures the screenshots.
+App Store screenshots come from the built-in demo instead (no mock needed):
+`Tools/store_screenshots.sh <simulator-udid> <out-dir> [fr en de es it ja]` (launch arguments `-HAPDemo`,
+`-HAPDemoFresh`, `-HAPHideDemoBar`, `-HAPNoUpdateCheck`).
 
 Check the client against a real player, read-only: `swift run --package-path HAPKit hap-smoke <ip>`.
 On macOS 15+ a freshly built command-line tool may be refused the local network; relay through

@@ -12,7 +12,12 @@ struct PlayerSettingsView: View {
 
     var body: some View {
         @Bindable var model = model
+        ScrollViewReader { proxy in
         List {
+            if case .available(let version) = UpdateChecker.shared.status {
+                Section { UpdateAvailableRow(version: version) }
+            }
+
             Section {
                 playerCard
                     .listRowInsets(EdgeInsets())
@@ -94,8 +99,10 @@ struct PlayerSettingsView: View {
                 SettingHeader(title: String(localized: "app.title"), icon: "iphone")
             }
 
+            UpdateSection()
+                .id("updates")
+
             Section("about.title") {
-                LabeledContent("about.version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
                 Link(destination: URL(string: "https://github.com/Guillain-RDCDE/HAP-Revival")!) {
                     Label("about.project", systemImage: "chevron.left.forwardslash.chevron.right")
                 }
@@ -105,6 +112,13 @@ struct PlayerSettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .task {
+            // `-HAPScreen updates` (screenshots, UI checks): open on the Updates section.
+            guard LaunchOptions.screen == "updates" else { return }
+            try? await Task.sleep(for: .seconds(1))
+            withAnimation { proxy.scrollTo("updates", anchor: .top) }
+        }
+        }
         .background(Theme.background)
         .navigationTitle(Text("tab.player"))
         .navigationDestination(isPresented: $showAppearance) { AppearanceView() }
@@ -142,7 +156,7 @@ struct PlayerSettingsView: View {
                     Text(model.systemInfo?.model ?? "HAP")
                         .font(.system(size: 20, weight: .bold))
                     PlayerChip(showsName: false)
-                    Text([model.host, model.systemInfo.map { String(localized: "player.firmware \($0.firmware)") }]
+                    Text([model.isDemo ? String(localized: "demo.playerNote") : model.host, model.systemInfo.map { String(localized: "player.firmware \($0.firmware)") }]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 12).monospaced())
                         .foregroundStyle(Theme.tertiaryText)

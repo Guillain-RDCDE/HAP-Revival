@@ -59,7 +59,10 @@ final class AppModel {
         // Launch arguments (`-HAPHost 127.0.0.1`) win over the saved player:
         // that is how the screenshots and UI checks point the app at the mock.
         let saved = UserDefaults.standard.string(forKey: Keys.host)
-        if let host = LaunchOptions.host ?? saved, !host.isEmpty {
+        if LaunchOptions.demo {
+            // Screenshots and UI checks: the built-in demo player, fresh unless asked to keep its copy.
+            startDemo(fresh: LaunchOptions.arguments.contains("-HAPDemoFresh"))
+        } else if let host = LaunchOptions.host ?? saved, !host.isEmpty {
             connect(to: host)
         }
         if let tab = LaunchOptions.tab { self.tab = tab }
@@ -74,6 +77,16 @@ final class AppModel {
     }
 
     var isConnected: Bool { connection != nil }
+    /// True while the built-in demo player is the "player" (no network at all).
+    var isDemo: Bool { DemoPlayer.isDemo(host: host) }
+
+    /// "Try without a player": the imaginary HAP inside the app, its library
+    /// downloaded afresh so the first-run record shows, as with a real player.
+    func startDemo(fresh: Bool = true) {
+        disconnect()
+        if fresh { DemoMode.forgetCopy() }
+        connect(to: DemoPlayer.host)
+    }
 
     /// `-HAPTapTest` (timed scenarios): from 2 s after launch, a play/pause tap
     /// every 1.7 s for 40 s, each one timed from the tap to the player's answer.
@@ -100,11 +113,22 @@ final class AppModel {
         disconnect()
         self.host = host
         UserDefaults.standard.set(host, forKey: Keys.host)
-        let connection = HAPConnection(host: host, port: port)
+        let transport: HTTPTransport
+        if DemoPlayer.isDemo(host: host) {
+            do {
+                transport = try DemoMode.makePlayer()
+            } catch {
+                state = .unreachable(UserFacingError(error))
+                return
+            }
+        } else {
+            transport = URLSessionTransport()
+        }
+        let connection = HAPConnection(host: host, port: port, transport: transport)
         self.connection = connection
         ArtworkStore.shared.connection = connection
         state = .connecting
-        player.start(client: HAPClient(connection: connection), usePush: !LaunchOptions.noPush)
+        player.start(client: HAPClient(connection: connection), usePush: !LaunchOptions.noPush && !DemoPlayer.isDemo(host: host))
         catalog.start(connection: connection)
         lockScreen.setEnabled(lockScreenEnabled)
         Task {
@@ -128,7 +152,9 @@ final class AppModel {
 
     /// Forget the player and go back to the connect screen.
     func forgetPlayer() {
+        let wasDemo = isDemo
         disconnect()
+        if wasDemo { DemoMode.forgetCopy() }
         host = nil
         UserDefaults.standard.removeObject(forKey: Keys.host)
     }
@@ -202,6 +228,14 @@ enum LaunchOptions {
     }
 
     static var host: String? { value("-HAPHost") }
+    /// `-HAPDemo`: open on the built-in demo player (`-HAPDemoFresh` downloads its library again).
+    static var demo: Bool { arguments.contains("-HAPDemo") || arguments.contains("-HAPDemoFresh") }
+    /// `-HAPHideDemoBar`: no demo bar (App Store screenshots, where the whole picture is the demo).
+    static var hideDemoBar: Bool { arguments.contains("-HAPHideDemoBar") }
+    /// No App Store version check: unit tests, and `-HAPNoUpdateCheck` (screenshots).
+    static var noUpdateCheck: Bool {
+        arguments.contains("-HAPNoUpdateCheck") || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
     static var tab: AppTab? { value("-HAPTab").flatMap(AppTab.init(rawValue:)) }
     /// `nowplaying`, `album:<id>`, `artist:<id>`, `playlist:<id>`, `sound`, `search:<text>`.
     static var screen: String? { value("-HAPScreen") }
