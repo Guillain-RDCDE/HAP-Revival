@@ -1,0 +1,59 @@
+{
+ "lists": [
+  {"key":"daily_mix_1","title":"Daily Mix 1","blurb":"","refresh":"daily","tids":[1,2,3]},
+  {"key":"daily_mix_2","title":"Daily Mix 2","blurb":"","refresh":"daily","tids":[4,5,6]},
+  {"key":"on_repeat","title":"On Repeat","blurb":"","refresh":"daily","tids":[7,8]}
+ ],
+ "registry": {
+  "daily_mix_1": {
+   "id": 3,
+   "name": "Daily Mix 1",
+   "tids": [1,2,3],
+   "version": 3
+  },
+  "daily_mix_2": {
+   "id": 4,
+   "name": "Daily Mix 2",
+   "tids": [4,5,9],
+   "version": 3
+  },
+  "on_repeat": {
+   "id": 5,
+   "name": "On Repeat",
+   "tids": [7,8],
+   "version": 2
+  },
+  "evening": {
+   "id": 6,
+   "name": "Evening",
+   "tids": [10,11],
+   "version": 2
+  }
+ },
+ "on_player": {
+  "3": {
+   "name": "Daily Mix 1",
+   "version": 3
+  },
+  "4": {
+   "name": "Daily Mix 2",
+   "version": 3
+  },
+  "5": {
+   "name": "On Repeat",
+   "version": 3
+  },
+  "6": {
+   "name": "Evening",
+   "version": 2
+  }
+ },
+ "plan": [
+  {"op":"keep","key":"daily_mix_1","id":3},
+  {"op":"create","key":"daily_mix_2","name":"Daily Mix 2","tids":[4,5,6]},
+  {"op":"delete","key":"daily_mix_2","id":4},
+  {"op":"delete","key":"evening","id":6},
+  {"op":"create","key":"on_repeat","name":"On Repeat","tids":[7,8]},
+  {"op":"forget","key":"on_repeat","id":5}
+ ]
+}
