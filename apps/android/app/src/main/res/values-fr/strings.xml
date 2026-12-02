@@ -45,9 +45,15 @@
     <string name="playlist_deleted">Playlist supprimée</string>
     <string name="playlist_created">Playlist « %1$s » créée</string>
     <string name="playlist_add_to">Ajouter à une playlist</string>
-    <string name="playlist_adding">Ajout %1$d sur %2$d…</string>
     <string name="playlist_added">Ajouté à « %1$s »</string>
-    <string name="playlist_pacing_note">Le lecteur prend une piste à la fois, environ une par seconde.</string>
+    <string name="playlist_slow_note">Le lecteur met 20 à 30 secondes à enregistrer un changement.</string>
+    <string name="playlist_saving">Enregistrement de « %1$s » sur le lecteur…</string>
+    <string name="playlist_busy">Patientez : le lecteur enregistre encore le dernier changement.</string>
+    <string name="playlist_changed">La playlist a changé sur le lecteur. La voici à jour.</string>
+    <string name="playlist_edit_failed">Le lecteur n\'a pas enregistré le changement. La liste est revenue comme avant.</string>
+    <string name="playlist_edit_hint">Glissez une piste vers la gauche pour la retirer. Faites glisser ≡ pour la déplacer.</string>
+    <string name="playlist_remove_track">Retirer de la playlist</string>
+    <string name="playlist_move_track">Déplacer</string>
     <string name="playlist_automatic">Créée par le lecteur</string>
     <string name="playlist_yours">Votre playlist</string>
     <string name="playlist_auto_newly_added">Ajouts récents</string>
@@ -58,7 +64,6 @@
     <string name="artist_label">Artiste</string>
     <string name="playlist_label">Playlist</string>
     <string name="play">Lecture</string>
-    <string name="play_first_note">Lecture de la première piste : l\'API du lecteur ne met en file qu\'une piste à la fois.</string>
     <string name="add_album_to_playlist">Ajouter l\'album à une playlist</string>
     <string name="go_to_album">Aller à l\'album</string>
     <string name="go_to_artist">Aller à l\'artiste</string>

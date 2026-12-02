@@ -45,9 +45,15 @@
     <string name="playlist_deleted">Playlist gelöscht</string>
     <string name="playlist_created">Playlist „%1$s“ erstellt</string>
     <string name="playlist_add_to">Zur Playlist hinzufügen</string>
-    <string name="playlist_adding">Füge %1$d von %2$d hinzu…</string>
     <string name="playlist_added">Zu „%1$s“ hinzugefügt</string>
-    <string name="playlist_pacing_note">Der Player nimmt einen Titel nach dem anderen, etwa einen pro Sekunde.</string>
+    <string name="playlist_slow_note">Der Player braucht 20 bis 30 Sekunden, um eine Änderung zu speichern.</string>
+    <string name="playlist_saving">„%1$s“ wird auf dem Player gespeichert…</string>
+    <string name="playlist_busy">Bitte warten: Der Player speichert noch die letzte Änderung.</string>
+    <string name="playlist_changed">Die Playlist wurde auf dem Player geändert. Hier ist sie neu geladen.</string>
+    <string name="playlist_edit_failed">Der Player hat die Änderung nicht gespeichert. Die Liste ist wieder wie vorher.</string>
+    <string name="playlist_edit_hint">Titel nach links wischen, um ihn zu entfernen. ≡ ziehen, um ihn zu verschieben.</string>
+    <string name="playlist_remove_track">Aus der Playlist entfernen</string>
+    <string name="playlist_move_track">Verschieben</string>
     <string name="playlist_automatic">Vom Player erstellt</string>
     <string name="playlist_yours">Deine Playlist</string>
     <string name="playlist_auto_newly_added">Neu hinzugefügt</string>
@@ -58,7 +64,6 @@
     <string name="artist_label">Künstler</string>
     <string name="playlist_label">Playlist</string>
     <string name="play">Abspielen</string>
-    <string name="play_first_note">Erster Titel wird gespielt: Die API des Players reiht nur einen Titel ein.</string>
     <string name="add_album_to_playlist">Album zu einer Playlist hinzufügen</string>
     <string name="go_to_album">Zum Album</string>
     <string name="go_to_artist">Zum Künstler</string>

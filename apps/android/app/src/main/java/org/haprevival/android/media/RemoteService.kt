@@ -131,6 +131,12 @@ class RemoteService : Service() {
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, np.artist)
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, np.album)
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, (np.durationSec * 1000).toLong())
+                .apply {
+                    if (np.listCount > 1) {
+                        putLong(MediaMetadataCompat.METADATA_KEY_TRACK_NUMBER, (np.listIndex + 1L).coerceAtMost(np.listCount.toLong()))
+                        putLong(MediaMetadataCompat.METADATA_KEY_NUM_TRACKS, np.listCount.toLong())
+                    }
+                }
                 .apply { if (artUrl == np.coverArtUrl) art?.let { putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it) } }
                 .build(),
         )
@@ -205,6 +211,13 @@ class RemoteService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** The album, and where the track is in the queue when it holds a list: "Track 3 of 10". */
+    private fun subText(np: org.haprevival.hapkit.NowPlaying?): String {
+        if (np == null) return ""
+        val place = if (np.listCount > 1) getString(R.string.np_track_of, (np.listIndex + 1).coerceAtMost(np.listCount), np.listCount) else null
+        return listOfNotNull(place, np.album.takeIf { it.isNotEmpty() }).joinToString(" · ")
+    }
+
     private fun build(): android.app.Notification {
         val np = last?.np
         val playing = np?.isPlaying == true
@@ -212,7 +225,7 @@ class RemoteService : Service() {
             .setSmallIcon(R.drawable.ic_stat_hap)
             .setContentTitle(np?.title?.takeIf { it.isNotEmpty() } ?: getString(R.string.app_name))
             .setContentText(np?.artist.orEmpty())
-            .setSubText(np?.album.orEmpty())
+            .setSubText(subText(np))
             .setLargeIcon(art)
             .setContentIntent(openApp())
             .setDeleteIntent(action(ACTION_CLOSE, 4))

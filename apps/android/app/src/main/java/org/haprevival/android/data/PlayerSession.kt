@@ -241,7 +241,9 @@ class PlayerSession(
 
     private suspend fun poll(h: Hap, full: Boolean, sound: Boolean) {
         try {
-            val np = h.client.nowPlaying()
+            val read = h.client.nowPlaying()
+            val s = starting
+            val np = if (s != null && read.trackId == s.trackId && read.listCount < s.count) read.copy(listIndex = s.index, listCount = s.count) else read
             _playing.value = PlayingSnapshot(np, SystemClock.elapsedRealtime())
             if (full || _power.value.isEmpty()) {
                 _power.value = h.client.powerStatus()
@@ -327,20 +329,52 @@ class PlayerSession(
         }
     }
 
-    /** Play one track. The read-back can lag several seconds, so show it at once. */
-    fun playTrack(track: Track) {
+    /** Show [track] as playing at once: the player's read-back can lag several seconds. */
+    private fun showStarting(track: Track, index: Int, count: Int) {
         optimistic {
             it.copy(
                 state = PlaybackState.PLAYING, title = track.name, artist = track.artist, album = track.album,
                 uri = "audio:track?id=${track.id}", positionSec = 0.0, durationSec = track.durationSec.toDouble(),
                 format = track.format ?: it.format, favoriteType = track.favoriteType,
                 coverArtUrl = track.coverId?.let { id -> hap?.endpoint?.coverArtUrl(id) } ?: it.coverArtUrl,
-                backgroundArgb = null, listIndex = 0, listCount = 1,
+                backgroundArgb = null, listIndex = index, listCount = count,
             )
         }
+    }
+
+    /** Play one track, alone in the queue. */
+    fun playTrack(track: Track) {
+        showStarting(track, 0, 1)
         launchAction { h ->
             h.client.playTrack(track.id)
             pokeSoon(3000)
+            delay(3000)
+            pokeSoon(5000)
+        }
+    }
+
+    /** A list being started: until its fill call is in, a poll still reads a one-track queue. */
+    private data class Starting(val trackId: Long, val index: Int, val count: Int)
+
+    @Volatile
+    private var starting: Starting? = null
+
+    /**
+     * Play [tracks] as the player's queue, from [startIndex]: next and previous then move
+     * inside the list. Two calls half a second apart (hapkit's ListPlayer).
+     */
+    fun playList(tracks: List<Track>, startIndex: Int) {
+        if (startIndex !in tracks.indices) return
+        val track = tracks[startIndex]
+        showStarting(track, startIndex, tracks.size)
+        starting = Starting(track.id, startIndex, tracks.size)
+        launchAction { h ->
+            try {
+                h.queue.playTracks(tracks.map { it.id }, startIndex)
+            } finally {
+                starting = null
+            }
+            pokeSoon(1500)
             delay(3000)
             pokeSoon(5000)
         }

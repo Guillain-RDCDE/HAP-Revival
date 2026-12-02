@@ -45,9 +45,15 @@
     <string name="playlist_deleted">Lista eliminada</string>
     <string name="playlist_created">Lista «%1$s» creada</string>
     <string name="playlist_add_to">Añadir a una lista</string>
-    <string name="playlist_adding">Añadiendo %1$d de %2$d…</string>
     <string name="playlist_added">Añadido a «%1$s»</string>
-    <string name="playlist_pacing_note">El reproductor acepta una pista cada vez, aproximadamente una por segundo.</string>
+    <string name="playlist_slow_note">El reproductor tarda de 20 a 30 segundos en guardar un cambio.</string>
+    <string name="playlist_saving">Guardando «%1$s» en el reproductor…</string>
+    <string name="playlist_busy">Espera: el reproductor aún está guardando el último cambio.</string>
+    <string name="playlist_changed">La lista cambió en el reproductor. Aquí está de nuevo.</string>
+    <string name="playlist_edit_failed">El reproductor no guardó el cambio. La lista vuelve a estar como antes.</string>
+    <string name="playlist_edit_hint">Desliza una pista a la izquierda para quitarla. Arrastra ≡ para moverla.</string>
+    <string name="playlist_remove_track">Quitar de la lista</string>
+    <string name="playlist_move_track">Mover</string>
     <string name="playlist_automatic">Creada por el reproductor</string>
     <string name="playlist_yours">Tu lista</string>
     <string name="playlist_auto_newly_added">Añadidos recientemente</string>
@@ -58,7 +64,6 @@
     <string name="artist_label">Artista</string>
     <string name="playlist_label">Lista</string>
     <string name="play">Reproducir</string>
-    <string name="play_first_note">Reproduciendo la primera pista: la API del reproductor encola una pista cada vez.</string>
     <string name="add_album_to_playlist">Añadir el álbum a una lista</string>
     <string name="go_to_album">Ir al álbum</string>
     <string name="go_to_artist">Ir al artista</string>

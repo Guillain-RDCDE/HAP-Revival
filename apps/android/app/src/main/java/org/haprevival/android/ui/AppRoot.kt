@@ -134,6 +134,13 @@ fun AppRoot(onFinish: () -> Unit) {
             }
 
             override fun play(track: Track) = app.session.playTrack(track)
+            override fun playList(tracks: List<Track>, start: Track) {
+                // The player may list tracks it cannot play: leave them out of the queue.
+                val playable = tracks.filter { it.playable }
+                val i = playable.indexOf(start)
+                if (i < 0) app.session.playTrack(start) else app.session.playList(playable, i)
+            }
+
             override fun trackMenu(track: Track) {
                 menuTrack = track
             }
@@ -215,9 +222,9 @@ fun AppRoot(onFinish: () -> Unit) {
                             .background(Hap.SurfaceHighest).padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CircularProgressIndicator(progress = { if (j.total > 0) j.done.toFloat() / j.total else 0f }, color = Hap.Gold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        CircularProgressIndicator(color = Hap.Gold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text(stringResource(R.string.playlist_adding, j.done, j.total) + " · " + j.playlistName, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.playlist_saving, j.playlistName), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 SnackbarHost(snackbar) { data ->

@@ -46,9 +46,15 @@
     <string name="playlist_deleted">Playlist deleted</string>
     <string name="playlist_created">Playlist “%1$s” created</string>
     <string name="playlist_add_to">Add to playlist</string>
-    <string name="playlist_adding">Adding %1$d of %2$d…</string>
     <string name="playlist_added">Added to “%1$s”</string>
-    <string name="playlist_pacing_note">The player takes one track at a time, about one per second.</string>
+    <string name="playlist_slow_note">The player takes 20 to 30 seconds to save a change.</string>
+    <string name="playlist_saving">Saving “%1$s” on the player…</string>
+    <string name="playlist_busy">Please wait: the player is still saving the last change.</string>
+    <string name="playlist_changed">The playlist changed on the player. Here it is again.</string>
+    <string name="playlist_edit_failed">The player did not save the change. The list is back as it was.</string>
+    <string name="playlist_edit_hint">Swipe a track left to remove it. Drag ≡ to move it.</string>
+    <string name="playlist_remove_track">Remove from playlist</string>
+    <string name="playlist_move_track">Move</string>
     <string name="playlist_automatic">Made by the player</string>
     <string name="playlist_yours">Your playlist</string>
     <string name="playlist_auto_newly_added">Newly added</string>
@@ -59,7 +65,6 @@
     <string name="artist_label">Artist</string>
     <string name="playlist_label">Playlist</string>
     <string name="play">Play</string>
-    <string name="play_first_note">Playing the first track: the player\'s API queues one track at a time.</string>
     <string name="add_album_to_playlist">Add the album to a playlist</string>
     <string name="go_to_album">Go to album</string>
     <string name="go_to_artist">Go to artist</string>

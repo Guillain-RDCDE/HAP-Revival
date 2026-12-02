@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,7 @@ import org.haprevival.hapkit.Album
 import org.haprevival.hapkit.Artist
 import org.haprevival.hapkit.Catalog
 import org.haprevival.hapkit.HapException
+import org.haprevival.hapkit.HapPlaylistChangedException
 import org.haprevival.hapkit.Playlist
 import org.haprevival.hapkit.Priority
 import org.haprevival.hapkit.Track
@@ -34,8 +36,17 @@ data class HomeData(
     val loaded: Boolean = false,
 )
 
-/** A playlist write in progress (paced: about one track per second). */
-data class PlaylistJob(val playlistName: String, val done: Int, val total: Int)
+/** A playlist write in progress: the player takes 20 to 30 s to answer one. */
+data class PlaylistJob(val playlistName: String)
+
+/** How a playlist edit ended. */
+enum class EditResult {
+    SAVED,
+
+    /** The playlist was not what the screen showed (edited elsewhere): read it again. */
+    CHANGED,
+    FAILED,
+}
 
 /**
  * The library as the app sees it: a catalogue kept on disk (because a root listing costs
@@ -61,6 +72,11 @@ class LibraryRepository(
 
     private val _playlistJob = MutableStateFlow<PlaylistJob?>(null)
     val playlistJob: StateFlow<PlaylistJob?> = _playlistJob.asStateFlow()
+
+    private val _playlistRevision = MutableStateFlow(0)
+
+    /** Bumped after every playlist write, so open playlist screens read the player again. */
+    val playlistRevision: StateFlow<Int> = _playlistRevision.asStateFlow()
 
     private var host: String? = null
     private var catalogJob: Job? = null
@@ -281,28 +297,81 @@ class LibraryRepository(
         }
     }
 
-    /** Append tracks to a playlist, one call each, paced; progress goes to [playlistJob]. */
+    /**
+     * Append tracks to a playlist in one call (several ids under one type 4); the
+     * banner shows [playlistJob] meanwhile.
+     */
     fun addToPlaylist(playlist: Playlist, trackIds: List<Long>) {
         val h = session.hap ?: return
-        if (_playlistJob.value != null) return
+        if (_playlistJob.value != null) {
+            session.message(R.string.playlist_busy)
+            return
+        }
+        _playlistJob.value = PlaylistJob(playlist.name)
         scope.launch {
-            _playlistJob.value = PlaylistJob(playlist.name, 0, trackIds.size)
             try {
-                h.playlists.append(playlist.id, trackIds) { done, total ->
-                    _playlistJob.value = PlaylistJob(playlist.name, done, total)
-                }
-                val fresh = runCatching { h.library.playlist(playlist.id, Priority.BROWSE) }.getOrNull()
-                updatePlaylists { list -> list.map { if (it.id == playlist.id) fresh ?: it.copy(trackCount = it.trackCount + trackIds.size) else it } }
-                invalidate("playlist:${playlist.id}")
+                h.playlists.append(playlist.id, trackIds)
+                afterWrite(playlist.id) { it.copy(trackCount = it.trackCount + trackIds.size) }
                 session.message(R.string.playlist_added, playlist.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HapException) {
+                afterWrite(playlist.id) { it }
                 session.message(R.string.error_action, e.message.orEmpty())
             } finally {
                 _playlistJob.value = null
             }
         }
+    }
+
+    /** Remove the track at [position] of a user playlist. Runs on in the app if the screen goes. */
+    suspend fun removeFromPlaylist(playlist: Playlist, position: Int, track: Track): EditResult =
+        edit(playlist, { it.copy(trackCount = (it.trackCount - 1).coerceAtLeast(0)) }) { h ->
+            h.playlists.remove(playlist.id, position, track.id)
+        }
+
+    /** Move the track at [from] to [to] in a user playlist. */
+    suspend fun moveInPlaylist(playlist: Playlist, from: Int, to: Int, track: Track): EditResult =
+        edit(playlist, { it }) { h -> h.playlists.move(playlist.id, from, to, track.id) }
+
+    private suspend fun edit(
+        playlist: Playlist,
+        change: (Playlist) -> Playlist,
+        write: suspend (org.haprevival.hapkit.Hap) -> Unit,
+    ): EditResult {
+        val h = session.hap ?: return EditResult.FAILED
+        if (_playlistJob.value != null) {
+            session.message(R.string.playlist_busy)
+            return EditResult.FAILED
+        }
+        _playlistJob.value = PlaylistJob(playlist.name)
+        return scope.async {
+            try {
+                write(h)
+                afterWrite(playlist.id, change)
+                EditResult.SAVED
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HapPlaylistChangedException) {
+                afterWrite(playlist.id) { it }
+                session.message(R.string.playlist_changed)
+                EditResult.CHANGED
+            } catch (e: HapException) {
+                afterWrite(playlist.id) { it }
+                session.message(R.string.playlist_edit_failed)
+                EditResult.FAILED
+            } finally {
+                _playlistJob.value = null
+            }
+        }.await()
+    }
+
+    /** Forget the cached tracks, take the fresh count and version, and tell open screens. */
+    private suspend fun afterWrite(playlistId: Long, guess: (Playlist) -> Playlist) {
+        val fresh = runCatching { session.hap?.library?.playlist(playlistId, Priority.BROWSE) }.getOrNull()
+        updatePlaylists { list -> list.map { if (it.id == playlistId) fresh ?: guess(it) else it } }
+        invalidate("playlist:$playlistId")
+        _playlistRevision.value++
     }
 
     suspend fun deletePlaylist(playlist: Playlist): Boolean {

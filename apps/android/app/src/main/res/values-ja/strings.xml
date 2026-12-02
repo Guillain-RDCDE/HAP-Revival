@@ -45,9 +45,15 @@
     <string name="playlist_deleted">プレイリストを削除しました</string>
     <string name="playlist_created">プレイリスト「%1$s」を作成しました</string>
     <string name="playlist_add_to">プレイリストに追加</string>
-    <string name="playlist_adding">%2$d曲中%1$d曲目を追加中…</string>
     <string name="playlist_added">「%1$s」に追加しました</string>
-    <string name="playlist_pacing_note">プレーヤーは1曲ずつ、約1秒に1曲のペースで追加します。</string>
+    <string name="playlist_slow_note">プレーヤーが変更を保存するまで20〜30秒かかります。</string>
+    <string name="playlist_saving">「%1$s」をプレーヤーに保存中…</string>
+    <string name="playlist_busy">お待ちください。プレーヤーが前の変更を保存しています。</string>
+    <string name="playlist_changed">プレーヤー上でプレイリストが変わりました。読み込み直しました。</string>
+    <string name="playlist_edit_failed">プレーヤーが変更を保存しませんでした。リストを元に戻しました。</string>
+    <string name="playlist_edit_hint">曲を左にスワイプすると削除、≡ をドラッグすると移動できます。</string>
+    <string name="playlist_remove_track">プレイリストから削除</string>
+    <string name="playlist_move_track">移動</string>
     <string name="playlist_automatic">プレーヤーが作成</string>
     <string name="playlist_yours">あなたのプレイリスト</string>
     <string name="playlist_auto_newly_added">新しく追加</string>
@@ -58,7 +64,6 @@
     <string name="artist_label">アーティスト</string>
     <string name="playlist_label">プレイリスト</string>
     <string name="play">再生</string>
-    <string name="play_first_note">最初の曲を再生します。プレーヤーのAPIは一度に1曲しかキューに入れられません。</string>
     <string name="add_album_to_playlist">アルバムをプレイリストに追加</string>
     <string name="go_to_album">アルバムへ移動</string>
     <string name="go_to_artist">アーティストへ移動</string>

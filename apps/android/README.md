@@ -19,11 +19,15 @@ computer, no account.
   wake.
 - **Library**: Home shelves (recently played, recently added, favourites, most played, playlists,
   artists), albums, artists, playlists and favourites with codec badges; play any track; the
-  current one is highlighted.
+  current one is highlighted. **An album or a playlist plays as a whole**, as the player's queue:
+  the Play button starts it from the top, a tapped track starts it from there, and next/previous
+  move inside it (Now Playing shows "Track 3 of 10").
 - **Search** across a copy of the catalogue, accent-insensitive. Albums, artists and playlists are
   read once and kept on the phone; indexing every track too is optional (about an hour and a half
   on a large library).
-- **Playlists**: create, add tracks (from a track or a whole album), delete.
+- **Playlists**: create, add tracks (from a track or a whole album, in one call), delete; in one of
+  your playlists, swipe a track left to remove it and drag its handle to move it. The player takes
+  20 to 30 s to save an edit: the screen changes at once, and goes back if the player refuses.
 - **Media notification and session**: lock screen, notification shade, Bluetooth buttons; on an S1
   the phone's volume keys drive the player.
 - **Six languages**: English, French, German, Spanish, Italian, Japanese.
@@ -39,9 +43,13 @@ They come from [`docs/16-gotchas.md`](../../docs/16-gotchas.md), and each one is
 - **Long timeouts.** An unfiltered catalogue listing takes 28 to 90 s or more, so the first read
   is shown as such, cached on disk, and never repeated behind your back. Harvest pages are
   retried with a doubling deadline.
-- **Playlist writes: one track per call, 500 ms apart.** Several tracks in one call are accepted
-  and add nothing; back-to-back calls knock the player over. If it drops out anyway, the writer
-  waits, reads the playlist back and resumes ([`docs/21`](../../docs/21-playlists-and-hap-list.md)).
+- **Queue and playlist writes, 500 ms apart**: back-to-back calls knock the player over. Several
+  tracks go in under ONE `types=4` (a repeated type adds nothing). Each edit first reads the
+  playlist's version and checks the track is still where you saw it; a stale version is refused by
+  the player and the list is read again, never resent. If the player drops out during an append,
+  the writer waits, reads the playlist back and resumes
+  ([`docs/21`](../../docs/21-playlists-and-hap-list.md),
+  [research note](../../research/notes/2026-12-02-album-queue-and-playlist-edit.md)).
 - **Mixed encodings**: UTF-8 first, Latin-1 only for the bytes that fail.
 - **No UDP push subscription**: the player pushes to one subscriber only, and taking that slot
   would silently break a web remote on the same network. The app polls, like Sony's app did,
@@ -51,7 +59,7 @@ They come from [`docs/16-gotchas.md`](../../docs/16-gotchas.md), and each one is
 
 | Module | What |
 |---|---|
-| `hapkit/` | The player's API in pure Kotlin (no Android): `HapClient` (JSON-RPC), `HapLibrary` (REST catalogue), `PlaylistWriter`, `Catalog` (search, disk format), `HapGate`, SSDP parsing. |
+| `hapkit/` | The player's API in pure Kotlin (no Android): `HapClient` (JSON-RPC), `HapLibrary` (REST catalogue), `ListPlayer` (a list as the queue), `PlaylistWriter`, `Catalog` (search, disk format), `HapGate`, SSDP parsing. |
 | `app/` | The Compose app: `data/` (session, library cache, discovery, cover art), `media/` (the media session service), `ui/` (screens and components). |
 | `screenshots/` | Taken on an emulator against `tools/mock_hap.py`. |
 

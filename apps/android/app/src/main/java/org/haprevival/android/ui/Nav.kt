@@ -66,6 +66,9 @@ interface AppActions {
     fun open(dest: Dest)
     fun back()
     fun play(track: Track)
+
+    /** Play [tracks] as the queue, from [start]: an album or a playlist. */
+    fun playList(tracks: List<Track>, start: Track)
     fun trackMenu(track: Track)
     fun addToPlaylist(trackIds: List<Long>, title: String)
     fun expandPlayer()

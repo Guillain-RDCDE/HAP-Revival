@@ -45,9 +45,15 @@
     <string name="playlist_deleted">Playlist eliminata</string>
     <string name="playlist_created">Playlist «%1$s» creata</string>
     <string name="playlist_add_to">Aggiungi a una playlist</string>
-    <string name="playlist_adding">Aggiunta %1$d di %2$d…</string>
     <string name="playlist_added">Aggiunto a «%1$s»</string>
-    <string name="playlist_pacing_note">Il lettore accetta un brano alla volta, circa uno al secondo.</string>
+    <string name="playlist_slow_note">Il lettore impiega da 20 a 30 secondi per salvare una modifica.</string>
+    <string name="playlist_saving">Salvataggio di «%1$s» sul lettore…</string>
+    <string name="playlist_busy">Attendi: il lettore sta ancora salvando l\'ultima modifica.</string>
+    <string name="playlist_changed">La playlist è cambiata sul lettore. Eccola aggiornata.</string>
+    <string name="playlist_edit_failed">Il lettore non ha salvato la modifica. La lista è tornata com\'era.</string>
+    <string name="playlist_edit_hint">Scorri un brano a sinistra per toglierlo. Trascina ≡ per spostarlo.</string>
+    <string name="playlist_remove_track">Togli dalla playlist</string>
+    <string name="playlist_move_track">Sposta</string>
     <string name="playlist_automatic">Creata dal lettore</string>
     <string name="playlist_yours">La tua playlist</string>
     <string name="playlist_auto_newly_added">Aggiunti di recente</string>
@@ -58,7 +64,6 @@
     <string name="artist_label">Artista</string>
     <string name="playlist_label">Playlist</string>
     <string name="play">Riproduci</string>
-    <string name="play_first_note">Riproduzione del primo brano: l\'API del lettore accoda un brano alla volta.</string>
     <string name="add_album_to_playlist">Aggiungi l\'album a una playlist</string>
     <string name="go_to_album">Vai all\'album</string>
     <string name="go_to_artist">Vai all\'artista</string>

@@ -107,7 +107,7 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit) {
     }
 }
 
-/** Pick a playlist (or make one) for [trackIds]; the writes are paced by hapkit. */
+/** Pick a playlist (or make one) for [trackIds]; they go in with one call. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToPlaylistSheet(trackIds: List<Long>, title: String, onDismiss: () -> Unit, onNew: () -> Unit) {
@@ -122,9 +122,7 @@ fun AddToPlaylistSheet(trackIds: List<Long>, title: String, onDismiss: () -> Uni
                 title + " · " + pluralStringResource(R.plurals.n_tracks, trackIds.size, trackIds.size),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
             )
-            if (trackIds.size > 1) {
-                Text(stringResource(R.string.playlist_pacing_note), style = MaterialTheme.typography.bodySmall, color = Hap.Gold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            }
+            Text(stringResource(R.string.playlist_slow_note), style = MaterialTheme.typography.bodySmall, color = Hap.Gold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().rowClick(onNew).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(Hap.SurfaceHighest), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

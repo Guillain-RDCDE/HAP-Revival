@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,16 +27,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -53,6 +63,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -63,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.haprevival.android.HapApp
 import org.haprevival.android.R
+import org.haprevival.android.data.EditResult
 import org.haprevival.android.ui.Dest
 import org.haprevival.android.ui.LocalActions
 import org.haprevival.android.ui.components.AlbumCard
@@ -256,16 +271,11 @@ fun AlbumScreen(dest: Dest.Album, bottomPadding: Dp) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.add_album_to_playlist), tint = Hap.Muted, modifier = Modifier.size(28.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                PlayFab {
-                    list.firstOrNull()?.let {
-                        actions.play(it)
-                        app.session.message(R.string.play_first_note)
-                    }
-                }
+                PlayFab { list.firstOrNull { it.playable }?.let { actions.playList(list, it) } }
             }
         }
     }) {
-        trackItems(tracks, Leading.NUMBER, showArtist = list.map { it.artist }.distinct().size > 1, onPlay = actions::play, onMore = actions::trackMenu, currentId = snap.np.trackId, playing = snap.np.isPlaying)
+        trackItems(tracks, Leading.NUMBER, showArtist = list.map { it.artist }.distinct().size > 1, onPlay = { actions.playList(list, it) }, onMore = actions::trackMenu, currentId = snap.np.trackId, playing = snap.np.isPlaying)
     }
 }
 
@@ -324,9 +334,18 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
     val snap by app.session.playing.collectAsState()
     val catalog by app.library.catalog.collectAsState()
     val job by app.library.playlistJob.collectAsState()
+    val revision by app.library.playlistRevision.collectAsState()
     val playlist = catalog?.playlists?.firstOrNull { it.id == dest.id } ?: Playlist(dest.id, dest.name, 0, 0)
-    val tracks = load(dest.id, playlist.trackCount, job == null) { app.library.playlistTracks(dest.id) }
-    val list = (tracks as? Load.Ready)?.value.orEmpty()
+    val tracks = load(dest.id, revision) { app.library.playlistTracks(dest.id) }
+    // The last list read: a failed read-back (player gone) keeps it on screen.
+    var lastRead by remember(dest.id) { mutableStateOf<List<Track>?>(null) }
+    (tracks as? Load.Ready)?.value?.let { lastRead = it }
+    val loaded = lastRead
+    // User playlists (ids from 1) can be edited; the player's own lists cannot.
+    val editable = playlist.id >= 1
+    val edits = remember(dest.id) { PlaylistEditState() }
+    LaunchedEffect(loaded) { loaded?.let(edits::reset) }
+    val list = if (editable && loaded != null) edits.tracks else loaded.orEmpty()
     val name = playlistDisplayName(playlist)
     var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -351,16 +370,31 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                PlayFab {
-                    list.firstOrNull()?.let {
-                        actions.play(it)
-                        app.session.message(R.string.play_first_note)
-                    }
-                }
+                PlayFab { list.firstOrNull { it.playable }?.let { actions.playList(list, it) } }
+            }
+            if (editable && list.size > 0) {
+                Text(
+                    stringResource(R.string.playlist_edit_hint), style = MaterialTheme.typography.bodySmall, color = Hap.Muted,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
             }
         }
     }) {
-        trackItems(tracks, Leading.COVER, showArtist = true, onPlay = actions::play, onMore = actions::trackMenu, currentId = snap.np.trackId, playing = snap.np.isPlaying)
+        if (editable && loaded != null) {
+            if (tracks is Load.Failed) item { FailedRow(tracks.message) }
+            editableTrackItems(
+                edits, busy = job != null, currentId = snap.np.trackId, playing = snap.np.isPlaying,
+                onPlay = { actions.playList(edits.tracks, it) }, onMore = actions::trackMenu,
+                onRemove = { position, track ->
+                    scope.launch { if (app.library.removeFromPlaylist(playlist, position, track) != EditResult.SAVED) edits.rollback() }
+                },
+                onMove = { from, to, track ->
+                    scope.launch { if (app.library.moveInPlaylist(playlist, from, to, track) != EditResult.SAVED) edits.rollback() }
+                },
+            )
+        } else {
+            trackItems(tracks, Leading.COVER, showArtist = true, onPlay = { actions.playList(list, it) }, onMore = actions::trackMenu, currentId = snap.np.trackId, playing = snap.np.isPlaying)
+        }
     }
     if (confirmDelete) {
         AlertDialog(
@@ -376,6 +410,148 @@ fun PlaylistScreen(dest: Dest.Playlist, bottomPadding: Dp) {
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/**
+ * A user playlist as the screen shows it while it is edited: changed at once (the player
+ * takes 20 to 30 s to answer an edit), and put back as it was if the player refuses.
+ * Each row has a key of its own, since a playlist can hold the same track twice.
+ */
+class PlaylistEditState {
+    class Row(val key: Long, val track: Track)
+
+    private var nextKey = 0L
+    val rows = mutableStateListOf<Row>()
+    private var before: List<Row> = emptyList()
+
+    val tracks: List<Track> get() = rows.map { it.track }
+
+    /** The row being dragged, how far it is from its slot, and where it started. */
+    var dragging by mutableStateOf<Long?>(null)
+        private set
+    var dragOffset by mutableFloatStateOf(0f)
+        private set
+    private var dragFrom = -1
+
+    fun reset(tracks: List<Track>) {
+        rows.clear()
+        rows.addAll(tracks.map { Row(nextKey++, it) })
+        before = rows.toList()
+        dragging = null
+    }
+
+    /**
+     * Back to the list as it was before the last edit. New keys: a row keeps its swipe
+     * state under its key, and the removed one would come back swiped away.
+     */
+    fun rollback() {
+        rows.clear()
+        rows.addAll(before.map { Row(nextKey++, it.track) })
+    }
+
+    fun remove(index: Int): Row {
+        before = rows.toList()
+        return rows.removeAt(index)
+    }
+
+    fun startDrag(key: Long) {
+        before = rows.toList()
+        dragging = key
+        dragFrom = rows.indexOfFirst { it.key == key }
+        dragOffset = 0f
+    }
+
+    /** Follow the finger, swapping with a neighbour once past half its height. */
+    fun dragBy(dy: Float, rowHeight: Float) {
+        val key = dragging ?: return
+        dragOffset += dy
+        var i = rows.indexOfFirst { it.key == key }
+        while (rowHeight > 0 && dragOffset > rowHeight / 2 && i < rows.lastIndex) {
+            rows.add(i + 1, rows.removeAt(i)); i++; dragOffset -= rowHeight
+        }
+        while (rowHeight > 0 && dragOffset < -rowHeight / 2 && i > 0) {
+            rows.add(i - 1, rows.removeAt(i)); i--; dragOffset += rowHeight
+        }
+    }
+
+    /** Drop the row; returns (from, to, track) when it moved. */
+    fun endDrag(): Triple<Int, Int, Track>? {
+        val key = dragging ?: return null
+        dragging = null
+        dragOffset = 0f
+        val to = rows.indexOfFirst { it.key == key }
+        return if (to >= 0 && dragFrom >= 0 && to != dragFrom) Triple(dragFrom, to, rows[to].track) else null
+    }
+}
+
+/** A user playlist's rows: swipe one away to remove it, drag its handle to move it. */
+@OptIn(ExperimentalMaterial3Api::class)
+fun LazyListScope.editableTrackItems(
+    edits: PlaylistEditState,
+    busy: Boolean,
+    currentId: Long?,
+    playing: Boolean,
+    onPlay: (Track) -> Unit,
+    onMore: (Track) -> Unit,
+    onRemove: (position: Int, track: Track) -> Unit,
+    onMove: (from: Int, to: Int, track: Track) -> Unit,
+) {
+    if (edits.rows.isEmpty()) {
+        item { Text(stringResource(R.string.library_empty), color = Hap.Muted, modifier = Modifier.padding(24.dp)) }
+    }
+    items(edits.rows, key = { it.key }) { row ->
+        val dragged = edits.dragging == row.key
+        var height by remember { mutableFloatStateOf(0f) }
+        val dismiss = rememberSwipeToDismissBoxState()
+        LaunchedEffect(dismiss.currentValue) {
+            if (dismiss.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                val position = edits.rows.indexOfFirst { it.key == row.key }
+                if (position >= 0) {
+                    edits.remove(position)
+                    onRemove(position, row.track)
+                }
+            }
+        }
+        val haptics = LocalHapticFeedback.current
+        SwipeToDismissBox(
+            state = dismiss,
+            enableDismissFromStartToEnd = false,
+            gesturesEnabled = !busy && edits.dragging == null,
+            modifier = (if (dragged) Modifier.zIndex(1f).graphicsLayer { translationY = edits.dragOffset } else Modifier.animateItem())
+                .onSizeChanged { height = it.height.toFloat() },
+            backgroundContent = {
+                Box(Modifier.fillMaxSize().background(Hap.Danger).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                    Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.playlist_remove_track), tint = Color.White)
+                }
+            },
+        ) {
+            TrackRow(
+                row.track, current = row.track.id == currentId, playing = playing, onClick = { onPlay(row.track) }, onMore = { onMore(row.track) },
+                leading = Leading.COVER, showArtist = true,
+                modifier = Modifier.background(if (dragged) Hap.SurfaceHighest else Hap.Background),
+            ) {
+                Icon(
+                    Icons.Rounded.DragHandle, stringResource(R.string.playlist_move_track),
+                    tint = if (busy) Hap.Muted.copy(alpha = 0.4f) else Hap.Muted,
+                    modifier = Modifier.padding(end = 8.dp).size(40.dp).padding(8.dp).pointerInput(row.key, busy) {
+                        if (busy) return@pointerInput
+                        detectDragGestures(
+                            onDragStart = {
+                                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                edits.startDrag(row.key)
+                            },
+                            onDragEnd = { edits.endDrag()?.let { (from, to, track) -> onMove(from, to, track) } },
+                            onDragCancel = { edits.endDrag()?.let { edits.rollback() } },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                edits.dragBy(amount.y, height)
+                            },
+                        )
+                    },
+                )
+            }
+        }
     }
 }
 

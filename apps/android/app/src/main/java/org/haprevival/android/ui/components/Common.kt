@@ -258,9 +258,11 @@ fun TrackRow(
     leading: Leading = Leading.COVER,
     number: Int = track.trackNumber,
     showArtist: Boolean = true,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().rowClick(onClick, onMore).padding(start = 16.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+        modifier.fillMaxWidth().rowClick(onClick, onMore).padding(start = 16.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (leading) {
@@ -299,6 +301,7 @@ fun TrackRow(
             Text(formatTime(track.durationSec.toDouble()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 8.dp))
         }
         IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.cd_more), tint = Hap.Muted) }
+        trailing?.invoke()
     }
 }
 
