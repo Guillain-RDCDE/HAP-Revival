@@ -6,9 +6,11 @@ plugins {
 }
 
 // Release signing comes from apps/android/keystore.properties, which is never
-// committed (see README.md). Without it, release builds are simply unsigned.
+// committed (see README.md), or from the file named by -PkeystoreProperties=/path.
+// Without either, release builds are simply unsigned.
 val keystoreProps = Properties().apply {
-    val f = rootProject.file("keystore.properties")
+    val f = (findProperty("keystoreProperties") as String?)?.let { file(it) }
+        ?: rootProject.file("keystore.properties")
     if (f.isFile) f.inputStream().use { load(it) }
 }
 
@@ -17,10 +19,12 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "org.haprevival.android"
+        // The Play package name, same as the iOS bundle id. Permanent once on Play.
+        applicationId = "us.poulpe.haprevival"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // A store build passes -PversionCode=<n> (each upload needs a higher one).
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = "0.1.0"
     }
 

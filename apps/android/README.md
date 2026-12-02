@@ -98,35 +98,49 @@ In the emulator the computer is `10.0.2.2`; the app proposes it on its own.
 
 ## Release: keystore and AAB
 
-Nothing is published from this repository. To make a store build:
+The app is on Google Play as **`us.poulpe.haprevival`** (the same id as the iOS bundle; a Play
+package name is permanent). Play App Signing holds the app signing key; the keystore described
+here is only the **upload key**, and it is never in this repository.
 
-1. **Create an upload keystore once**, and keep it (and its passwords) safe and out of git:
+1. **Upload keystore**, created once, kept out of git (with its passwords):
 
    ```bash
-   keytool -genkeypair -v -keystore hap-revival-upload.jks -alias upload \
+   keytool -genkeypair -keystore haprevival-upload.jks -storetype PKCS12 -alias haprevival-upload \
      -keyalg RSA -keysize 4096 -validity 10000
    ```
 
-2. **Describe it** in `apps/android/keystore.properties` (ignored by git):
+2. **Describe it** in a properties file outside git, either `apps/android/keystore.properties`
+   (ignored) or any path given with `-PkeystoreProperties=/path/keystore.properties`:
 
    ```properties
-   storeFile=../hap-revival-upload.jks
+   storeFile=/absolute/path/to/haprevival-upload.jks
    storePassword=...
-   keyAlias=upload
+   keyAlias=haprevival-upload
    keyPassword=...
    ```
 
-   `storeFile` is relative to `apps/android/`. Without this file, release builds are unsigned.
+   A relative `storeFile` is relative to `apps/android/`. Without such a file, release builds are
+   unsigned.
 
-3. **Bump** `versionCode` (and `versionName`) in `app/build.gradle.kts`, then build the bundle:
+3. **Build the bundle** with a fresh `versionCode` (every upload needs a higher one; without
+   `-PversionCode` it is 1). The maintainer's script uses the minutes elapsed since
+   2026-01-01 UTC, which grows on its own and stays far below Play's 2,100,000,000 limit:
 
    ```bash
-   ./gradlew bundleRelease     # app/build/outputs/bundle/release/app-release.aab
+   V=$(( ($(date -u +%s) - 1767225600) / 60 ))
+   ./gradlew bundleRelease -PkeystoreProperties=/path/keystore.properties -PversionCode=$V
+   # app/build/outputs/bundle/release/app-release.aab
+   jarsigner -verify -certs app/build/outputs/bundle/release/app-release.aab
    ```
 
-4. **Upload** in the Google Play Console: create the app, enrol in *Play App Signing* (Google
-   keeps the app signing key; your keystore is only the upload key), then *Testing → Internal
-   testing → Create release* and upload the `.aab`. Promote to production when ready.
+4. **Upload** to a track with the Google Play Developer API (`edits` -> `bundles.upload` ->
+   `tracks.update` -> `edits.commit`), authenticated by a service account that has access to the
+   developer account; or by hand in the Play Console (*Test and release -> Internal testing ->
+   Create release*). The app record must exist in the Console first: the API cannot create apps.
+   While the app has never been reviewed, the API only accepts a release with status `draft`;
+   it is then rolled out from the Console (*Preview and confirm -> Save and publish*). Internal
+   testers are an email list chosen in the track's *Testers* tab; each tester opens the track's
+   opt-in link with that Google account, accepts, then installs from Google Play.
 
    The store listing will ask about the foreground service: the app declares
    `mediaPlayback` because its media session controls playback on the player, and about
