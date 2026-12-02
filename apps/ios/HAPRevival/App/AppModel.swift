@@ -139,4 +139,6 @@ enum LaunchOptions {
     /// `nowplaying`, `album:<id>`, `artist:<id>`, `playlist:<id>`, `sound`, `search:<text>`.
     static var screen: String? { value("-HAPScreen") }
     static var noPush: Bool { arguments.contains("-HAPNoPush") }
+    /// Open a playlist screen already in edit mode (screenshots).
+    static var editing: Bool { arguments.contains("-HAPEdit") }
 }

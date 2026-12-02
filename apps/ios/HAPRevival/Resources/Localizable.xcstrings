@@ -161,46 +161,6 @@
         }
       }
     },
-    "album.playFirst": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Play from the first track"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lire depuis la première piste"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ab dem ersten Titel abspielen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproducir desde la primera pista"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduci dalla prima traccia"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最初のトラックから再生"
-          }
-        }
-      }
-    },
     "app.title": {
       "localizations": {
         "en": {
@@ -3347,6 +3307,86 @@
         }
       }
     },
+    "list.playAll": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play all"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout lire"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle abspielen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir todo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci tutto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて再生"
+          }
+        }
+      }
+    },
+    "list.playFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list did not start. Please try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La liste n'a pas démarré. Réessayez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Liste ist nicht gestartet. Bitte noch einmal versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lista no empezó. Inténtalo otra vez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'elenco non è partito. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストを再生できませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
     "lockscreen.footer": {
       "localizations": {
         "en": {
@@ -4453,6 +4493,46 @@
         }
       }
     },
+    "playlist.changed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The playlist changed on the player. Here it is again. Please try once more."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La liste a changé sur la platine. La voici à jour. Réessayez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Playlist hat sich auf dem Player geändert. Hier ist sie neu. Bitte noch einmal versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lista cambió en el reproductor. Aquí está de nuevo. Inténtalo otra vez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La playlist è cambiata sul lettore. Eccola aggiornata. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤー側でプレイリストが変わりました。読み込み直しました。もう一度お試しください。"
+          }
+        }
+      }
+    },
     "playlist.create": {
       "localizations": {
         "en": {
@@ -4649,6 +4729,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレイリストを削除しました"
+          }
+        }
+      }
+    },
+    "playlist.editFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change did not go through. The list is back as it was."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modification n'est pas passée. La liste est revenue comme avant."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung hat nicht geklappt. Die Liste ist wieder wie vorher."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio no se hizo. La lista vuelve a estar como antes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modifica non è riuscita. L'elenco è tornato com'era."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更できませんでした。リストは元に戻りました。"
           }
         }
       }
@@ -4889,6 +5009,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "1曲ずつ間隔を空けて追加します。急ぐとプレーヤーが応答しなくなります。"
+          }
+        }
+      }
+    },
+    "playlist.saving": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving on the player. This can take half a minute."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement sur la platine. Cela peut prendre une demi-minute."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf dem Player gespeichert. Das kann eine halbe Minute dauern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando en el reproductor. Puede tardar medio minuto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvataggio sul lettore. Può richiedere mezzo minuto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーに保存しています。30秒ほどかかることがあります。"
           }
         }
       }

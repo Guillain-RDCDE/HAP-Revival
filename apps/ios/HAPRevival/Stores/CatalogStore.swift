@@ -272,6 +272,59 @@ final class CatalogStore {
         await persistPlaylists()
     }
 
+    /// Playlists whose version the player refused as stale: their next edit
+    /// reads the version from the player instead of trusting ours.
+    private var staleVersions: Set<Int> = []
+
+    /// The version to send with the next edit; nil means "ask the player".
+    private func knownVersion(of playlistID: Int) -> Int? {
+        guard !staleVersions.contains(playlistID) else { return nil }
+        return playlists.first { $0.id == playlistID }?.version
+    }
+
+    /// Remove `trackID`, shown at `position`, from a user playlist on the player.
+    /// About half a minute on a real player.
+    func removeTrack(_ trackID: Int, at position: Int, from playlist: Playlist) async throws {
+        guard let editor else { throw HAPError.transport("not connected") }
+        let version = try await recordingStale(playlist.id) {
+            try await editor.remove(trackID: trackID, at: position, from: playlist.id, version: knownVersion(of: playlist.id))
+        }
+        await edited(playlist.id, version: version, countChange: -1)
+    }
+
+    /// Move `trackID` from `from` to `to` (0-based, `to` in the list after the move).
+    func moveTrack(_ trackID: Int, from: Int, to: Int, in playlist: Playlist) async throws {
+        guard let editor else { throw HAPError.transport("not connected") }
+        let version = try await recordingStale(playlist.id) {
+            try await editor.move(trackID: trackID, from: from, to: to, in: playlist.id, version: knownVersion(of: playlist.id))
+        }
+        await edited(playlist.id, version: version, countChange: 0)
+    }
+
+    /// SwiftUI's `onMove` gives the destination counted before the row is
+    /// taken out; the player wants the position in the list after the move.
+    nonisolated static func playerPosition(movingFrom from: Int, toOffset destination: Int) -> Int {
+        destination > from ? destination - 1 : destination
+    }
+
+    private func recordingStale(_ playlistID: Int, _ body: () async throws -> Int) async throws -> Int {
+        do {
+            return try await body()
+        } catch PlaylistEditError.staleVersion {
+            staleVersions.insert(playlistID)
+            throw PlaylistEditError.staleVersion
+        }
+    }
+
+    private func edited(_ playlistID: Int, version: Int, countChange: Int) async {
+        staleVersions.remove(playlistID)
+        if let i = playlists.firstIndex(where: { $0.id == playlistID }) {
+            playlists[i].version = version
+            playlists[i].trackCount = max(0, playlists[i].trackCount + countChange)
+        }
+        await persistPlaylists()
+    }
+
     private func persistPlaylists() async {
         guard var snap = snapshot else { return }
         snap.playlists = playlists

@@ -175,23 +175,51 @@ final class PlayerStore {
         seek(to: max(0, min(nowPlaying.durationSec, position(at: Date()) + delta)))
     }
 
+    /// Play one track on its own (search results, favourites, Home shelves).
     func play(_ track: Track) {
         Haptics.select()
-        // Show the choice immediately; the player confirms a few seconds later
-        // (the read-back lags, docs/03-network-api.md).
-        var np = NowPlaying(
-            state: .playing, title: track.name, artist: track.artistName, album: track.albumName,
-            uri: "audio:track?id=\(track.id)", albumURI: track.albumID.map { "audio:album?id=\($0)" } ?? "",
-            positionSec: 0, durationSec: Double(track.durationSec), format: track.format,
-            coverArtURL: track.albumImageURL ?? nowPlaying.coverArtURL, favorite: track.favorite)
-        np.storageURI = nowPlaying.storageURI
-        apply(np)
+        showStarting(track, index: 0, count: 0)
         let id = track.id
         perform({ try await $0.playTrack(id) }, thenRefresh: false)
         Task {
             try? await Task.sleep(for: .seconds(2))
             await refresh()
         }
+    }
+
+    /// Play a whole list (an album, a playlist) as the player's queue, from
+    /// `index`. Next and previous then move inside it. Throws when the player
+    /// did not take it; the screen says so.
+    func play(list tracks: [Track], from index: Int) async throws {
+        guard let client, tracks.indices.contains(index) else { return }
+        Haptics.select()
+        showStarting(tracks[index], index: index, count: tracks.count)
+        do {
+            try await client.playTracks(tracks.map(\.id), startIndex: index)
+            lastError = nil
+        } catch {
+            lastError = (error as? HAPError)?.errorDescription ?? error.localizedDescription
+            Haptics.error()
+            await refresh()
+            throw error
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await refresh()
+        }
+    }
+
+    /// Show the choice immediately; the player confirms a few seconds later
+    /// (the read-back lags, docs/03-network-api.md).
+    private func showStarting(_ track: Track, index: Int, count: Int) {
+        var np = NowPlaying(
+            state: .playing, title: track.name, artist: track.artistName, album: track.albumName,
+            uri: "audio:track?id=\(track.id)", albumURI: track.albumID.map { "audio:album?id=\($0)" } ?? "",
+            positionSec: 0, durationSec: Double(track.durationSec), format: track.format,
+            coverArtURL: track.albumImageURL ?? nowPlaying.coverArtURL, favorite: track.favorite,
+            listIndex: index, listCount: count)
+        np.storageURI = nowPlaying.storageURI
+        apply(np)
     }
 
     func setFavorite(_ value: FavoriteType, trackID: Int? = nil) {

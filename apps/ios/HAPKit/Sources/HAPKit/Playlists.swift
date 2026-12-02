@@ -1,12 +1,36 @@
 import Foundation
 
-/// User playlists on the player: create, fill, delete (docs/21-playlists-and-hap-list.md).
+/// Why a playlist edit was refused before or by the player.
+public enum PlaylistEditError: Error, Sendable, Equatable, LocalizedError {
+    /// The player's automatic playlists (ids -1…-4), or any id below 1.
+    case notEditable
+    /// The track is no longer at the position the screen showed: the playlist
+    /// changed on the player (another app, the front panel).
+    case changed
+    /// The player answered `[1, "Any"]` to `updatePlaylist`: the version sent
+    /// is not the current one. Read the playlist again; never resend blindly.
+    case staleVersion
+
+    public var errorDescription: String? {
+        switch self {
+        case .notEditable: return "the player's automatic playlists cannot be edited"
+        case .changed: return "the playlist changed: that track is no longer at that position"
+        case .staleVersion: return "the playlist changed on the player (stale version)"
+        }
+    }
+}
+
+/// User playlists on the player: create, fill, remove, move, delete
+/// (docs/21-playlists-and-hap-list.md).
 ///
 /// The recipe comes from the player's own `HAP_app.html`:
 ///
 /// - all three calls are `avContent` v1.0 with a top-level `data` string next to `params`;
-/// - **one track per `updatePlaylist`**: several in one call are accepted, bump
-///   the version, and add nothing;
+/// - appending goes one track per `updatePlaylist` here (resumable). Never
+///   repeat a type in one call: `types=4,4&ids=a,b` is accepted, bumps the
+///   version and adds nothing;
+/// - removing and moving are Sony's app's edits (2026-12-02): type `1` at a
+///   position, and `1,0` for a move, in one call;
 /// - **pace the writes**: back to back, the player took four tracks and then
 ///   restarted its services for a minute. The connection's `RequestGate`
 ///   enforces a pause between any two writes; on top of that, a drop-out is
@@ -45,7 +69,7 @@ public struct PlaylistEditor: Sendable {
     public func create(name: String) async throws -> Int {
         let reply = try await connection.rpc(
             "avContent", "createPlaylist", version: "1.0", params: [["name": .string(name)]], data: "",
-            priority: .interactive, isWrite: true)
+            priority: .interactive, isWrite: true, timeout: HAPTimeouts.listWrite)
         guard let parsed = Self.parseListURI(reply.string("uri")) else {
             throw HAPError.decoding("createPlaylist: no uri in reply")
         }
@@ -58,7 +82,8 @@ public struct PlaylistEditor: Sendable {
         let reply = try await connection.rpc(
             "avContent", "updatePlaylist", version: "1.0",
             params: [["uri": .string(Self.listURI(id: playlistID, version: version))]],
-            data: "types=4&ids=\(trackID)&positions=\(position)", priority: .interactive, isWrite: true)
+            data: "types=4&ids=\(trackID)&positions=\(position)", priority: .interactive, isWrite: true,
+            timeout: HAPTimeouts.listWrite)
         guard let parsed = Self.parseListURI(reply.string("uri")) else {
             throw HAPError.decoding("updatePlaylist: no uri in reply")
         }
@@ -69,7 +94,81 @@ public struct PlaylistEditor: Sendable {
         guard playlistID > 0 else { throw HAPError.refused("the player's automatic playlists cannot be deleted") }
         try await connection.rpc(
             "avContent", "deletePlaylist", version: "1.0", params: [["uri": .string(Self.listURI(id: playlistID))]],
-            data: "", priority: .interactive, isWrite: true)
+            data: "", priority: .interactive, isWrite: true, timeout: HAPTimeouts.listWrite)
+    }
+
+    // MARK: Remove and move
+
+    /// `data` that removes the track at `position` (0-based).
+    public static func removeData(position: Int) -> String {
+        "types=1&trackIds=-1&positions=\(position)"
+    }
+
+    /// `data` that moves `trackID` from `from` to `to` (0-based, `to` counted in
+    /// the list as it is after the move): delete at `from`, insert at `to`.
+    public static func moveData(trackID: Int, from: Int, to: Int) -> String {
+        "types=1,0&trackIds=-1,\(trackID)&positions=\(from),\(to)"
+    }
+
+    /// The playlist's current version, from its row in `audio/playlists`.
+    /// That is a root listing: seconds on a busy player, up to two minutes on
+    /// a large library. Pass a known version to the edits to skip it.
+    public func currentVersion(of playlistID: Int) async throws -> Int {
+        guard let row = try await library.playlists().first(where: { $0.id == playlistID }) else {
+            throw HAPError.refused("the playlist is no longer on the player")
+        }
+        return row.version
+    }
+
+    /// Remove `trackID`, seen at `position`, from a user playlist.
+    ///
+    /// The playlist's tracks are read again first: if that track is no longer
+    /// there, nothing is sent (`PlaylistEditError.changed`). `version` is the
+    /// one last known; nil reads it from the player. Returns the new version.
+    @discardableResult
+    public func remove(trackID: Int, at position: Int, from playlistID: Int, version: Int?) async throws -> Int {
+        guard playlistID >= 1 else { throw PlaylistEditError.notEditable }
+        _ = try await check(playlistID, trackID: trackID, at: position)
+        return try await edit(playlistID, version: version, data: Self.removeData(position: position))
+    }
+
+    /// Move `trackID` from `from` to `to` in a user playlist (0-based, `to` in
+    /// the list as it is after the move). Same checks as `remove`.
+    @discardableResult
+    public func move(trackID: Int, from: Int, to: Int, in playlistID: Int, version: Int?) async throws -> Int {
+        guard playlistID >= 1 else { throw PlaylistEditError.notEditable }
+        let count = try await check(playlistID, trackID: trackID, at: from)
+        guard (0..<count).contains(to) else { throw PlaylistEditError.changed }
+        return try await edit(playlistID, version: version, data: Self.moveData(trackID: trackID, from: from, to: to))
+    }
+
+    /// Read the playlist again and check `trackID` is still at `position`.
+    /// Returns how many tracks it holds.
+    private func check(_ playlistID: Int, trackID: Int, at position: Int) async throws -> Int {
+        let ids = try await library.playlistTracks(playlistID, priority: .interactive).map(\.id)
+        guard ids.indices.contains(position), ids[position] == trackID else { throw PlaylistEditError.changed }
+        return ids.count
+    }
+
+    private func edit(_ playlistID: Int, version known: Int?, data: String) async throws -> Int {
+        let version: Int
+        if let known { version = known } else { version = try await currentVersion(of: playlistID) }
+        let reply: JSON
+        do {
+            reply = try await connection.rpc(
+                "avContent", "updatePlaylist", version: "1.0",
+                params: [["uri": .string(Self.listURI(id: playlistID, version: version))]],
+                data: data, priority: .interactive, isWrite: true, sendClientID: false,
+                timeout: HAPTimeouts.listWrite)
+        } catch HAPError.method(code: 1, _, _) {
+            // The player's answer to a stale `originalVersion`. It changed
+            // nothing; the caller must read the playlist again.
+            throw PlaylistEditError.staleVersion
+        }
+        guard let parsed = Self.parseListURI(reply.string("uri")) else {
+            throw HAPError.decoding("updatePlaylist: no uri in reply")
+        }
+        return parsed.version
     }
 
     /// Append tracks to a playlist, one call each, paced, resumable.

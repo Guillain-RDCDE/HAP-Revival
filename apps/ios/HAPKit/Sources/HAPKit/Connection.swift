@@ -22,6 +22,11 @@ public enum HAPTimeouts {
     /// library, and it grows with the catalogue. This is the first attempt's
     /// deadline only; it doubles on each retry.
     public static let rootListing: TimeInterval = 150
+    /// Queue starts and playlist edits. Most answer in under a second, but
+    /// `updatePlaylist` took 20–26 s on a Z1ES (2026-12-02) and a quick-play
+    /// sometimes 25–30 s: a short deadline would report a failure for an edit
+    /// the player then makes.
+    public static let listWrite: TimeInterval = 90
     /// Artwork: ~0.2 s on the player.
     public static let artwork: TimeInterval = 20
 }

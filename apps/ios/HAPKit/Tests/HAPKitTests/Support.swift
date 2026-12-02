@@ -14,6 +14,8 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         let method: String
         let headers: [String: String]
         let body: JSON?
+        var timeout: TimeInterval = 0
+        let at = ContinuousClock.now
         var rpcMethod: String { body?["method"].string ?? "" }
     }
 
@@ -35,7 +37,8 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         let body = request.httpBody.flatMap { try? PayloadDecoding.json(from: $0) }
         state.withLock {
             $0.seen.append(Seen(url: request.url!, method: request.httpMethod ?? "GET",
-                                headers: request.allHTTPHeaderFields ?? [:], body: body))
+                                headers: request.allHTTPHeaderFields ?? [:], body: body,
+                                timeout: request.timeoutInterval))
             $0.inFlight += 1
             $0.peak = max($0.peak, $0.inFlight)
         }

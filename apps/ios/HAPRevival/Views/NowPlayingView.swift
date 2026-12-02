@@ -211,7 +211,8 @@ struct NowPlayingView: View {
                     .background(Theme.hiRes, in: RoundedRectangle(cornerRadius: 4))
             }
             if np.listCount > 1 {
-                Text("np.queuePosition \(max(1, np.listIndex)) \(np.listCount)")
+                // The player counts from 0: the first track of a queue reads listIndex 0.
+                Text("np.queuePosition \(max(0, min(np.listIndex, np.listCount - 1)) + 1) \(np.listCount)")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
             }

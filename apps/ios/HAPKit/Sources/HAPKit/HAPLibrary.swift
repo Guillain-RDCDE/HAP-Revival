@@ -137,8 +137,11 @@ public struct HAPLibrary: Sendable {
 
     // MARK: Scoped lookups (fast — never cached)
 
+    /// An album's tracks in disc and track order. The player answers them in
+    /// no particular order, so they are sorted here (`Track.albumOrder`).
     public func albumTracks(_ albumID: Int, priority: RequestPriority = .normal) async throws -> [Track] {
-        try await pagesScoped("audio/albums/\(albumID)/tracks", priority: priority, parse: Track.init(json:))
+        Track.albumOrder(
+            try await pagesScoped("audio/albums/\(albumID)/tracks", limit: 1000, priority: priority, parse: Track.init(json:)))
     }
 
     public func artistAlbums(_ artistID: Int, priority: RequestPriority = .normal) async throws -> [Album] {
@@ -166,12 +169,12 @@ public struct HAPLibrary: Sendable {
     }
 
     func pagesScoped<Item: Sendable>(
-        _ path: String, priority: RequestPriority, parse: (JSON) -> Item?
+        _ path: String, limit: Int = 500, priority: RequestPriority, parse: (JSON) -> Item?
     ) async throws -> [Item] {
         var out: [Item] = []
         var offset = 0
         while true {
-            let page = try await fetch(path, offset: offset, limit: 500, priority: priority)
+            let page = try await fetch(path, offset: offset, limit: limit, priority: priority)
             out.append(contentsOf: page.items.compactMap(parse))
             offset += page.items.count
             if page.items.isEmpty || page.next.isEmpty || offset >= page.total { break }

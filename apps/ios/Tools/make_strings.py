@@ -43,6 +43,7 @@ BORROWED = {
     "lib.artists": "web.lib.artists",
     "lib.albums": "web.lib.albums",
     "lib.playlists": "web.lib.playlists",
+    "list.playAll": "web.lib.play_all",
     "lib.favorites": "web.lib.favorites",
     "catalog.slowNote": "web.lib.slow_note",
     "search.index.explain": "web.lib.no_index",
@@ -90,7 +91,6 @@ OWN = {
     "lib.addToPlaylist": ["Add to playlist", "Ajouter à une liste", "Zur Playlist hinzufügen", "Añadir a una lista", "Aggiungi a playlist", "プレイリストに追加"],
     "lib.addAlbumToPlaylist": ["Add album to a playlist", "Ajouter l'album à une liste", "Album zu einer Playlist hinzufügen", "Añadir el álbum a una lista", "Aggiungi l'album a una playlist", "アルバムをプレイリストに追加"],
     "artist.albums": ["Albums", "Albums", "Alben", "Álbumes", "Album", "アルバム"],
-    "album.playFirst": ["Play from the first track", "Lire depuis la première piste", "Ab dem ersten Titel abspielen", "Reproducir desde la primera pista", "Riproduci dalla prima traccia", "最初のトラックから再生"],
     # automatic playlists
     "auto.newlyAdded": ["Newly added", "Nouveautés", "Neu hinzugefügt", "Novedades", "Novità", "新規追加"],
     "auto.mostPlayed": ["Most played", "Les plus écoutés", "Meistgespielt", "Más escuchadas", "Più ascoltati", "よく再生"],
@@ -107,6 +107,10 @@ OWN = {
     "playlist.deleted": ["Playlist deleted", "Liste supprimée", "Playlist gelöscht", "Lista eliminada", "Playlist eliminata", "プレイリストを削除しました"],
     "playlist.empty": ["No tracks yet. Add some from any album or list with a long press.", "Aucune piste pour l'instant. Ajoutez-en depuis un album ou une liste, par un appui long.", "Noch keine Titel. Füge welche aus einem Album oder einer Liste per langem Drücken hinzu.", "Aún no hay pistas. Añade desde cualquier álbum o lista con una pulsación larga.", "Ancora nessuna traccia. Aggiungine da un album o un elenco con una pressione prolungata.", "まだトラックがありません。アルバムやリストで長押しして追加できます。"],
     "playlist.pacingNote": ["One track at a time, with a pause between each: the player drops out if it is rushed.", "Une piste à la fois, avec une pause entre chaque : la platine décroche si on la presse.", "Ein Titel nach dem anderen, mit Pause dazwischen: Zu schnell, und der Player steigt aus.", "Una pista cada vez, con una pausa entre ellas: el reproductor se cae si se le apura.", "Una traccia alla volta, con una pausa tra l'una e l'altra: il lettore cade se lo si mette fretta.", "1曲ずつ間隔を空けて追加します。急ぐとプレーヤーが応答しなくなります。"],
+    "playlist.saving": ["Saving on the player. This can take half a minute.", "Enregistrement sur la platine. Cela peut prendre une demi-minute.", "Wird auf dem Player gespeichert. Das kann eine halbe Minute dauern.", "Guardando en el reproductor. Puede tardar medio minuto.", "Salvataggio sul lettore. Può richiedere mezzo minuto.", "プレーヤーに保存しています。30秒ほどかかることがあります。"],
+    "playlist.editFailed": ["The change did not go through. The list is back as it was.", "La modification n'est pas passée. La liste est revenue comme avant.", "Die Änderung hat nicht geklappt. Die Liste ist wieder wie vorher.", "El cambio no se hizo. La lista vuelve a estar como antes.", "La modifica non è riuscita. L'elenco è tornato com'era.", "変更できませんでした。リストは元に戻りました。"],
+    "playlist.changed": ["The playlist changed on the player. Here it is again. Please try once more.", "La liste a changé sur la platine. La voici à jour. Réessayez.", "Die Playlist hat sich auf dem Player geändert. Hier ist sie neu. Bitte noch einmal versuchen.", "La lista cambió en el reproductor. Aquí está de nuevo. Inténtalo otra vez.", "La playlist è cambiata sul lettore. Eccola aggiornata. Riprova.", "プレーヤー側でプレイリストが変わりました。読み込み直しました。もう一度お試しください。"],
+    "list.playFailed": ["The list did not start. Please try again.", "La liste n'a pas démarré. Réessayez.", "Die Liste ist nicht gestartet. Bitte noch einmal versuchen.", "La lista no empezó. Inténtalo otra vez.", "L'elenco non è partito. Riprova.", "リストを再生できませんでした。もう一度お試しください。"],
     # now playing
     "np.nothing": ["Not playing", "Rien en lecture", "Keine Wiedergabe", "Nada en reproducción", "Nessuna riproduzione", "再生していません"],
     "np.nowPlaying": ["Now playing", "En lecture", "Läuft gerade", "Sonando ahora", "In riproduzione", "再生中"],

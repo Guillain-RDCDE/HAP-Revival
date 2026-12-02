@@ -135,12 +135,16 @@ public struct Track: Sendable, Hashable, Codable, Identifiable {
     public var format: AudioFormat
     public var favorite: FavoriteType
     public var year: String
+    /// False when the player marks the file `playable: "false"` (a file it
+    /// cannot decode, a disconnected USB drive). Such tracks are left out of a
+    /// queue built from a list.
+    public var isPlayable: Bool
 
     public init(
         id: Int, name: String, durationSec: Int = 0, trackNumber: Int = 0, discNumber: Int = 1,
         artistID: Int? = nil, artistName: String = "", albumID: Int? = nil, albumName: String = "",
         albumImageURL: URL? = nil, format: AudioFormat = AudioFormat(), favorite: FavoriteType = .normal,
-        year: String = ""
+        year: String = "", isPlayable: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -155,6 +159,31 @@ public struct Track: Sendable, Hashable, Codable, Identifiable {
         self.format = format
         self.favorite = favorite
         self.year = year
+        self.isPlayable = isPlayable
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, durationSec, trackNumber, discNumber, artistID, artistName, albumID, albumName
+        case albumImageURL, format, favorite, year, isPlayable
+    }
+
+    /// Decodes catalogues cached before `isPlayable` existed as playable.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(Int.self, forKey: .id), name: try c.decode(String.self, forKey: .name),
+            durationSec: try c.decode(Int.self, forKey: .durationSec),
+            trackNumber: try c.decode(Int.self, forKey: .trackNumber),
+            discNumber: try c.decode(Int.self, forKey: .discNumber),
+            artistID: try c.decodeIfPresent(Int.self, forKey: .artistID),
+            artistName: try c.decode(String.self, forKey: .artistName),
+            albumID: try c.decodeIfPresent(Int.self, forKey: .albumID),
+            albumName: try c.decode(String.self, forKey: .albumName),
+            albumImageURL: try c.decodeIfPresent(URL.self, forKey: .albumImageURL),
+            format: try c.decode(AudioFormat.self, forKey: .format),
+            favorite: try c.decode(FavoriteType.self, forKey: .favorite),
+            year: try c.decode(String.self, forKey: .year),
+            isPlayable: try c.decodeIfPresent(Bool.self, forKey: .isPlayable) ?? true)
     }
 
     init?(json: JSON) {
@@ -167,7 +196,23 @@ public struct Track: Sendable, Hashable, Codable, Identifiable {
             albumID: album["albumid"].int, albumName: album.string("name"),
             albumImageURL: album["image"]["url"].string.flatMap(URL.init(string:)),
             format: AudioFormat(rest: json["codec"]), favorite: FavoriteType(wire: json.string("favorite_type")),
-            year: String(json.string("release_date").prefix(4)))
+            year: String(json.string("release_date").prefix(4)),
+            // The player writes it as a string, "true" / "false"; only "false" drops a track.
+            isPlayable: json["playable"].string?.lowercased() != "false")
+    }
+
+    /// Disc then track order — the order the player does not give
+    /// (`audio/albums/<id>/tracks` came back 1, 6, 5, 3, 4, 2 on a Z1ES).
+    /// A missing disc number counts as disc 1, a missing track number as 0;
+    /// equal keys keep the order they came in.
+    public static func albumOrder(_ tracks: [Track]) -> [Track] {
+        tracks.enumerated()
+            .sorted { a, b in
+                let ka = (a.element.discNumber, a.element.trackNumber, a.offset)
+                let kb = (b.element.discNumber, b.element.trackNumber, b.offset)
+                return ka < kb
+            }
+            .map(\.element)
     }
 
     /// The album this track belongs to, as far as the track knows it.

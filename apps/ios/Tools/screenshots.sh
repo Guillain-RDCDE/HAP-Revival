@@ -30,3 +30,4 @@ shot 06-player-settings -HAPTab player
 shot 07-artist -HAPTab home -HAPScreen artist:5
 shot 08-playlist -HAPTab home -HAPScreen playlist:1
 shot 09-sound -HAPTab home -HAPScreen sound
+shot 12-playlist-edit -HAPTab home -HAPScreen playlist:1 -HAPEdit

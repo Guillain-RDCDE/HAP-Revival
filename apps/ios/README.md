@@ -18,10 +18,12 @@ directly over your home network; no helper computer, no web view.
   volume and mute on an S1, format badges (FLAC 24/96, DSD64…), live updates by the player's UDP push
   with a 3 s / 10 s poll underneath.
 - The player's sound settings, read generically (Z1ES switches, S1 tone controls), and the sleep timer.
-- Home shelves, a library with filter chips, album / artist / playlist pages, favourites; tap any track
-  to play it, the playing one is highlighted.
+- Home shelves, a library with filter chips, album / artist / playlist pages, favourites. *Play all* on
+  an album or a playlist plays the whole list as the player's queue (disc and track order for an album);
+  tapping a track in one plays the list from there. Now Playing shows "2 of 10"; next / previous move in it.
 - Search over the cached catalogue, plus an optional full track index (long; asked for explicitly).
-- Playlists: create, add (one track per call, paced), delete.
+- Playlists: create, add (one track per call, paced), delete; swipe to remove a track, *Edit* to drag one
+  elsewhere. Each change takes about half a minute on the player; if it fails the list goes back as it was.
 - Optional lock-screen and Control Center controls (Player tab › This app).
 - English, French, German, Spanish, Italian, Japanese.
 

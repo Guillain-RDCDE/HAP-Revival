@@ -96,9 +96,9 @@ struct AlbumDetailView: View {
             .accessibilityLabel(Text("lib.addAlbumToPlaylist"))
             .disabled(tracks.isEmpty)
             Spacer()
-            if let first = tracks.first {
+            if !playable.isEmpty {
                 Button {
-                    if isPlayingThisAlbum { player.togglePlayPause() } else { player.play(first) }
+                    if isPlayingThisAlbum { player.togglePlayPause() } else { playAlbum(from: 0) }
                 } label: {
                     Image(systemName: isPlayingThisAlbum ? "pause.fill" : "play.fill")
                         .font(.system(size: 24, weight: .bold))
@@ -108,10 +108,27 @@ struct AlbumDetailView: View {
                         .shadow(color: Theme.ember.opacity(0.4), radius: 12, y: 4)
                 }
                 .buttonStyle(PressScaleStyle())
-                .accessibilityLabel(Text("album.playFirst"))
+                .accessibilityLabel(Text(isPlayingThisAlbum ? "np.pause" : "list.playAll"))
             }
         }
         .foregroundStyle(.white)
+    }
+
+    /// The album as the queue holds it: disc and track order, files the
+    /// player cannot play left out.
+    private var playable: [Track] { tracks.filter(\.isPlayable) }
+
+    /// The whole album as the player's queue, from `index` in `playable`.
+    private func playAlbum(from index: Int) {
+        Task {
+            do { try await player.play(list: playable, from: index) } catch {
+                model.showToast(String(localized: "list.playFailed"))
+            }
+        }
+    }
+
+    private func play(_ track: Track) {
+        if let i = playable.firstIndex(where: { $0.id == track.id }) { playAlbum(from: i) } else { player.play(track) }
     }
 
     private var isPlayingThisAlbum: Bool {
@@ -128,7 +145,7 @@ struct AlbumDetailView: View {
         } else {
             LazyVStack(spacing: 2) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
-                    Button { player.play(track) } label: {
+                    Button { play(track) } label: {
                         TrackRow(track: track, index: track.trackNumber > 0 ? track.trackNumber : i + 1, showArtist: track.artistName != resolved.artistName && !resolved.artistName.isEmpty)
                     }
                     .buttonStyle(.plain)
@@ -300,6 +317,21 @@ struct PlaylistDetailView: View {
     @State private var loading = true
     @State private var confirmDelete = false
     @State private var addTarget: AddTarget?
+    /// An edit the player is still answering (20–30 s on a real one).
+    @State private var saving = false
+    @State private var editMessage: String?
+    @State private var editMode: EditMode = LaunchOptions.editing ? .active : .inactive
+
+    /// User playlists only: the player's automatic ones cannot be edited.
+    private var editable: Bool { !playlist.isAutomatic && playlist.id >= 1 }
+    private var deleteAction: ((IndexSet) -> Void)? {
+        guard editable else { return nil }
+        return { remove($0) }
+    }
+    private var moveAction: ((IndexSet, Int) -> Void)? {
+        guard editable else { return nil }
+        return { move($0, $1) }
+    }
 
     var body: some View {
         List {
@@ -313,9 +345,9 @@ struct PlaylistDetailView: View {
                 Text(subtitle)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondaryText)
-                if let first = tracks.first {
-                    Button { player.play(first) } label: {
-                        Label("common.play", systemImage: "play.fill")
+                if !tracks.isEmpty {
+                    Button { playList(from: 0) } label: {
+                        Label("list.playAll", systemImage: "play.fill")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 28).padding(.vertical, 12)
@@ -329,6 +361,12 @@ struct PlaylistDetailView: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
 
+            if saving || editMessage != nil {
+                editStatus
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+
             if loading && tracks.isEmpty {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             } else if let error, tracks.isEmpty {
@@ -341,12 +379,16 @@ struct PlaylistDetailView: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(tracks) { track in
-                Button { player.play(track) } label: { TrackRow(track: track, showArtwork: true) }
+                Button { play(track) } label: { TrackRow(track: track, showArtwork: true) }
                     .buttonStyle(.plain)
                     .trackMenu(track) { addTarget = AddTarget(ids: [$0.id], title: $0.name) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .deleteDisabled(!editable || saving)
+                    .moveDisabled(!editable || saving)
             }
+            .onDelete(perform: deleteAction)
+            .onMove(perform: moveAction)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -358,18 +400,23 @@ struct PlaylistDetailView: View {
         }
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .refreshable { if !saving { await load() } }
         .toolbar {
-            if !playlist.isAutomatic {
+            if editable {
+                if !tracks.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) { EditButton().disabled(saving) }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button(role: .destructive) { confirmDelete = true } label: {
                             Label("playlist.delete", systemImage: "trash")
                         }
                     } label: { Image(systemName: "ellipsis.circle") }
+                    .disabled(saving)
                 }
             }
         }
+        .environment(\.editMode, $editMode)
         .confirmationDialog("playlist.delete.confirm \(playlist.name)", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("playlist.delete", role: .destructive) {
                 Task {
@@ -392,6 +439,29 @@ struct PlaylistDetailView: View {
         .task(id: playlist.id) { await load() }
     }
 
+    @ViewBuilder
+    private var editStatus: some View {
+        HStack(alignment: .top, spacing: 10) {
+            if saving {
+                ProgressView().tint(Theme.ember)
+                Text("playlist.saving")
+            } else if let editMessage {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.amber)
+                Text(editMessage)
+                Spacer(minLength: 0)
+                Button { self.editMessage = nil } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("common.close"))
+            }
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
     private var subtitle: String {
         let count = tracks.isEmpty ? playlist.trackCount : tracks.count
         var parts = [String(localized: "lib.trackCount \(count)")]
@@ -399,6 +469,71 @@ struct PlaylistDetailView: View {
         let total = tracks.reduce(0) { $0 + $1.durationSec }
         if total > 0 { parts.append(Format.longDuration(total)) }
         return parts.joined(separator: " · ")
+    }
+
+    // MARK: Playing
+
+    /// The whole playlist as the player's queue, from `index`.
+    private func playList(from index: Int) {
+        let list = tracks
+        Task {
+            do { try await player.play(list: list, from: index) } catch {
+                model.showToast(String(localized: "list.playFailed"))
+            }
+        }
+    }
+
+    private func play(_ track: Track) {
+        if let i = tracks.firstIndex(where: { $0.id == track.id }) { playList(from: i) }
+    }
+
+    // MARK: Editing (optimistic, rolled back if the player says no)
+
+    private func remove(_ offsets: IndexSet) {
+        guard !saving, offsets.count == 1, let position = offsets.first, tracks.indices.contains(position) else { return }
+        let before = tracks
+        let trackID = tracks[position].id
+        withAnimation { _ = tracks.remove(at: position) }
+        save(rollback: before) {
+            try await catalog.removeTrack(trackID, at: position, from: playlist)
+        }
+    }
+
+    private func move(_ offsets: IndexSet, _ destination: Int) {
+        guard !saving, offsets.count == 1, let from = offsets.first, tracks.indices.contains(from) else { return }
+        let to = CatalogStore.playerPosition(movingFrom: from, toOffset: destination)
+        guard to != from else { return }
+        let before = tracks
+        let trackID = tracks[from].id
+        tracks.move(fromOffsets: offsets, toOffset: destination)
+        save(rollback: before) {
+            try await catalog.moveTrack(trackID, from: from, to: to, in: playlist)
+        }
+    }
+
+    private func save(rollback before: [Track], _ edit: @escaping @MainActor () async throws -> Void) {
+        saving = true
+        editMessage = nil
+        Task {
+            do {
+                try await edit()
+                Haptics.success()
+            } catch {
+                Haptics.error()
+                withAnimation { tracks = before }
+                switch error {
+                case PlaylistEditError.staleVersion, PlaylistEditError.changed:
+                    // The player's list is the truth: show it, ask to try again.
+                    editMessage = String(localized: "playlist.changed")
+                    saving = false
+                    await load()
+                    return
+                default:
+                    editMessage = String(localized: "playlist.editFailed")
+                }
+            }
+            saving = false
+        }
     }
 
     private func load() async {

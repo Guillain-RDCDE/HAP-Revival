@@ -84,6 +84,24 @@ struct AppTests {
         #expect(SoundNames.title("somethingNew") == "somethingNew")
     }
 
+    @Test func aDraggedRowLandsWhereThePlayerCountsIt() {
+        // [a, b, c]: dragging a below c is SwiftUI destination 3, the player's position 2.
+        #expect(CatalogStore.playerPosition(movingFrom: 0, toOffset: 3) == 2)
+        #expect(CatalogStore.playerPosition(movingFrom: 2, toOffset: 0) == 0)
+        #expect(CatalogStore.playerPosition(movingFrom: 1, toOffset: 1) == 1)
+        #expect(CatalogStore.playerPosition(movingFrom: 1, toOffset: 2) == 1)  // dropped where it was
+        var list = ["a", "b", "c"]
+        list.move(fromOffsets: [0], toOffset: 3)
+        #expect(list.firstIndex(of: "a") == CatalogStore.playerPosition(movingFrom: 0, toOffset: 3))
+    }
+
+    @Test func playingAListWithoutAPlayerSendsNothing() async throws {
+        let store = PlayerStore()
+        // Not connected: nothing is sent and nothing changes.
+        try await store.play(list: [Track(id: 1, name: "a")], from: 0)
+        #expect(store.nowPlaying == .idle)
+    }
+
     @Test func automaticPlaylistsGetLocalNames() {
         #expect(PlaylistNames.display(Playlist(id: -1, name: "Newly Added")) != "auto.newlyAdded")
         #expect(PlaylistNames.display(Playlist(id: 3, name: "Mine")) == "Mine")
@@ -104,7 +122,8 @@ struct LocalisationTests {
     @Test(arguments: languages)
     func everyLanguageShipsAndTranslatesTheTabs(lang: String) throws {
         let b = try #require(bundle(lang), "missing \(lang).lproj")
-        for key in ["tab.home", "tab.search", "tab.library", "tab.player", "sound.dsee.note", "catalog.slowNote"] {
+        for key in ["tab.home", "tab.search", "tab.library", "tab.player", "sound.dsee.note", "catalog.slowNote",
+                    "list.playAll", "list.playFailed", "playlist.saving", "playlist.editFailed", "playlist.changed"] {
             let value = b.localizedString(forKey: key, value: "§", table: nil)
             #expect(value != "§" && value != key, "\(lang): \(key)")
         }
@@ -117,3 +136,84 @@ struct LocalisationTests {
 }
 
 private final class BundleToken {}
+
+/// End to end against `tools/mock_hap.py` (or `Tools/demo_player.py`), never a
+/// real player. Runs only when asked:
+///   TEST_RUNNER_HAP_MOCK=127.0.0.1:60200 xcodebuild test …
+@MainActor
+@Suite("Against the mock player", .serialized, .enabled(if: ProcessInfo.processInfo.environment["HAP_MOCK"] != nil))
+struct MockPlayerTests {
+    let connection: HAPConnection = {
+        let spec = ProcessInfo.processInfo.environment["HAP_MOCK"] ?? "127.0.0.1:60200"
+        let parts = spec.split(separator: ":")
+        return HAPConnection(host: String(parts[0]), port: parts.count > 1 ? Int(parts[1]) ?? HAPPort.api : HAPPort.api)
+    }()
+
+    @Test func anAlbumPlaysAsAQueueAndNextPreviousMoveInsideIt() async throws {
+        let client = HAPClient(connection: connection)
+        let library = HAPLibrary(connection: connection)
+        var tracks: [Track] = []
+        for album in try await library.allAlbums() where album.trackCount >= 3 {
+            tracks = try await library.albumTracks(album.id).filter(\.isPlayable)
+            if tracks.count >= 3 { break }
+        }
+        try #require(tracks.count >= 3)
+        // Disc and track order, though the mock (like the player) lists them newest first.
+        #expect(tracks.map(\.trackNumber) == tracks.map(\.trackNumber).sorted())
+
+        let store = PlayerStore()
+        store.start(client: client, usePush: false)
+        defer { store.stop() }
+        try await store.play(list: tracks, from: 1)
+        var np = try await client.nowPlaying()
+        #expect(np.listCount == tracks.count)
+        #expect(np.listIndex == 1)
+        #expect(np.trackID == tracks[1].id)
+        try await client.next()
+        np = try await client.nowPlaying()
+        #expect(np.listIndex == 2 && np.trackID == tracks[2].id)
+        try await client.previous()
+        try await client.previous()
+        np = try await client.nowPlaying()
+        #expect(np.listIndex == 0 && np.trackID == tracks[0].id)
+        #expect(np.listCount == tracks.count)
+    }
+
+    @Test func aPlaylistTrackIsRemovedAndMoved() async throws {
+        let library = HAPLibrary(connection: connection)
+        let editor = PlaylistEditor(connection: connection)
+        let catalog = CatalogStore()
+        catalog.start(connection: connection)
+        defer { catalog.stop() }
+        // Let the catalogue's first listings land, so they cannot overwrite the new playlist's row.
+        for _ in 0..<100 where catalog.snapshot == nil || catalog.isReadingRoots || catalog.playlistsPhase != .loaded {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let ids = Array(try await library.playlistTracks(Playlist.Automatic.newlyAdded.rawValue).map(\.id).prefix(4))
+        try #require(ids.count == 4)
+        let id = try await catalog.createPlaylist(named: "HAP-Revival test \(UUID().uuidString.prefix(4))", with: ids)
+        let playlist = try #require(catalog.playlists.first { $0.id == id })
+
+        try await catalog.removeTrack(ids[1], at: 1, from: playlist)
+        #expect(try await library.playlistTracks(id).map(\.id) == [ids[0], ids[2], ids[3]])
+
+        try await catalog.moveTrack(ids[0], from: 0, to: 2, in: playlist)
+        #expect(try await library.playlistTracks(id).map(\.id) == [ids[2], ids[3], ids[0]])
+
+        // A version that is not the current one: refused, nothing changed, nothing resent.
+        await #expect(throws: PlaylistEditError.staleVersion) {
+            try await editor.remove(trackID: ids[2], at: 0, from: id, version: 0)
+        }
+        // The track moved under us: refused before anything is sent.
+        await #expect(throws: PlaylistEditError.changed) {
+            try await catalog.removeTrack(ids[1], at: 0, from: playlist)
+        }
+        #expect(try await library.playlistTracks(id).map(\.id) == [ids[2], ids[3], ids[0]])
+
+        // The playlist plays as the queue.
+        let start = try await HAPClient(connection: connection).playPlaylist(id, startTrackID: ids[3])
+        #expect(start.count == 3 && start.startIndex == 1)
+
+        try await editor.delete(playlistID: id)
+    }
+}

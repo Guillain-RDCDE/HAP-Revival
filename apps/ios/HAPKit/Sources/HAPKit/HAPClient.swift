@@ -118,11 +118,11 @@ public struct HAPClient: Sendable {
             priority: .interactive, isWrite: true)
     }
 
-    /// Play one library track (a one-track queue).
+    /// Play one library track on its own (a one-track queue).
     ///
-    /// No API queues a whole album: `createPlayingListAndQuickPlay` with an album
-    /// uri returns an empty queue (docs/03-network-api.md). So "play" always
-    /// means one track, as in the web remote.
+    /// To play an album or a playlist as a queue, use `playTracks`,
+    /// `playAlbum` or `playPlaylist` (PlayQueue.swift): this call alone never
+    /// fills a queue, whatever `listCount` says.
     @discardableResult
     public func playTrack(_ trackID: Int) async throws -> JSON {
         try await connection.rpc(
