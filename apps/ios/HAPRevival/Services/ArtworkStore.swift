@@ -95,7 +95,7 @@ final class ArtworkStore {
             await prefetcher.start(urls: urls) {
                 if background { return true }
                 let foreground = await MainActor.run {
-                    !ProcessInfo.processInfo.isLowPowerModeEnabled && UIApplication.shared.applicationState == .active
+                    !ProcessInfo.processInfo.isLowPowerModeEnabled && UIApplication.shared.applicationState != .background
                 }
                 guard foreground else { return false }
                 if force { return true }  // "Download all now": no waiting for a quiet moment

@@ -19,6 +19,7 @@
 		430AC9EC246B72E4D2F6474B /* MiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A9CE2F337C555021B53210 /* MiniPlayer.swift */; };
 		51FFA42B055CFE7300A123EC /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5996D0FDD792824595477762 /* Haptics.swift */; };
 		5452DF1A72B6B7D278B27869 /* LockScreenControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45DC48520F8F14A01D2A62E2 /* LockScreenControls.swift */; };
+		56FBEF3763AF3267D2060AA1 /* BackgroundCovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577C985F3D668764E088DBF9 /* BackgroundCovers.swift */; };
 		5A707D13E368835620331772 /* GroupedLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86B78E9CEC2C397CA22121A3 /* GroupedLists.swift */; };
 		5D0B37264E2D43590BECB509 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4610BCB06658DFACEC2BD085 /* NowPlayingView.swift */; };
 		73FC1FCF947CA52A4CD17B0F /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F55B2C9DD21A5867549C664 /* LibraryView.swift */; };
@@ -63,6 +64,7 @@
 		4610BCB06658DFACEC2BD085 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		4B6E9AE452D1FB7AF77032D1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		54A41D541D855BDF656061C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		577C985F3D668764E088DBF9 /* BackgroundCovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundCovers.swift; sourceTree = "<group>"; };
 		5996D0FDD792824595477762 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		66CE6922C3972586581221CC /* DiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryView.swift; sourceTree = "<group>"; };
 		687BFC813DB57C5ADDAB25D0 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 			isa = PBXGroup;
 			children = (
 				E564819412591A85202AB35F /* ArtworkStore.swift */,
+				577C985F3D668764E088DBF9 /* BackgroundCovers.swift */,
 				5996D0FDD792824595477762 /* Haptics.swift */,
 				45DC48520F8F14A01D2A62E2 /* LockScreenControls.swift */,
 				D2758A5E23341683FFA602B7 /* Perf.swift */,
@@ -342,6 +345,7 @@
 				97441426E12CFABB918618F9 /* AppModel.swift in Sources */,
 				0502AEB04C333CD67BBDD087 /* AppearanceView.swift in Sources */,
 				B8953AADE379972CF752703C /* ArtworkStore.swift in Sources */,
+				56FBEF3763AF3267D2060AA1 /* BackgroundCovers.swift in Sources */,
 				FA64584C7E68C6C923DB4855 /* Cards.swift in Sources */,
 				081EC68031BF6D9ACCA52B9F /* CatalogStore.swift in Sources */,
 				A0E1BAF09AB19265ADE93BEA /* ConnectView.swift in Sources */,

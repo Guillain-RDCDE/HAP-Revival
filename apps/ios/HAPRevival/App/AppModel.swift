@@ -64,6 +64,13 @@ final class AppModel {
         }
         if let tab = LaunchOptions.tab { self.tab = tab }
         if LaunchOptions.arguments.contains("-HAPTapTest") { runTapTest() }
+        if LaunchOptions.arguments.contains("-HAPDownloadAll") {
+            // Timed scenarios: as if "Download all now" was tapped once the library is open.
+            Task {
+                for _ in 0..<240 where catalog.reader == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                catalog.downloadAllCovers(askToNotify: false)
+            }
+        }
     }
 
     var isConnected: Bool { connection != nil }

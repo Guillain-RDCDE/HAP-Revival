@@ -32,6 +32,13 @@ directly over your home network; no helper computer, no web view.
   (180 / 400 / 1000 px, downscaled with ImageIO, JPEG on disk under a size cap with LRU; the
   original is never stored), fetched only for cells on screen plus a screenful ahead, one at a time.
   The player has no size parameter (Sony's app subsamples on the phone too).
+- Settings › Storage › Download all now: in front through the app's own request line; once the app
+  leaves the screen, a background `URLSession` (one connection per host, batches of 12 while the app
+  is awake, 120 before it is suspended) goes on while the app is suspended or the iPhone locked. The
+  originals wait in a staging folder until downsampled (180 / 400 / 1400 px) and are then deleted.
+  Checked in the simulator against `Tools/slow_player.py`: covers keep arriving with the app in the
+  background, never two requests at once. iOS may defer or slow background transfers (Low Power
+  Mode, poor network); they finish when the system allows.
 - Thirteen themes (Settings › Display › Appearance), light/dark following the system, an album-colour
   theme; WCAG AA contrast checked in a test. In-app language choice.
 - Playlists: create, add (one track per call, paced), delete; swipe to remove a track, *Edit* to drag one

@@ -113,13 +113,18 @@ struct StorageSection: View {
                         .monospacedDigit().foregroundStyle(Theme.secondaryText)
                 }
                 if catalog.isDownloadingAll {
-                    HStack(spacing: 12) {
-                        ProgressView(value: Double(catalog.coversReady), total: Double(max(1, catalog.coversTotal)))
-                            .tint(Theme.ember)
-                        Button(role: .cancel) { catalog.stopDownloadingAll() } label: {
-                            Label("storage.stop", systemImage: "stop.circle.fill")
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 12) {
+                            ProgressView(value: Double(catalog.coversReady), total: Double(max(1, catalog.coversTotal)))
+                                .tint(Theme.ember)
+                            Button(role: .cancel) { catalog.stopDownloadingAll() } label: {
+                                Label("storage.stop", systemImage: "stop.circle.fill")
+                            }
+                            .buttonStyle(.bordered)
                         }
-                        .buttonStyle(.bordered)
+                        Text("storage.leaveHint")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.secondaryText)
                     }
                 } else if catalog.coversReady < catalog.coversTotal {
                     SettingRow(icon: "arrow.down.circle", title: String(localized: "storage.downloadAll"),

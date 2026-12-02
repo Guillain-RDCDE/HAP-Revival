@@ -181,6 +181,19 @@ struct ArtworkTests {
         #expect(again.contains("c", .grid) && again.contains("d", .grid))
     }
 
+    @Test func aCoverDownloadedInTheBackgroundIsStoredAtTheDrawnSizes() async throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cache = ArtworkCache(directory: dir) { _, _ in Issue.record("must not fetch"); return Data() }
+        let url = URL(string: "http://h:60200/x/cover_art/A0000123")!
+        #expect(await cache.ingest(Self.jpeg(side: 1800, red: 120), for: url))
+        #expect(await cache.isOnDisk(url, .grid))
+        #expect(await cache.diskCount == 3)
+        let hd = try #require(await cache.image(url, size: .hd, priority: .interactive))
+        #expect(hd.image.width == 1400)
+        #expect(await cache.ingest(Data("not an image".utf8), for: URL(string: "http://h/x/A1")!) == false)
+    }
+
     @Test func aSmallSourceIsNeverEnlarged() async throws {
         let small = Self.jpeg(side: 600, red: 40)
         let cache = ArtworkCache(directory: tempDir()) { _, _ in small }

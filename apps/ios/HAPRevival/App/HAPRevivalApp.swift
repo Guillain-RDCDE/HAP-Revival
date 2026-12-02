@@ -6,6 +6,7 @@ import SwiftUI
 struct HAPRevivalApp: App {
     @State private var model = AppModel.shared
     @State private var themes = ThemeStore.shared
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     static let coverTaskID = "us.poulpe.haprevival.covers"
@@ -13,6 +14,7 @@ struct HAPRevivalApp: App {
     init() {
         // Covers ahead of time when the system allows it: on Wi-Fi and power.
         let model = AppModel.shared
+        BackgroundCovers.shared.reconnect()
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.coverTaskID, using: .main) { task in
             MainActor.assumeIsolated {
                 model.catalog.startCoverPrefetch(background: true)
@@ -49,7 +51,9 @@ struct HAPRevivalApp: App {
                     themes.systemIsDark = UIScreen.main.traitCollection.userInterfaceStyle != .light
                     if new == .active && old != .active && model.isConnected {
                         Task { await model.player.becameActive() }
-                        model.catalog.startCoverPrefetch()
+                    }
+                    if new == .background {
+                        model.catalog.handCoversToBackground()
                     }
                     if new == .background, model.catalog.coversReady < model.catalog.coversTotal {
                         Self.scheduleCoverTask()

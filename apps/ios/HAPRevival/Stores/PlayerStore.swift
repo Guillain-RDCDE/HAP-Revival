@@ -75,6 +75,12 @@ final class PlayerStore {
     private func pollLoop() async {
         var n = 0
         while !Task.isCancelled {
+            // Not while the app is away (it may be woken briefly for the cover
+            // downloads: the player must not get two requests at once).
+            if UIApplication.shared.applicationState == .background {
+                try? await Task.sleep(for: .seconds(3))
+                continue
+            }
             await refresh()
             if isStandby || n % 2 == 0 { await refreshPower() }
             n += 1

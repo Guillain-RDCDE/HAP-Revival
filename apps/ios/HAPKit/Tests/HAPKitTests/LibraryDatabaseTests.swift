@@ -374,6 +374,7 @@ struct LibraryDatabaseTests {
     /// The owner's library size: 5,833 albums, 22,096 artists, ~80,000 tracks.
     @Test func realSizeLibraryLoadsFast() async throws {
         let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("hdd_browse.db")
         try SyntheticLibrary.build(at: file, .init(albums: 5833, tracksPerAlbum: 14, artists: 22096))
         try PlayerDatabase.index(file)
@@ -399,7 +400,8 @@ struct LibraryDatabaseTests {
     /// within a memory budget: the file streams to disk, nothing holds it whole.
     @Test func realSizeSyncStaysWithinAMemoryBudget() async throws {
         let shape = SyntheticLibrary.Shape(albums: 5833, tracksPerAlbum: 14, artists: 22096, padBytes: 30 << 20)
-        let (db, fake, playerFile, _) = setUp(shape, chunk: PlayerDatabase.defaultChunk)
+        let (db, fake, playerFile, dir) = setUp(shape, chunk: PlayerDatabase.defaultChunk)
+        defer { try? FileManager.default.removeItem(at: dir) }
         let size = try FileManager.default.attributesOfItem(atPath: playerFile.path)[.size] as! Int
         #expect(size > 55 << 20)
         let baseline = footprintMB()

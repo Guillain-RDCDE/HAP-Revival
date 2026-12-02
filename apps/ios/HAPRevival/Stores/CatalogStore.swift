@@ -653,45 +653,117 @@ final class CatalogStore {
     /// The covers of every album, most played and newest first, then the rest
     /// in library order: fetched only while the app sits idle in front (or in a
     /// background task on Wi-Fi and power), never ahead of a tap.
-    /// "Download all now": every cover, while the app stays open, without waiting for quiet.
-    private(set) var isDownloadingAll = false
+    /// "Download all now": every cover. In front through the app's own line;
+    /// once the app leaves the screen, by the system's background transfers.
+    var isDownloadingAll: Bool { downloadAllFlag }
+    private var downloadAllFlag = BackgroundCovers.shared.isWanted
+    /// The one-line note under the button, after a tap.
+    private(set) var showLeaveHint = false
 
-    func downloadAllCovers() {
-        isDownloadingAll = true
+    func downloadAllCovers(askToNotify: Bool = true) {
+        BackgroundCovers.shared.isWanted = true
+        if askToNotify { BackgroundCovers.shared.askForNotificationPermission() }
+        downloadAllFlag = true
+        showLeaveHint = true
         startCoverPrefetch(force: true)
     }
 
     func stopDownloadingAll() {
-        isDownloadingAll = false
+        BackgroundCovers.shared.isWanted = false
+        downloadAllFlag = false
+        showLeaveHint = false
         Task { await ArtworkStore.shared.libraryPrefetcher?.stop() }
     }
 
-    func startCoverPrefetch(background: Bool = false, force: Bool = false) {
+    /// Every album cover the player has, most played and newest first.
+    private func prepareCoverURLs() async {
         guard let reader, let library else { return }
+        let withArt = (try? await reader.albumIDsWithArtwork()) ?? []
+        var seen = Set<Int>()
+        var ordered: [Album] = []
+        for a in mostPlayedAlbums + recentlyAddedAlbums + recentlyPlayedAlbums + albumsSorted(byArtist: false)
+        where withArt.contains(a.id) && seen.insert(a.id).inserted {
+            ordered.append(a)
+        }
+        coverURLs = ordered.map { library.coverURL(for: $0) }
+        coversTotal = coverURLs.count
+        coversReady = await ArtworkStore.shared.countOnDisk(coverURLs)
+    }
+
+    func startCoverPrefetch(background: Bool = false, force: Bool = false) {
+        coversTrace("startCoverPrefetch reader=\(reader != nil) wanted=\(BackgroundCovers.shared.isWanted)")
+        guard reader != nil else { return }
+        let force = force || BackgroundCovers.shared.isWanted
         Task {
-            let withArt = (try? await reader.albumIDsWithArtwork()) ?? []
-            var seen = Set<Int>()
-            var ordered: [Album] = []
-            for a in mostPlayedAlbums + recentlyAddedAlbums + recentlyPlayedAlbums + albumsSorted(byArtist: false)
-            where withArt.contains(a.id) && seen.insert(a.id).inserted {
-                ordered.append(a)
-            }
-            coverURLs = ordered.map { library.coverURL(for: $0) }
-            coversTotal = coverURLs.count
-            coversReady = await ArtworkStore.shared.countOnDisk(coverURLs)
-            let start = coversReady
+            // Originals the daemon fetched while the app was away: processed first.
+            await BackgroundCovers.shared.processStaged()
+            await prepareCoverURLs()
+            if coversReady >= coversTotal, coversTotal > 0 { finishedAll(); return }
+            // A batch still with the daemon finishes before the app's line resumes:
+            // the player is never asked for the same cover twice.
+            while await BackgroundCovers.shared.daemonIsBusy() { try? await Task.sleep(for: .seconds(1)) }
+            await BackgroundCovers.shared.processStaged()
+            let start = await ArtworkStore.shared.countOnDisk(coverURLs)
+            coversReady = start
             ArtworkStore.shared.prefetchLibrary(coverURLs, background: background, force: force)
             coverProgressTask?.cancel()
             coverProgressTask = Task { [weak self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(2))
-                    guard let p = ArtworkStore.shared.libraryPrefetcher else { continue }
+                    guard let self, let p = ArtworkStore.shared.libraryPrefetcher else { continue }
                     let fetched = await p.fetched
-                    self?.coversReady = min(self?.coversTotal ?? 0, start + fetched)
-                    if await !p.isRunning { self?.isDownloadingAll = false; break }
+                    coversTrace("in-app prefetch: done \(await p.done) fetched \(fetched) running \(await p.isRunning)")
+                    self.coversReady = min(self.coversTotal, start + fetched)
+                    if await !p.isRunning {
+                        if self.coversReady >= self.coversTotal { self.finishedAll() }
+                        break
+                    }
                 }
             }
         }
+    }
+
+    /// The app leaves the screen: if every cover was asked for, the daemon takes over.
+    func handCoversToBackground() {
+        guard BackgroundCovers.shared.isWanted else { return }
+        let token = UIApplication.shared.beginBackgroundTask(withName: "covers.handover") {}
+        Task {
+            defer { UIApplication.shared.endBackgroundTask(token) }
+            await ArtworkStore.shared.libraryPrefetcher?.stop()
+            // The app's own last request finishes before the daemon starts: never two at once.
+            if let gate = library?.connection.gate {
+                for _ in 0..<60 {
+                    let busy = await gate.isBusy
+                    if !busy { break }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            if coverURLs.isEmpty { await prepareCoverURLs() }
+            await BackgroundCovers.shared.handOver(coverURLs)
+            await BackgroundCovers.shared.stayAwakeForTheBatch()
+        }
+    }
+
+    /// The daemon finished a batch (the app was woken, or is in front).
+    func coverBatchFinished() async {
+        if coverURLs.isEmpty {
+            for _ in 0..<20 where reader == nil { try? await Task.sleep(for: .milliseconds(250)) }
+            await prepareCoverURLs()
+        } else {
+            coversReady = await ArtworkStore.shared.countOnDisk(coverURLs)
+        }
+        if coversTotal > 0, coversReady >= coversTotal {
+            finishedAll()
+        } else if UIApplication.shared.applicationState == .background {
+            await BackgroundCovers.shared.handOver(coverURLs)
+        }
+    }
+
+    private func finishedAll() {
+        if BackgroundCovers.shared.isWanted { BackgroundCovers.shared.notifyAllReady() }
+        downloadAllFlag = false
+        showLeaveHint = false
     }
 
     // MARK: Lists by album

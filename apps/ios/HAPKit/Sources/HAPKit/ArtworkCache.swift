@@ -410,6 +410,17 @@ public actor ArtworkCache {
         return image
     }
 
+    /// A cover downloaded elsewhere (the background session): stored at the
+    /// list sizes and 1400 px, the original then dropped by the caller.
+    @discardableResult
+    public func ingest(_ original: Data, for url: URL) -> Bool {
+        let key = Self.key(for: url)
+        if disk.contains(key, .hd) { return true }
+        guard ImageCodec.decode(original) != nil else { return false }
+        _ = store(original, key: key, upTo: .grid)
+        return disk.contains(key, .hd)
+    }
+
     /// Fetch and store a cover without decoding it for display (the prefetcher).
     /// True when it is on disk afterwards.
     @discardableResult
@@ -508,11 +519,15 @@ public actor ArtworkPrefetcher {
 
     public var isRunning: Bool { task != nil }
 
+    private var generation = 0
+
     public func start(urls: [URL], shouldRun: @escaping @Sendable () async -> Bool) {
         task?.cancel()
         total = urls.count
         done = 0
         fetched = 0
+        generation += 1
+        let mine = generation
         task = Task { [cache, gate, pause] in
             for url in urls {
                 if Task.isCancelled { break }
@@ -530,13 +545,14 @@ public actor ArtworkPrefetcher {
                 }
                 self.countDone()
             }
-            self.finished()
+            self.finished(mine)
         }
     }
 
     private func countDone() { done += 1 }
     private func countFetched() { fetched += 1 }
-    private func finished() { task = nil }
+    /// Only the run that is still the current one clears it (a replaced run ends quietly).
+    private func finished(_ run: Int) { if run == generation { task = nil } }
 
     public func stop() {
         task?.cancel()
