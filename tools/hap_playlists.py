@@ -15,8 +15,11 @@ was confirmed on a real HAP-Z1ES (19404R) on 2026-11-29:
 - ``avContent.updatePlaylist`` v1.0, ``params: [{"uri": "database:list?id=N&originalVersion=V"}]``,
   ``"data": "types=4&ids=<track>&positions=<n>"``: inserts ONE track, answers
   the playlist's new version (V+1).
-  **Several tracks in one call are accepted, bump the version, and add
-  nothing.** So tracks go in one call each, as Sony's own page does.
+  **A repeated type (``types=4,4&ids=a,b``) is accepted, bumps the version,
+  and adds nothing.** One ``types=4`` with several ids does add them all
+  (2026-12-02), but tracks go in one call each here, as Sony's own page does,
+  which is what makes `fill` resumable. Removing and moving tracks:
+  ``HAP.remove_from_playlist`` / ``HAP.move_in_playlist`` in hap_client.py.
 - ``avContent.deletePlaylist`` v1.0, ``params: [{"uri": "database:list?id=N&originalVersion=0"}]``.
 - Reading goes through the REST library API: ``audio/playlists`` (with each
   list's ``version``) and ``audio/playlists/N/tracks``.

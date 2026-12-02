@@ -81,8 +81,10 @@ def test_contentplayer_surface(device):
     assert _get(base, "/volumelevel")[0] == 500, "a Z1ES has no volume stage"
     info = json.loads(_get(base, "/playinginfo")[2])
     assert info["state"] == "PLAYING" and info["title"]
-    queue = json.loads(_get(base, "/playqueue")[2])
-    assert len(queue["queue"]) == 4 and queue["index"] == 0
+    queue = json.loads(_get(base, "/playqueue")[2])["playlist"]
+    assert queue["type"] == "playqueue" and queue["number_of_tracks"] == 4
+    tracks = json.loads(_get(base, "/playqueue/tracks")[2])["tracks"]
+    assert [t["trackid"] for t in tracks] == [t.id for t in mock_hap.DEMO_TRACKS[:3]]
     assert _get(base, "/settings/sound/nope")[0] == 500
     assert _get(base, "/nothing")[0] == 404
     mock_hap.STATE.power = "standby"

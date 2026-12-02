@@ -8,11 +8,11 @@ This page is the recipe, then **HAP List**, the tool built on it.
 
 ## Where the recipe comes from
 
-From the player itself. Its built-in web page, `HAP_app.html` (served on port 60100, kept with the
-research material), creates, fills and deletes playlists. Sony's Android app had the same method
-names (`createPlaylist`, `updatePlaylist`, `deletePlaylist`, see
-[`research/notes/2026-05-25-apk-decompile-findings.md`](../research/notes/2026-05-25-apk-decompile-findings.md)),
-but the exact payloads were only readable in that page.
+From the player itself, then from Sony's app. Its built-in web page, `HAP_app.html` (served on
+port 60100, kept with the research material), creates, fills and deletes playlists. Sony's
+Android app has the same methods, and on 2 December 2026 its payloads were read in the
+decompiled app and replayed on the player: removing, moving and rewriting, see
+[`research/notes/2026-12-02-album-queue-and-playlist-edit.md`](../research/notes/2026-12-02-album-queue-and-playlist-edit.md).
 
 ## The calls
 
@@ -22,8 +22,30 @@ string **next to** `params`, holding form-encoded fields.
 | Call | Payload | Answer |
 |---|---|---|
 | Create | `{"method":"createPlaylist","params":[{"name":"2024"}],"data":"","version":"1.0","id":1}` | `{"uri":"database:list?id=1&originalVersion=0"}` |
-| Add one track | `{"method":"updatePlaylist","params":[{"uri":"database:list?id=1&originalVersion=V"}],"data":"types=4&ids=<track id>&positions=<n>",…}` | `{"uri":"database:list?id=1&originalVersion=V+1"}` |
-| Delete | `{"method":"deletePlaylist","params":[{"uri":"database:list?id=1&originalVersion=0"}],…}` | `[]` |
+| Create, filled | same, `"data":"trackIds=a,b,c&positions=0,1,2"` | the same, the tracks in |
+| Edit | `{"method":"updatePlaylist","params":[{"uri":"database:list?id=1&originalVersion=V"}],"data":"types=…&trackIds=…&positions=…",…}` | `{"uri":"database:list?id=1&originalVersion=V+1"}` |
+| Rename | `updatePlaylist`, `params:[{"uri":…,"name":"new name"}]`, no `data` | (not tried) |
+| Delete | `{"method":"deletePlaylist","params":[{"uri":"database:list?id=1"}],…}` | `[]` |
+
+The edit types are Sony's (`EditListInfo` in the app); one entry per type, id and position, the
+entries applied in order. Positions count from 0.
+
+| Edit | `data` |
+|---|---|
+| Append tracks | `types=4&trackIds=a,b,c&positions=0,1,2` (one `4` for all of them) |
+| Insert at a position | `types=0&trackIds=a&positions=P` |
+| Remove the track at P | `types=1&trackIds=-1&positions=P` (the id may be the track's or `-1`) |
+| Move from P to Q | `types=1,0&trackIds=-1,<that track>&positions=P,Q` |
+| Rewrite in a new order | `types=2,0,0,0&trackIds=-1,a,b,c&positions=-1,0,1,2` (2 clears) |
+
+`ids` is accepted in place of `trackIds` (the player's page uses it). **`originalVersion` must be
+the current version**: a stale one answers `[1, "Any"]` and changes nothing, which protects an
+edit made from an out-of-date screen.
+
+The **play queue** takes the same edits on `audio:list?id=L&originalVersion=V`, with `L` from
+`playlistUri` (`audio:playinglist?id=L`) and `V` from `playlistModifiedVersion` in
+`getPlayingContentInfo`; type 3 adds after the playing track. And any playlist plays as the
+queue with the two calls in [`03-network-api.md`](03-network-api.md#uri-schemes-observed).
 
 Reading goes through the REST library API:
 
@@ -36,18 +58,24 @@ What we measured:
   with negative ids: `-1` Newly Added, `-2` Most Played, `-3` Least Played, `-4` Recently Played.
   An id freed by a deletion is given again to the next playlist.
 - **The track id is the library's `trackid`**, the same one the REST API and favourites use.
-- **One track per call.** Several in one call (`types=4,4&ids=a,b&positions=0,1`) are accepted and
-  bump the version, **and add nothing**. Sony's page adds them one by one too.
+- **Never repeat the type.** `types=4,4&ids=a,b&positions=0,1` is accepted and bumps the
+  version, **and adds nothing** (29 November). One `types=4` with several ids adds them all
+  (2 December), as does a create with `trackIds`. Sony's page adds them one by one.
 - **Pace the writes.** Sent back to back, the player took four tracks, then dropped the connection
   and restarted its services: about a minute with no API at all, ports refused. Sony's page waits
   400 ms between two tracks. With a pause, 41 tracks went in a row at about one per second, then
   a whole 45-track playlist in two and a half minutes. Nothing else was lost: the 394 favourites
   were intact after the restart.
 
-[`tools/hap_playlists.py`](../tools/hap_playlists.py) wraps all this: paced writes, and if the
-player drops out anyway, it waits for it, reads the playlist back, and resumes where the player
-actually is. The [mock player](../tools/mock_hap.py) reproduces the one-track-per-call behaviour,
-so nobody "optimises" it back into a batch.
+- **Edits are slow to answer**: 20 to 26 seconds each on 2 December, against under a second for
+  the queue. Keep the HTTP timeout long.
+
+[`tools/hap_playlists.py`](../tools/hap_playlists.py) wraps the writing: paced, one track per
+call, and if the player drops out anyway, it waits for it, reads the playlist back, and resumes
+where the player actually is. [`tools/hap_client.py`](../tools/hap_client.py) has
+`remove_from_playlist` and `move_in_playlist`, which check that the track is still where the
+caller saw it; the web UI's playlist view uses them. The [mock player](../tools/mock_hap.py)
+reproduces the repeated-type trap, so nobody "optimises" into it.
 
 ## HAP List
 

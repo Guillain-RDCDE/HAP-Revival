@@ -107,6 +107,8 @@ class Track:
         storage: str,
         accent: tuple[int, int, int],
         streaming: bool = False,
+        track_number: int = 1,
+        disk_number: int = 1,
     ):
         self.id = track_id
         self.title = title
@@ -122,6 +124,8 @@ class Track:
         self.storage = storage
         self.accent = accent
         self.streaming = streaming
+        self.track_number = track_number
+        self.disk_number = disk_number
         self.favorite_type = "normal"
         # An opaque 8-hex cover id, exactly like the device's coverArtUrl scheme.
         self.cover_id = f"{(track_id * 2654435761) & 0xFFFFFFFF:08X}"
@@ -248,8 +252,8 @@ def _track_json(t: Track, host: str) -> dict:
         "filepath": "",
         "url": f"{base}/audio/tracks/{t.id}",
         "duration": int(t.duration),
-        "track_number": 1,
-        "disk_number": 1,
+        "track_number": t.track_number,
+        "disk_number": t.disk_number,
         "release_date": "2014",
         "number_of_plays": 0,
         "favorite_type": t.favorite_type,
@@ -364,25 +368,103 @@ def _list_id(uri: str) -> tuple[int, int]:
     return int(q.get("id", ["0"])[0]), int(q.get("originalVersion", ["0"])[0])
 
 
-def update_playlist(uri: str, data: str) -> dict:
-    """`updatePlaylist`, as measured on a real Z1ES (2026-11-29).
+def _edit(tracks: list[int], data: str, playing: int = -1) -> None:
+    """Apply one `updatePlaylist` payload to a list of track ids, in place.
 
-    One entry per call (`types=4&ids=<track>&positions=<n>`) inserts the track.
-    Several entries in one call are ACCEPTED and bump the version, but add
-    nothing: the real player does exactly that, so the mock does too.
+    The types are those of Sony's app (EditListInfo, HDD Audio Remote 4.3.1),
+    each measured on a real Z1ES on 2026-12-02:
+
+    - ``0`` insert the track at a position;
+    - ``1`` delete the track at a position (its id may be ``-1``);
+    - ``2`` clear the whole list (id and position ``-1``);
+    - ``3`` add after the playing track (the play queue);
+    - ``4`` append at the end; several ids under ONE ``types=4`` all go in.
+
+    The entries are applied in order. A ``types`` that lists 3 or 4 more than
+    once (``types=4,4&ids=a,b``) is accepted and adds nothing, as on the real
+    player (2026-11-29). The track ids may come as ``trackIds`` (the app) or
+    ``ids`` (the player's own web page): both are taken.
     """
-    pid, _version = _list_id(uri)
-    pl = STATE.playlists.get(pid)
-    if pl is None:
-        raise ValueError(f"no playlist {pid}")
     form = urllib.parse.parse_qs(data or "")
-    types = (form.get("types") or [""])[0].split(",")
-    ids = (form.get("ids") or [""])[0].split(",")
-    positions = (form.get("positions") or [""])[0].split(",")
-    if len(types) == 1 and types[0] == "4" and ids[0] and positions[0]:
-        pl["tracks"].insert(int(positions[0]), int(ids[0]))
+    types = [x for x in (form.get("types") or [""])[0].split(",") if x]
+    ids_raw = (form.get("trackIds") or form.get("ids") or [""])[0]
+    ids = [int(x) for x in ids_raw.split(",") if x]
+    positions = [int(x) for x in (form.get("positions") or [""])[0].split(",") if x]
+    if not types:
+        return
+    if len(types) == 1:
+        types = types * max(1, len(ids))
+        positions = positions + [-1] * (len(types) - len(positions))
+    elif sum(1 for t in types if t in ("3", "4")) > 1:
+        return
+    for i, kind in enumerate(types):
+        tid = ids[i] if i < len(ids) else -1
+        pos = positions[i] if i < len(positions) else -1
+        if kind == "0":
+            tracks.insert(max(0, min(pos, len(tracks))), tid)
+        elif kind == "1":
+            if 0 <= pos < len(tracks):
+                del tracks[pos]
+        elif kind == "2":
+            tracks.clear()
+        elif kind == "3":
+            tracks.insert(playing + 1 if playing >= 0 else len(tracks), tid)
+            playing += 1
+        elif kind == "4":
+            tracks.append(tid)
+
+
+def update_playlist(uri: str, data: str) -> dict:
+    """`updatePlaylist` on a user playlist (`database:list`) or on the play
+    queue (`audio:list`, the id `playlistUri` reports).
+
+    The version must be the current one: a stale `originalVersion` answers
+    `[1, "Any"]` and changes nothing, as on the real player. Every accepted
+    call bumps it, even one that changed nothing.
+    """
+    pid, version = _list_id(uri)
+    if uri.startswith("audio:list"):
+        if pid != STATE.queue_id or version != STATE.queue_version:
+            raise RpcError(1, "Any")
+        playing = STATE.queue[STATE.index] if STATE.queue else None
+        _edit(STATE.queue, data, STATE.index)
+        if playing in STATE.queue:
+            STATE.index = STATE.queue.index(playing)
+        STATE.index = max(0, min(STATE.index, len(STATE.queue) - 1))
+        STATE.queue_version += 1
+        # The real player answers the queue's new version under `database:`.
+        return {"uri": f"database:list?id={pid}&originalVersion={STATE.queue_version}"}
+    pl = STATE.playlists.get(pid)
+    if pl is None or version != pl["version"]:
+        raise RpcError(1, "Any")
+    _edit(pl["tracks"], data)
     pl["version"] += 1
     return {"uri": f"database:list?id={pid}&originalVersion={pl['version']}"}
+
+
+def create_playlist(p0: dict, data: str) -> Any:
+    """`createPlaylist`, both ways Sony's app calls it.
+
+    - With a name: a new user playlist, filled at once when `data` carries
+      `trackIds=…&positions=…` (measured 2026-12-02). Answers its uri.
+    - With EMPTY params and `data: "playingListId=L&trackIds=…&positions=…"`:
+      fills the play queue a `createPlayingListAndQuickPlay` just started,
+      keeping the playing track where it is. Answers `{}`.
+    """
+    form = urllib.parse.parse_qs(data or "")
+    ids = [int(x) for x in (form.get("trackIds") or [""])[0].split(",") if x]
+    if "playingListId" in form:
+        playing = STATE.queue[STATE.index] if STATE.queue else None
+        STATE.queue = ids
+        STATE.queue_id = int(form["playingListId"][0])
+        STATE.queue_version += 1
+        if playing in ids:
+            STATE.index = ids.index(playing)
+        return {}
+    pid = STATE.next_playlist_id
+    STATE.next_playlist_id += 1
+    STATE.playlists[pid] = {"name": str(p0.get("name", "")), "tracks": ids, "version": 0}
+    return {"uri": f"database:list?id={pid}&originalVersion=0"}
 
 
 def contentdb_get(path: str, query: dict, host: str) -> dict | None:  # noqa: C901 - one branch per REST route
@@ -468,7 +550,11 @@ def contentdb_get(path: str, query: dict, host: str) -> dict | None:  # noqa: C9
         names = [n for n in _distinct("album") if _album_id(n) == int(parts[2])]
         if not names:
             return None
+        # Newest id first: the real player lists an album's tracks in no
+        # particular order (1, 6, 5, 3, 4, 2 for one album), so a client has
+        # to sort them by disc and track number itself.
         rows = [_track_json(t, host) for t in tracks if t.album == names[0]]
+        rows.sort(key=lambda r: -r["trackid"])
         return _page(rows, "tracks", query, host, path)
     if len(parts) == 4 and parts[:2] == ["audio", "artists"] and parts[3] == "albums":
         names = [n for n in _distinct("artist") if _artist_id(n) == int(parts[2])]
@@ -535,7 +621,14 @@ class DeviceState:
         self.model = model
         self.lock = threading.RLock()
         self.power = "active"  # 'active' | 'standby'
-        self.index = 0  # current track in DEMO_TRACKS
+        # The play queue: track ids, the playing one at `index`. It starts as the
+        # four demo tracks; createPlayingListAndQuickPlay makes it one track and
+        # createPlaylist (playingListId=…) fills it, as on the real player.
+        self.queue: list[int] = [t.id for t in DEMO_TRACKS]
+        self.queue_id = 70
+        self.queue_version = 7
+        self.mode = "folder"  # playbackControlMode
+        self.index = 0  # the playing track's place in `queue`
         self.playing = True
         self._base_pos = 0.0  # position frozen at last pause/seek/track change
         self._since = time.monotonic()  # monotonic stamp of last play resume
@@ -568,19 +661,23 @@ class DeviceState:
 
     def position(self) -> float:
         """Current position, auto-advancing tracks when one runs out."""
-        track = DEMO_TRACKS[self.index]
+        track = self.current()
         pos = self._raw_position()
         # Auto-advance through the queue so a left-running demo keeps moving.
-        while pos >= track.duration and self.playing and self.power == "active":
+        while pos >= track.duration > 0 and self.playing and self.power == "active":
             pos -= track.duration
-            self.index = (self.index + 1) % len(DEMO_TRACKS)
-            track = DEMO_TRACKS[self.index]
+            self.index = (self.index + 1) % max(1, len(self.queue))
+            track = self.current()
             self._base_pos = pos
             self._since = time.monotonic()
         return min(pos, track.duration)
 
     def current(self) -> Track:
-        return DEMO_TRACKS[self.index]
+        tid = self.queue[self.index] if 0 <= self.index < len(self.queue) else None
+        for tr in DEMO_TRACKS:
+            if tr.id == tid:
+                return tr
+        return DEMO_TRACKS[0]
 
     def _freeze(self) -> None:
         self._base_pos = self._raw_position()
@@ -595,16 +692,21 @@ class DeviceState:
         self._since = time.monotonic()
 
     def skip(self, delta: int) -> None:
-        self.index = (self.index + delta) % len(DEMO_TRACKS)
+        self.index = (self.index + delta) % max(1, len(self.queue))
         self._base_pos = 0.0
         self._since = time.monotonic()
         self.playing = True
 
-    def play_id(self, track_id: int) -> None:
-        for i, tr in enumerate(DEMO_TRACKS):
-            if tr.id == track_id:
-                self.index = i
-                break
+    def play_id(self, track_id: int, mode: str = "folder") -> None:
+        """createPlayingListAndQuickPlay: a NEW one-track queue, playing.
+
+        `listCount` changes nothing: on the real player the queue holds that
+        one track until createPlaylist (playingListId=…) fills it.
+        """
+        self.queue = [track_id]
+        self.index = 0
+        self.mode = mode
+        self.queue_version += 1
         self._base_pos = 0.0
         self._since = time.monotonic()
         self.playing = True
@@ -701,11 +803,30 @@ def contentplayer_get(path: str) -> tuple[int, dict]:
                 "title": info.get("title", ""),
                 "artist": info.get("artist", ""),
                 "position_sec": info.get("positionSec", 0),
+                "playqueue_position": STATE.index,
+                "playqueue_version": STATE.queue_version,
             }
+        base = f"http://mock{CONTENTPLAYER_BASE}/playqueue"
         if parts == ["playqueue"]:
+            # Shape of a real Z1ES, 2026-12-02.
             return 200, {
-                "queue": [{"trackid": t.id, "name": t.title} for t in DEMO_TRACKS],
-                "index": STATE.index,
+                "playlist": {
+                    "name": "Playqueue",
+                    "url": base,
+                    "playlistid": STATE.queue_id,
+                    "number_of_tracks": len(STATE.queue),
+                    "version": STATE.queue_version,
+                    "tracks_url": f"{base}/tracks",
+                    "type": "playqueue",
+                },
+                "request": base,
+            }
+        if parts == ["playqueue", "tracks"]:
+            # Library tracks only: the Spotify demo stream has no library entry.
+            by_id = {t.id: t for t in _library_tracks()}
+            return 200, {
+                "tracks": [_track_json(by_id[i], "mock") for i in STATE.queue if i in by_id],
+                "request": f"{base}/tracks",
             }
         if parts == ["volumelevel"]:
             if STATE.model == "HAP-S1":
@@ -752,7 +873,7 @@ def now_playing(host: str) -> dict:
         "fileName": tr.file_name,
         "uri": f"audio:track?id={tr.id}" if not tr.streaming else "spotify:track",
         "albumID": f"audio:album?id={tr.id}",
-        "playlistUri": "audio:playinglist?id=70",
+        "playlistUri": f"audio:playinglist?id={STATE.queue_id}",
         "storageUri": tr.storage,
         "durationMsec": int(tr.duration * 1000),
         "positionMsec": int(pos * 1000),
@@ -761,11 +882,12 @@ def now_playing(host: str) -> dict:
         "state": state,
         "shuffleType": STATE.shuffle["track"],
         "repeatType": STATE.repeat["track"],
-        "playbackControlMode": "folder",
-        "playlistModifiedVersion": 7,
+        "playbackControlMode": STATE.mode,
+        "playlistModifiedVersion": STATE.queue_version,
         "favoriteType": tr.favorite_type,
-        "listCount": len(DEMO_TRACKS),
-        "listIndex": STATE.index + 1,
+        "listCount": len(STATE.queue),
+        # 0-based: the first track of a queue reads listIndex 0 (2026-12-02).
+        "listIndex": STATE.index,
         "coverArtUrl": cover_url,
         "backgroundColorR": tr.accent[0],
         "backgroundColorG": tr.accent[1],
@@ -1064,10 +1186,17 @@ def dispatch(  # noqa: C901 - one branch per API method
             return EMPTY
         if service == "avContent" and method == "createPlayingListAndQuickPlay":
             uri = p0.get("uri", "")
+            mode = str(p0.get("playbackControlMode", "folder"))
             if uri.startswith("audio:track?id="):
                 with contextlib.suppress(ValueError):
-                    STATE.play_id(int(uri.split("=", 1)[1]))
-            return {"uri": "audio:playinglist?id=70"}
+                    STATE.play_id(int(uri.split("=", 1)[1].split("&", 1)[0]), mode)
+                    return {
+                        "playbackControlMode": mode,
+                        "uri": f"audio:playinglist?id={STATE.queue_id}",
+                    }
+            # An album (or anything not a track) is accepted and plays nothing:
+            # the real player answers queue id 0 (2026-08-30).
+            return {"playbackControlMode": mode, "uri": "audio:playinglist?id=0"}
         if service == "avContent" and method == "getContentInfo":
             uri = p0.get("uri", "")
             tid = int(uri.split("=", 1)[1]) if "=" in uri else -1
@@ -1112,10 +1241,7 @@ def dispatch(  # noqa: C901 - one branch per API method
                 raise RpcError(41036, "There is no available service")
             return radio_browse(uri)
         if service == "avContent" and method == "createPlaylist":
-            pid = STATE.next_playlist_id
-            STATE.next_playlist_id += 1
-            STATE.playlists[pid] = {"name": str(p0.get("name", "")), "tracks": [], "version": 0}
-            return {"uri": f"database:list?id={pid}&originalVersion=0"}
+            return create_playlist(p0, data)
         if service == "avContent" and method == "updatePlaylist":
             return update_playlist(p0.get("uri", ""), data)
         if service == "avContent" and method == "deletePlaylist":

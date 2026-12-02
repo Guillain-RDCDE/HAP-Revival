@@ -382,6 +382,11 @@ class Forbidden(ValueError):
     """A POST the handler refuses with 403 and this message."""
 
 
+def _opt_int(params: dict, key: str) -> int | None:
+    value = params.get(key)
+    return None if value is None else int(value)
+
+
 #: POST actions that take their parameters from the JSON body and answer `{ok: true}`.
 SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
     # The reliable play/pause control. Sony's pausePlayingContent is a toggle,
@@ -395,6 +400,11 @@ SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
     "/api/wake": lambda hap, p: hap.wake(),
     "/api/seek": lambda hap, p: hap.seek_seconds(float(p.get("position_sec", 0))),
     "/api/play-track": lambda hap, p: hap.play_track(int(p["track_id"])),
+    # A whole album or playlist as the queue, from its first track or `track_id`.
+    "/api/play-album": lambda hap, p: hap.play_album(int(p["album_id"]), _opt_int(p, "track_id")),
+    "/api/play-playlist": lambda hap, p: hap.play_playlist(
+        int(p["playlist_id"]), _opt_int(p, "track_id")
+    ),
     "/api/set-sound": lambda hap, p: hap.set_sound_setting(str(p["target"]), str(p["value"])),
     "/api/set-volume": lambda hap, p: hap.set_volume(int(p["volume"])),
     "/api/mute-toggle": lambda hap, p: hap.mute_toggle(),
@@ -657,6 +667,11 @@ class HAPHandler(BaseHTTPRequestHandler):
                 page = lib.artist_albums(int(parts[1]), offset, limit)
             elif len(parts) == 3 and parts[0] == "albums" and parts[2] == "tracks":
                 page = lib.album_tracks(int(parts[1]), offset, limit)
+                # The player lists an album's tracks in no particular order; show
+                # them in the order "Play all" plays them.
+                page.items.sort(
+                    key=lambda t: (int(t.get("disk_number") or 1), int(t.get("track_number") or 0))
+                )
             elif len(parts) == 3 and parts[0] == "playlists" and parts[2] == "tracks":
                 page = lib.playlist_tracks(int(parts[1]), offset, limit)
             else:
@@ -783,6 +798,25 @@ class HAPHandler(BaseHTTPRequestHandler):
         started = HARVEST.start(self.library)
         return {"started": started, "running": HARVEST.running}
 
+    def _post_playlist_edit(self, params: dict, move: bool) -> dict:
+        # The page sends the track it saw at that place: if the playlist changed
+        # since, the edit is refused rather than applied to another track.
+        pid, pos = int(params["playlist_id"]), int(params["position"])
+        tid = _opt_int(params, "track_id")
+        if move:
+            version = self.hap.move_in_playlist(pid, pos, int(params["to"]), track_id=tid)
+        else:
+            version = self.hap.remove_from_playlist(pid, pos, track_id=tid)
+        if self.library is not None:
+            self.library.forget_playlists()  # its track counts just changed
+        return {"ok": True, "version": version}
+
+    def _post_playlist_remove(self, params: dict) -> dict:
+        return self._post_playlist_edit(params, move=False)
+
+    def _post_playlist_move(self, params: dict) -> dict:
+        return self._post_playlist_edit(params, move=True)
+
     def _post_set_favorite(self, params: dict) -> dict:
         # Needs the current track's id; re-read it rather than trusting the page.
         np = self.hap.now_playing()
@@ -798,6 +832,8 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/update/apply": _post_update_apply,
         "/api/library/harvest": _post_harvest,
         "/api/set-favorite": _post_set_favorite,
+        "/api/playlist/remove": _post_playlist_remove,
+        "/api/playlist/move": _post_playlist_move,
     }
 
 
