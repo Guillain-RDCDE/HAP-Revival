@@ -323,3 +323,21 @@ def test_subscribe_path_carries_the_sony_prefix():
 
 def test_rearm_happens_before_the_subscription_expires():
     assert 0 < hap_notify.REARM_FRACTION < 1
+
+
+def test_open_twice_keeps_the_first_socket(monkeypatch):
+    """main() opens, then enters `with notifier:`; the second open must not rebind.
+
+    On macOS a second bind of the same port fails with "Address already in use".
+    """
+    n = HapNotifier("127.0.0.1", listen_port=0)
+    monkeypatch.setattr(n, "subscribe", lambda: 300)
+    try:
+        n.open()
+        first, port = n._sock, n.listen_port
+        with n:
+            assert n._sock is first
+            assert n.listen_port == port
+        assert n._sock is None
+    finally:
+        n.close()

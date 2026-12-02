@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [`docs/04-smb.md`](docs/04-smb.md#cover-art) said the player shows a `cover.jpg` left in the album
   folder. It does not: albums with one still show as coverless on a real unit (as
   [`hap_fixit.py`](tools/hap_fixit.py) recorded). Only art embedded in the files counts.
+### Fixed (2026-12-02, live track changes on macOS)
+
+- **`hap_notify.py` crashed on macOS** with `OSError: [Errno 48] Address already in use`:
+  `main()` opened the listening socket, then `with notifier:` opened it a second time. Windows
+  accepts a second bind of the same port; macOS refuses it. `open()` now does nothing when the
+  socket is already open, and the start-up line shows the port actually used (it said `0` when
+  the system picked one). Checked live on a Mac against a HAP-Z1ES; a test covers the double open.
 
 ### Added (2026-12-01, the radio proxy)
 
