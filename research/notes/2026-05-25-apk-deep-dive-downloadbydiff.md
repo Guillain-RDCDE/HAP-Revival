@@ -1,7 +1,7 @@
 # APK deep-dive: downloadByDiff, getRichMetaInfo, and misc
 
 > **SOLVED 2026-12-02:** the empty `location` came from our own requests, which had lost `<uuid>?dbType` in the shell before they were sent (`database:=hdd&…`). With `?dbType=hdd` in the URI the player returns the whole database at once. See [`2026-12-02-database-download.md`](2026-12-02-database-download.md).
-
+>
 > **UPDATE 2026-06-02:** the empty-`location` `downloadByDiff` bug chased below remains unsolved, but it is **off the critical path** — the same library DB is now available directly from disk (see [`2026-06-02-hdd-direct-read-ondisk-findings.md`](2026-06-02-hdd-direct-read-ondisk-findings.md)). The reasoning here is preserved for whoever wants to crack the network-sync path later.
 
 Date: 2026-05-25

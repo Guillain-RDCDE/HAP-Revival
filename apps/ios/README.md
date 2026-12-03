@@ -5,11 +5,11 @@ directly over your home network; no helper computer, no web view.
 
 | Home | Now Playing | Library | Album |
 |---|---|---|---|
-| ![](screenshots/01-home.png) | ![](screenshots/02-now-playing.png) | ![](screenshots/03-library.png) | ![](screenshots/04-album.png) |
+| ![Home](screenshots/01-home.png) | ![Now Playing](screenshots/02-now-playing.png) | ![Library](screenshots/03-library.png) | ![Album](screenshots/04-album.png) |
 
 | Search | Player | Artist | Playlist |
 |---|---|---|---|
-| ![](screenshots/05-search.png) | ![](screenshots/06-player-settings.png) | ![](screenshots/07-artist.png) | ![](screenshots/08-playlist.png) |
+| ![Search](screenshots/05-search.png) | ![Player](screenshots/06-player-settings.png) | ![Artist](screenshots/07-artist.png) | ![Playlist](screenshots/08-playlist.png) |
 
 ## What it does
 
