@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.haprevival.android.data.ArtistPhotoLoader
 import org.haprevival.android.data.ArtworkLoader
 import org.haprevival.android.data.CoverDownloadWorker
 import org.haprevival.android.data.HapAppHooks
@@ -24,6 +25,7 @@ class HapApp : Application() {
     lateinit var session: PlayerSession private set
     lateinit var library: LibraryRepository private set
     lateinit var artwork: ArtworkLoader private set
+    lateinit var artistPhotos: ArtistPhotoLoader private set
     lateinit var discovery: Discovery private set
 
     override fun onCreate() {
@@ -32,6 +34,7 @@ class HapApp : Application() {
         prefs = Prefs(this)
         session = PlayerSession(this, scope, prefs)
         artwork = ArtworkLoader(this, session, prefs)
+        artistPhotos = ArtistPhotoLoader(this, session)
         library = LibraryRepository(this, scope, session)
         discovery = Discovery(this, session)
         session.library = library

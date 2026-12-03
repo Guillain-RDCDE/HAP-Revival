@@ -223,13 +223,23 @@ struct ArtistDetailView: View {
     @State private var albums: [Album] = []
     @State private var error: UserFacingError?
     @State private var loading = true
+    @State private var photo: UIImage?
+    @State private var credit: ArtistBase.Entry?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     GeometryReader { geo in
-                        if let album = catalog.artistCoverAlbum(artist) ?? albums.first {
+                        if let photo {
+                            // The artist's portrait, from the artist base: sharp, full width.
+                            Image(uiImage: photo)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                                .clipped()
+                        } else if let album = catalog.artistCoverAlbum(artist) ?? albums.first {
                             // Square art, wider than tall: fill the width and crop.
                             CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: artist.name, cornerRadius: 0, size: .large, priority: .interactive)
                                 .frame(width: geo.size.width, height: geo.size.width)
@@ -275,9 +285,25 @@ struct ArtistDetailView: View {
                             }
                         }
                     }
+                    if let credit {
+                        Button {
+                            if let page = credit.page { openURL(page) }
+                        } label: {
+                            Text("artist.photoCredit \(credit.author) \(credit.license)")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.secondaryText)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 20)
+                    }
                 }
                 .padding(16)
             }
+        }
+        .task(id: artist.name) {
+            photo = await ArtistPhotoLoader.image(for: artist.name, size: 512)
+            credit = photo == nil ? nil : await ArtistBase.shared.entry(for: artist.name)
         }
         .ignoresSafeArea(edges: .top)
         .background(Theme.background)

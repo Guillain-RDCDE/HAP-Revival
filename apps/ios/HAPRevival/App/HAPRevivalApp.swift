@@ -183,7 +183,8 @@ struct MainTabs: View {
             }
         case "artist":
             if let id = parts.last.flatMap(Int.init) {
-                for _ in 0..<20 where !model.catalog.artists.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                // A player without the database download lists its artists slowly: up to 20 s.
+                for _ in 0..<80 where !model.catalog.artists.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
                 if let artist = model.catalog.artists.first(where: { $0.id == id }) { model.open(.artist(artist)) }
             }
         case "playlist":

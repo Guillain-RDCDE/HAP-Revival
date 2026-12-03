@@ -37,7 +37,7 @@ def artist_key(name: str) -> str:
     The apps compute the same (Swift, Kotlin, JavaScript): keep the three in step.
     """
     text = unicodedata.normalize("NFKD", name)
-    text = "".join(c for c in text if not unicodedata.combining(c)).casefold()
+    text = "".join(c for c in text if not unicodedata.combining(c)).lower()  # not casefold: ß stays ß, as in the apps
     return "".join(c for c in text if c.isalnum())
 
 

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-03, artist photos in the phone apps)
+
+- **HAP Revival for iPhone (1.0.2) and Android (1.0.1): artist photos.** Every artist with a picture
+  in HAP Revival's artist base gets a round portrait in the lists, the search and the home shelves,
+  and a full-width photo at the top of their page, with the photographer's credit (tap: the
+  picture's page on Wikimedia Commons). The apps ask only for the index shards of the artists they
+  show and keep everything on the phone; without a photo, the album cover or the initials stay. The
+  demo player asks for nothing. Same keys in Swift (`HAPKit/ArtistBase.swift`), Kotlin
+  (`hapkit/ArtistPhotos.kt`), JavaScript and Python, checked by the same test vectors.
+- `tools/artistbase/fetch_famous.py`: the well-known musicians of Wikidata (31 680 with 15
+  Wikipedia articles or more), fetched and cropped batch by batch for the base.
+
 ## [hap-sync-v1.1.0] — 2026-12-03
 
 HAP Manager 1.1.0: the web remote it starts is now the phone apps in a browser, the covers can be

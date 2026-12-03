@@ -4,7 +4,8 @@
   Android cannot express "private addresses only" here (no CIDR ranges, and the player's
   address is whatever the router gave it), so the restriction is enforced in code instead:
   the app refuses any player address that is not on the local network
-  (HapEndpoint.isLocalHost). Nothing else is ever fetched: the app has no internet backend.
+  (HapEndpoint.isLocalHost). The only other address is HAP Revival's artist base (artist
+  photos, HTTPS, read-only: ArtistPhotos), asked only for the shards of the user's own artists.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

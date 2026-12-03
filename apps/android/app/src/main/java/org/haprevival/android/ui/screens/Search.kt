@@ -16,13 +16,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +55,7 @@ import org.haprevival.android.HapApp
 import org.haprevival.android.R
 import org.haprevival.android.ui.Dest
 import org.haprevival.android.ui.LocalActions
+import org.haprevival.android.ui.components.ArtistAvatar
 import org.haprevival.android.ui.components.Cover
 import org.haprevival.android.ui.components.FavoritesTile
 import org.haprevival.android.ui.components.PlaylistTile
@@ -136,7 +135,7 @@ fun SearchScreen(bottomPadding: Dp) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (top != null) {
-                            Cover(coverUrl(catalog?.coverByArtist?.get(HapText.fold(top.name))), top.name, Modifier.size(92.dp), CircleShape, icon = Icons.Rounded.Person)
+                            ArtistAvatar(top.name, coverUrl(catalog?.coverByArtist?.get(HapText.fold(top.name))), Modifier.size(92.dp))
                         } else if (topAlbum != null) {
                             Cover(coverUrl(topAlbum.coverId), topAlbum.name, Modifier.size(92.dp), RoundedCornerShape(6.dp))
                         }
@@ -166,7 +165,7 @@ fun SearchScreen(bottomPadding: Dp) {
                 item(key = "artistsH") { SectionHeader(stringResource(R.string.chip_artists)) }
                 items(results.artists.take(10), key = { "r" + it.id }) { a ->
                     ListRow(a.name, stringResource(R.string.artist_label), { actions.open(Dest.Artist(a.id, a.name)) }) {
-                        Cover(coverUrl(catalog?.coverByArtist?.get(HapText.fold(a.name))), a.name, Modifier.size(56.dp), CircleShape, sizePx = 160, icon = Icons.Rounded.Person)
+                        ArtistAvatar(a.name, coverUrl(catalog?.coverByArtist?.get(HapText.fold(a.name))), Modifier.size(56.dp), coverSizePx = 160)
                     }
                 }
             }

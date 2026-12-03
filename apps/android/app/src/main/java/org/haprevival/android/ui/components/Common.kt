@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -41,7 +40,6 @@ import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -203,7 +201,7 @@ fun TrackCard(track: Track, onClick: () -> Unit, onLongClick: () -> Unit, width:
 @Composable
 fun ArtistCircle(name: String, coverId: String?, onClick: () -> Unit, size: Dp = 120.dp) {
     Column(Modifier.width(size).pressable(onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Cover(coverUrl(coverId), name, Modifier.size(size), CircleShape, icon = Icons.Rounded.Person)
+        ArtistAvatar(name, coverUrl(coverId), Modifier.size(size))
         Spacer(Modifier.height(8.dp))
         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

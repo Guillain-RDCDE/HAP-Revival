@@ -267,6 +267,7 @@
     <string name="demo_player">Reproductor de demostración</string>
     <string name="demo_leave">Salir de la demo</string>
     <string name="artist_all_tracks">Todas las canciones</string>
+    <string name="artist_photo_credit">Foto: %1$s (%2$s) · Wikimedia Commons</string>
     <string name="language_system">Idioma del teléfono</string>
     <string name="language_note">El idioma de la app, aparte del del teléfono.</string>
     <string name="language_old_android">Elegir el idioma de la app requiere Android 13 o posterior. Aquí sigue el del teléfono.</string>

@@ -921,6 +921,46 @@
         }
       }
     },
+    "artist.photoCredit %@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo: %1$@ (%2$@) · Wikimedia Commons"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo : %1$@ (%2$@) · Wikimedia Commons"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %1$@ (%2$@) · Wikimedia Commons"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %1$@ (%2$@) · Wikimedia Commons"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %1$@ (%2$@) · Wikimedia Commons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真：%1$@（%2$@）· Wikimedia Commons"
+          }
+        }
+      }
+    },
     "auto.leastPlayed": {
       "localizations": {
         "en": {

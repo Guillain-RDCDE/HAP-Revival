@@ -265,6 +265,7 @@
     <string name="demo_player">Demo-Player</string>
     <string name="demo_leave">Demo verlassen</string>
     <string name="artist_all_tracks">Alle Titel</string>
+    <string name="artist_photo_credit">Foto: %1$s (%2$s) · Wikimedia Commons</string>
     <string name="language_system">Telefonsprache</string>
     <string name="language_note">Die Sprache der App, unabhängig von der des Telefons.</string>
     <string name="language_old_android">Eine eigene App-Sprache erfordert Android 13 oder neuer. Hier folgt sie der Telefonsprache.</string>

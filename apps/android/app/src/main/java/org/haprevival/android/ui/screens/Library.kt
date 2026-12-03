@@ -23,14 +23,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -63,6 +61,7 @@ import org.haprevival.android.R
 import org.haprevival.android.ui.Dest
 import org.haprevival.android.ui.LocalActions
 import org.haprevival.android.ui.components.AlbumCard
+import org.haprevival.android.ui.components.ArtistAvatar
 import org.haprevival.android.ui.components.Cover
 import org.haprevival.android.ui.components.FavoritesTile
 import org.haprevival.android.ui.components.Leading
@@ -165,7 +164,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                             ListRow(
                                 title = a.name, subtitle = stringResource(R.string.artist_label),
                                 onClick = { actions.open(Dest.Artist(a.id, a.name)) },
-                            ) { Cover(coverUrl(c?.coverByArtist?.get(HapText.fold(a.name))), a.name, Modifier.size(56.dp), CircleShape, sizePx = 160, icon = Icons.Rounded.Person) }
+                            ) { ArtistAvatar(a.name, coverUrl(c?.coverByArtist?.get(HapText.fold(a.name))), Modifier.size(56.dp), coverSizePx = 160) }
                         }
                     }
                 }

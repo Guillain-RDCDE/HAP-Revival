@@ -8,9 +8,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +37,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import org.haprevival.android.HapApp
 import org.haprevival.android.ui.theme.Hap
+import org.haprevival.hapkit.ArtistPhoto
+import org.haprevival.hapkit.ArtistPhotos
 import org.haprevival.hapkit.HapEndpoint
 
 /** The URL of a cover id on the connected player. */
@@ -116,4 +120,55 @@ fun rememberCoverColor(url: String?, fallback: Color = Hap.SurfaceHighest): Colo
         value = url?.let { HapApp.instance.artwork.colorOf(it) }?.let { Color(it) }
     }
     return c ?: fallback
+}
+
+/** The artist's entry in HAP Revival's artist base, or null (none, or not reachable). */
+@Composable
+fun rememberArtistPhoto(name: String): ArtistPhoto? {
+    val loader = HapApp.instance.artistPhotos
+    val photo by produceState(loader.cachedEntry(name), name) {
+        if (value == null) value = loader.entry(name)
+    }
+    return photo
+}
+
+/** The portrait of [photo] at [size] ([ArtistPhotos.SMALL] or [ArtistPhotos.LARGE]). */
+@Composable
+fun rememberArtistBitmap(photo: ArtistPhoto?, size: Int): Bitmap? {
+    val loader = HapApp.instance.artistPhotos
+    val bmp by produceState(photo?.let { loader.cachedBitmap(it, size) }, photo, size) {
+        if (value == null && photo != null) value = loader.bitmap(photo, size)
+    }
+    return bmp
+}
+
+/**
+ * An artist's round picture: their portrait from the artist base when there is one,
+ * otherwise (and until it arrives) [coverUrl], the album cover that stood for them.
+ */
+@Composable
+fun ArtistAvatar(
+    name: String,
+    coverUrl: String?,
+    modifier: Modifier = Modifier,
+    coverSizePx: Int = 400,
+    photoSize: Int = ArtistPhotos.SMALL,
+) {
+    ArtistPicture(rememberArtistBitmap(rememberArtistPhoto(name), photoSize), name, coverUrl, modifier, coverSizePx)
+}
+
+/** A portrait clipped to a circle, fading in over the cover fallback. */
+@Composable
+fun ArtistPicture(photo: Bitmap?, name: String, coverUrl: String?, modifier: Modifier = Modifier, coverSizePx: Int = 400) {
+    val shown by animateFloatAsState(if (photo != null) 1f else 0f, tween(260), label = "artist")
+    Box(modifier.clip(CircleShape)) {
+        // Once the portrait is there, the cover is not asked of the player at all.
+        if (shown < 1f) Cover(coverUrl, name, Modifier.fillMaxSize(), CircleShape, coverSizePx, icon = Icons.Rounded.Person)
+        photo?.let {
+            Image(
+                it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium, modifier = Modifier.fillMaxSize().clip(CircleShape).alpha(shown),
+            )
+        }
+    }
 }

@@ -267,6 +267,7 @@
     <string name="demo_player">Lecteur de démonstration</string>
     <string name="demo_leave">Quitter la démo</string>
     <string name="artist_all_tracks">Tous les titres</string>
+    <string name="artist_photo_credit">Photo : %1$s (%2$s) · Wikimedia Commons</string>
     <string name="language_system">Langue du téléphone</string>
     <string name="language_note">La langue de l\'appli, indépendamment de celle du téléphone.</string>
     <string name="language_old_android">Choisir la langue de l\'appli demande Android 13 ou plus récent. Ici, elle suit celle du téléphone.</string>

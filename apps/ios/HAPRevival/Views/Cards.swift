@@ -1,5 +1,6 @@
 import HAPKit
 import SwiftUI
+import UIKit
 
 /// A horizontal shelf with a title and an optional "See all".
 struct Shelf<Content: View>: View {
@@ -76,17 +77,25 @@ struct ArtistCircle: View {
     }
 }
 
-/// The player keeps no artist pictures, and none are invented: an artist is
-/// shown by the cover of their most played album (else their first), cropped
-/// round, or by a quiet monogram in the theme's colours.
+/// An artist's round portrait: their photo from HAP Revival's artist base (a
+/// face from Wikimedia Commons, cropped square by us), else the cover of their
+/// most played album (else their first), else a quiet monogram in the theme's
+/// colours. The player itself keeps no artist pictures.
 struct ArtistAvatar: View {
     let artist: Artist
+    var size: Int = 128
     @Environment(CatalogStore.self) private var catalog
+    @State private var photo: UIImage?
 
     var body: some View {
         let album = catalog.artistCoverAlbum(artist)
         ZStack {
-            if let album {
+            if let photo {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .transition(.opacity)
+            } else if let album {
                 CoverArt(url: catalog.coverURL(for: album), albumID: album.id, seed: artist.name, cornerRadius: 0, size: .grid)
             } else {
                 Theme.tile
@@ -99,6 +108,9 @@ struct ArtistAvatar: View {
         }
         .clipShape(Circle())
         .overlay(Circle().strokeBorder(Theme.hairline))
+        .task(id: artist.name) {
+            photo = await ArtistPhotoLoader.image(for: artist.name, size: size)
+        }
     }
 
     private var initials: String {
@@ -392,5 +404,22 @@ struct SkeletonGrid: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+
+/// The artist base's photos as images, decoded once and kept in memory.
+@MainActor
+enum ArtistPhotoLoader {
+    private static var images: [String: UIImage] = [:]
+
+    static func image(for name: String, size: Int) async -> UIImage? {
+        let key = "\(size > 128 ? 512 : 128)|\(name)"
+        if let hit = images[key] { return hit }
+        guard let data = await ArtistBase.shared.photo(for: name, size: size),
+              let image = UIImage(data: data) else { return nil }
+        if images.count > 400 { images.removeAll(keepingCapacity: true) }
+        images[key] = image
+        return image
     }
 }

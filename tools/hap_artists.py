@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import contextlib
 import html
+import http.client
 import json
 import re
 import sqlite3
@@ -122,7 +123,7 @@ def http_fetch(url: str, data: bytes | None = None, accept: str = "application/j
     try:
         with http_open(req, TIMEOUT_SEC) as r:
             body = r.read(MAX_IMAGE_BYTES + 1)
-    except (HTTPError, URLError, OSError) as e:
+    except (HTTPError, URLError, OSError, http.client.HTTPException) as e:
         raise PhotoError(f"{urllib.parse.urlsplit(url).hostname}: {e}") from e
     if len(body) > MAX_IMAGE_BYTES:
         raise PhotoError("answer too large")

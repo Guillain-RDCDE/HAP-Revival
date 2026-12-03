@@ -263,6 +263,7 @@
     <string name="demo_player">デモ用プレーヤー</string>
     <string name="demo_leave">デモを終了</string>
     <string name="artist_all_tracks">すべての曲</string>
+    <string name="artist_photo_credit">写真：%1$s（%2$s）· Wikimedia Commons</string>
     <string name="language_system">端末の言語</string>
     <string name="language_note">端末とは別に設定するアプリの言語です。</string>
     <string name="language_old_android">アプリ独自の言語の選択には Android 13 以降が必要です。ここでは端末の言語に従います。</string>

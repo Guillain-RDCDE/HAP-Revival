@@ -1,5 +1,6 @@
 package org.haprevival.android.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import org.haprevival.android.HapApp
 import org.haprevival.android.R
@@ -82,6 +83,8 @@ import org.haprevival.android.data.EditResult
 import org.haprevival.android.ui.Dest
 import org.haprevival.android.ui.LocalActions
 import org.haprevival.android.ui.components.AlbumCard
+import org.haprevival.android.ui.components.ArtistAvatar
+import org.haprevival.android.ui.components.ArtistPicture
 import org.haprevival.android.ui.components.Cover
 import org.haprevival.android.ui.components.FavoritesTile
 import org.haprevival.android.ui.components.FormatBadge
@@ -95,9 +98,13 @@ import org.haprevival.android.data.PlainError
 import org.haprevival.android.data.PlainErrors
 import org.haprevival.android.ui.components.ErrorText
 import org.haprevival.android.ui.components.pressable
+import org.haprevival.android.ui.components.rememberArtistBitmap
+import org.haprevival.android.ui.components.rememberArtistPhoto
 import org.haprevival.android.ui.components.rememberCoverColor
 import org.haprevival.android.ui.theme.Hap
 import org.haprevival.hapkit.Album
+import org.haprevival.hapkit.ArtistPhoto
+import org.haprevival.hapkit.ArtistPhotos
 import org.haprevival.hapkit.HapText
 import org.haprevival.hapkit.Playlist
 import org.haprevival.hapkit.Track
@@ -255,7 +262,7 @@ fun AlbumScreen(dest: Dest.Album, bottomPadding: Dp) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().pressable({ actions.open(Dest.Artist(list.firstOrNull()?.artistId ?: 0, artist)) }, haptic = null), verticalAlignment = Alignment.CenterVertically) {
                 val artistCover = catalog?.coverByArtist?.get(HapText.fold(artist)) ?: coverId
-                Cover(coverUrl(artistCover), artist, Modifier.size(24.dp), CircleShape, sizePx = 160)
+                ArtistAvatar(artist, coverUrl(artistCover), Modifier.size(24.dp), coverSizePx = 160)
                 Spacer(Modifier.width(8.dp))
                 Text(artist, style = MaterialTheme.typography.titleSmall)
             }
@@ -305,9 +312,12 @@ fun ArtistScreen(dest: Dest.Artist, bottomPadding: Dp) {
     val coverId = allSongs.filter { it.coverId != null }.maxByOrNull { it.plays }?.takeIf { it.plays > 0 }?.coverId
         ?: catalog?.coverByArtist?.get(HapText.fold(dest.name)) ?: list.firstOrNull { it.coverId != null }?.coverId
     val color = rememberCoverColor(coverUrl(coverId), Hap.SurfaceHighest)
+    // Their portrait from the artist base, when it has one; the cover stays the fallback.
+    val photo = rememberArtistPhoto(dest.name)
+    val portrait = rememberArtistBitmap(photo, ArtistPhotos.LARGE)
     DetailScaffold(dest.name, color, bottomPadding, header = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Cover(coverUrl(coverId), dest.name, Modifier.size(200.dp).shadow(24.dp, CircleShape), CircleShape, sizePx = 1400, icon = Icons.Rounded.Person)
+            ArtistPicture(portrait, dest.name, coverUrl(coverId), Modifier.size(200.dp).shadow(24.dp, CircleShape), coverSizePx = 1400)
             Spacer(Modifier.height(18.dp))
             Text(dest.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             val meta = listOfNotNull(
@@ -346,7 +356,22 @@ fun ArtistScreen(dest: Dest.Artist, bottomPadding: Dp) {
                 onOpenAlbum = { openAlbum(actions::open, it) },
             )
         }
+        if (photo != null && portrait != null) item(key = "photoCredit") { PhotoCredit(photo) }
     }
+}
+
+/** The portrait's credit, as its licence asks; opens its Commons page. */
+@Composable
+private fun PhotoCredit(photo: ArtistPhoto) {
+    val context = LocalContext.current
+    val page = photo.sourcePage
+    Text(
+        stringResource(R.string.artist_photo_credit, photo.author.ifBlank { "?" }, photo.licence.ifBlank { "?" }),
+        style = MaterialTheme.typography.bodySmall, color = Hap.Muted, textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+            .then(if (page != null) Modifier.pressable({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri())) } }, haptic = null) else Modifier)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+    )
 }
 
 // ---------------------------------------------------------------------- playlist
