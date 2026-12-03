@@ -53,7 +53,9 @@ computer, no account.
   your playlists, swipe a track left to remove it and drag its handle to move it. The player takes
   20 to 30 s to save an edit: the screen changes at once, and goes back if the player refuses.
 - **Media notification and session**: lock screen, notification shade, Bluetooth buttons; on an S1
-  the phone's volume keys drive the player.
+  the phone's volume keys drive the player. There is no foreground service (none is declared, not
+  even WorkManager's): the controls live while the app is in use and for as long as Android keeps
+  it afterwards, and the notification goes with them.
 - **Settings** in compact rows, each explanation behind an ⓘ; the sound settings in the words of
   Sony's manuals, in all six languages. Thirteen themes (WCAG AA contrast checked in a test),
   light/dark following the system, an album-colour theme; the iOS app's eleven icons as launcher
@@ -177,8 +179,8 @@ here is only the **upload key**, and it is never in this repository.
    testers are an email list chosen in the track's *Testers* tab; each tester opens the track's
    opt-in link with that Google account, accepts, then installs from Google Play.
 
-   The store listing will ask about the foreground service: the app declares
-   `mediaPlayback` because its media session controls playback on the player, and about
+   The app declares no foreground service and no `FOREGROUND_SERVICE*` permission (so Play asks
+   for no declaration or video). The store listing may ask about
    cleartext traffic: the player only speaks HTTP, and the app refuses non-local addresses.
 
 ## Known limits

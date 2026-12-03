@@ -107,7 +107,7 @@ class CoverDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         private const val CHANNEL = "covers"
-        private const val NOTIFICATION_ID = 7
+        private const val NOTIFICATION_ID = 8
 
         const val PAUSE_STANDBY = "standby"
         const val PAUSE_UNREACHABLE = "unreachable"

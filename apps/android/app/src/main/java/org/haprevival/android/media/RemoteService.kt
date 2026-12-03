@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.IBinder
@@ -15,7 +14,6 @@ import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media.VolumeProviderCompat
 import kotlinx.coroutines.CoroutineScope
@@ -93,20 +91,10 @@ class RemoteService : Service() {
         }
     }
 
+    // No foreground service: the controls live while the app is in use (and as long as
+    // Android keeps it afterwards). The buttons reach the app through MediaActionReceiver.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Always go foreground first: Android stops a service that was started for the
-        // foreground and does not get there within a few seconds.
-        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
-        runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, build(), type) }
-        when (intent?.action) {
-            ACTION_TOGGLE -> session.togglePlayPause()
-            ACTION_NEXT -> session.next()
-            ACTION_PREVIOUS -> session.previous()
-            ACTION_CLOSE -> {
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
-        }
+        notifyNow()
         return START_NOT_STICKY
     }
 
@@ -116,6 +104,8 @@ class RemoteService : Service() {
     }
 
     override fun onDestroy() {
+        // The session goes with the service: no controls left behind that lead nowhere.
+        NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         session.setServiceActive(false)
         media.isActive = false
         media.release()
@@ -206,8 +196,8 @@ class RemoteService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun action(action: String, code: Int): PendingIntent = PendingIntent.getService(
-        this, code, Intent(this, RemoteService::class.java).setAction(action),
+    private fun action(action: String, code: Int): PendingIntent = PendingIntent.getBroadcast(
+        this, code, Intent(this, MediaActionReceiver::class.java).setAction(action),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -258,16 +248,16 @@ class RemoteService : Service() {
 
     companion object {
         private const val CHANNEL = "now_playing"
-        private const val NOTIFICATION_ID = 7
-        private const val ACTION_TOGGLE = "org.haprevival.android.TOGGLE"
-        private const val ACTION_NEXT = "org.haprevival.android.NEXT"
-        private const val ACTION_PREVIOUS = "org.haprevival.android.PREVIOUS"
-        private const val ACTION_CLOSE = "org.haprevival.android.CLOSE"
+        const val NOTIFICATION_ID = 7
+        const val ACTION_TOGGLE = "org.haprevival.android.TOGGLE"
+        const val ACTION_NEXT = "org.haprevival.android.NEXT"
+        const val ACTION_PREVIOUS = "org.haprevival.android.PREVIOUS"
+        const val ACTION_CLOSE = "org.haprevival.android.CLOSE"
 
-        /** Start (or refresh) the notification. Only from the foreground, which Android requires. */
+        /** Start (or refresh) the controls. Only while the app is in front, as Android requires. */
         fun start(context: Context) {
             if (!HapApp.instance.prefs.notificationEnabled) return
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, RemoteService::class.java)) }
+            runCatching { context.startService(Intent(context, RemoteService::class.java)) }
         }
 
         fun stop(context: Context) {
