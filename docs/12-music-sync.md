@@ -4,11 +4,11 @@ This is the practical guide to [`tools/hap_sync.py`](../tools/hap_sync.py): a sm
 your music to the HAP-Z1ES / HAP-S1 and keeps it in sync — purpose-built for the HAP, so it does the
 things a generic sync tool (FreeFileSync, rsync, drag-and-drop) can't.
 
-> **Prefer a window to a command line?** [`tools/hap_gui.py`](../tools/hap_gui.py) (**HAP Sync**) is a
-> one-click Windows GUI over this exact engine: auto-detect the device, pick your two folders (remembered
-> between runs), Analyze, then Sync with a live progress bar. Run `python tools/hap_gui.py`, or build a
-> standalone `HapSync.exe` with [`tools/build_gui.ps1`](../tools/build_gui.ps1). Everything below applies
-> equally — the GUI just drives the same code with buttons.
+> **Prefer a window to a command line?** [**HAP Manager**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest)
+> (`HAPManager.exe` on Windows, `HAP Manager.app` on macOS) drives this exact engine from its
+> **Music** tab: it finds the device, remembers your two folders, Analyze, then Sync with a live
+> progress bar. From the sources: `python tools/hap_manager.py`. Everything below applies equally —
+> the window just drives the same code with buttons.
 
 ## What it does that FreeFileSync doesn't
 
@@ -29,7 +29,7 @@ things a generic sync tool (FreeFileSync, rsync, drag-and-drop) can't.
 >
 > | Tool | What it's for |
 > |---|---|
-> | **`hap_gui.py`** | the **HAP Sync** Windows app — `hap_sync` with buttons, a progress bar and auto-detect |
+> | **HAP Manager** | the program for Windows and macOS — `hap_sync` with buttons, a progress bar and auto-detect |
 > | **`hap_sync.py`** | **transfer** your music to the HAP (CLI) — the FreeFileSync replacement |
 > | `library_browser.py` | **browse/view** your library in a web page (see [`09-disk-layout.md`](09-disk-layout.md)) |
 > | `hap_companion.py` | standalone pre-flight checks (the same filtering is already built into `hap_sync`) |

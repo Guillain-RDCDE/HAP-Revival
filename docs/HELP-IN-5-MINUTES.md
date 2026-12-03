@@ -7,8 +7,8 @@ Everything on this page is **read-only** and takes one paste each. You need no P
 and no idea how any of it works. Copy, run, send us the output — messy is fine, errors are fine, an
 error is often the most useful thing you can send.
 
-**Already using HAP Manager** (the one program, formerly HAP Sync and HAP List)? It has a
-read-only check built in. In a terminal, in its folder:
+**Already using HAP Manager** (the program for Windows and macOS, formerly HAP Sync and HAP List)?
+It has a read-only check built in. In a terminal, in its folder:
 
 ```text
 .\HAPManager.exe --selftest
@@ -18,6 +18,11 @@ On a Mac: `"/Applications/HAP Manager.app/Contents/MacOS/HAP Manager" --selftest
 put the app). It finds your player without changing anything and writes what it saw to
 `hap-manager-selftest.txt` — next to `HAPManager.exe` on Windows, in
 `~/Library/Application Support/HAP Manager` on a Mac. Send us that file.
+
+Using the HAP Revival app on your phone ([iPhone](https://apps.apple.com/app/id6841986729),
+[Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival), both in review)?
+Tell us the app's version (shown with its update check), your player's model, and what you tapped. The pastes
+below say the rest.
 
 If you only do one thing, do [§1](#1-tell-us-what-your-player-is). If you have a **HAP-S1**, do
 [§4](#4-hap-s1-owners-only) — we do not own one, and everything we know about it is second-hand.

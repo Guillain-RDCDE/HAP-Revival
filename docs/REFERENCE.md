@@ -7,6 +7,12 @@
 
 ## Own a HAP? Start here
 
+> **Three things to install, and most people need nothing else:**
+> [**HAP Manager**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) for Windows and macOS,
+> and the HAP Revival app for [iPhone](https://apps.apple.com/app/id6841986729) or
+> [Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) (both in review,
+> coming soon). The rest of this page is for the curious and the tinkerers.
+
 Six things your player can do again, over your own network, with nothing sent anywhere.
 **Nothing here can damage the device**: reads are pure, playback is bounded, and standby asks first.
 
@@ -26,13 +32,22 @@ defences up. Point it at a folder, press Sync. It finds the player, wakes it if 
 only what changed, and skips the junk that becomes ghost tracks. Libraries stuck for years transfer
 cleanly.
 
-> Double-click `HAPManager.exe` (Windows) or open `HAP Manager.app` (macOS). No Python, no account,
+> Double-click `HAPManager.exe` (Windows) or open `HAP Manager.app` (macOS, in
+> `HAP-Manager-macOS.zip`). No Python, no account,
 > no configuration file to edit. One window, five tabs: **Player** (find it, wake it, the phone
 > remote), **Music** (the copy), **Covers**, **Spotify** (your playlists rebuilt) and **Repairs**.
 
 <br>
 
 ### 2. Control it from your phone
+
+**The app.** HAP Revival for [iPhone](https://apps.apple.com/app/id6841986729) and for
+[Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) (both in review,
+coming soon) talks to the player directly: now playing, the whole library from the player's own
+database, whole albums and playlists as the queue, covers. Sources: [`apps/ios`](../apps/ios/README.md)
+and [`apps/android`](../apps/android/README.md).
+
+**The web remote**, from any browser, needs a computer on the network:
 
 ```bash
 python tools/webui.py <hap-ip>        # then open http://localhost:8080
@@ -301,9 +316,16 @@ put it anywhere, double-click it. On first launch SmartScreen asks — *More inf
 It isn't code-signed yet. Coming from HAP Sync? Put it in the same folder: it uses the same
 `hap_sync.json`, and takes HAP List's settings over by itself.
 
-**macOS.** `HAP Manager.app` (Apple silicon) is built with `tools/build_mac.sh`. The first time it
+**macOS.** Download [`HAP-Manager-macOS.zip`](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAP-Manager-macOS.zip),
+open it and move `HAP Manager.app` (Apple silicon, signed and notarized) to Applications;
+`tools/build_mac.sh` builds the same app from the sources. The first time it
 looks for the player, macOS asks whether it may use the local network: answer *Allow*, or the player
 cannot be found (System Settings → Privacy & Security → Local Network turns it on later).
+
+**iPhone and Android.** HAP Revival on the [App Store](https://apps.apple.com/app/id6841986729) and
+on [Google Play](https://play.google.com/store/apps/details?id=us.poulpe.haprevival), both in review,
+coming soon. To build them yourself: [`apps/ios`](../apps/ios/README.md),
+[`apps/android`](../apps/android/README.md).
 
 **Everything else.** Python 3.10 or newer:
 
@@ -493,15 +515,15 @@ Stdlib-only Python, no accounts, no telemetry.
 - [**Fix it**](../tools/hap_fixit.py) — every finding with the real folder it is in, ready to open.
 - [**Library browser**](../tools/library_browser.py) — reads the on-disk catalogue offline.
 - [**Spotify to favourites**](../tools/spotify_to_favorites.py) — your Spotify likes, found on the disk and marked as favourites.
-- [**Spotify tab**](../tools/hap_list_gui.py) — your streaming playlists and likes, rebuilt on the player. In HAP Manager, and [a command line](../tools/hap_list.py).
+- [**Spotify tab**](../tools/hap_manager.py) — your streaming playlists and likes, rebuilt on the player. In HAP Manager, and [a command line](../tools/hap_list.py).
 - [**Playlists**](../tools/hap_playlists.py) — create, fill, read and delete the player's playlists.
 
 ### Research and quality
 
 - [**Mock device**](../tools/mock_hap.py) — a fake HAP that answers the real protocol.
-- [**Live smoke test**](../tools/smoke_live.py) — checks the client against your own player.
+- [**Live smoke test**](../research/tools/smoke_live.py) — checks the client against your own player.
 - [**Interceptor**](../tools/hap_intercept.py) — logs what names the player looks up.
-- [**API fuzzer**](../tools/api-fuzzer.py) and [**call**](../tools/call.py) — probe the API by hand.
+- [**API fuzzer**](../research/tools/api-fuzzer.py) and [**call**](../research/tools/call.py) — probe the API by hand.
 - [**Link checker**](../tools/check_links.py) — every relative link and heading anchor. Runs in CI.
 
 ### Shared by the tools above

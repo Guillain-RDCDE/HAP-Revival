@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [hap-sync-v1.0.0] — 2026-12-03
+
+Everything since `hap-sync-v0.6.0` (2026-11-29). **HAP Sync and HAP List are now one program,
+HAP Manager**, for Windows (`HAPManager.exe`) and, new, macOS (`HAP Manager.app`, signed and
+notarized, in `HAP-Manager-macOS.zip`). It finds the album covers that are missing before Sony
+switches Gracenote off, and adds them inside the files. Installed copies of HAP Sync offer this
+release in their footer and become HAP Manager by themselves: the release still carries the exe
+under its old name, `HapSync.exe`, and the tag keeps its `hap-sync-v` prefix for that reason.
+
+The project now shows three things to install: HAP Manager, and the native HAP Revival app for
+iPhone and for Android (both in store review). Everything else in the repository is for tinkerers.
+
+### Added (2026-12-03, the phone apps)
+
+- **HAP Revival for iPhone** ([`apps/ios`](apps/ios/README.md), SwiftUI) and **for Android**
+  ([`apps/android`](apps/android/README.md), Kotlin and Compose): a native remote that talks to the
+  player directly. Now playing with covers, the player's sound settings and sleep timer, the whole
+  library read from the player's own database (about 15 s for 80 000 tracks, kept current with its
+  diffs), whole albums and playlists played as the queue, playlist editing, every cover downloaded
+  once and kept, a download that pauses when the player sleeps and resumes by itself, a demo player
+  inside the app. Submitted to the App Store and to Google Play; links in the
+  [README](README.md). Their privacy policy: [`docs/PRIVACY.md`](docs/PRIVACY.md).
+
+### Added (2026-12-02, the whole library in one download)
+
+- **[`tools/hap_db.py`](tools/hap_db.py) gets the player's catalogue the way Sony's own app does**:
+  `downloadByDiff` hands over `hdd_browse.db` itself (61 MB, about 15 s, against 92 minutes for
+  `hap_library.py harvest` over REST), then small history files that are replayed onto the copy in
+  one transaction. The copy is checked, kept in `~/.hap-revival/` (it is the owner's library, never
+  the repository's), and answers in the same JSON shapes as `hap_library`. Research note:
+  [`research/notes/2026-12-02-database-download.md`](research/notes/2026-12-02-database-download.md).
+
+### Changed (2026-12-03, three products, and the research scripts set apart)
+
+- **`tools/` holds what HAP Manager and the command-line tools run on.** The exploration scripts
+  moved to [`research/tools/`](research/tools/): `call.py`, `api-fuzzer.py`, `smoke_live.py`,
+  `extract_rootfs.sh` and the `apk-decompile.md` recipe. They work as before
+  (`python research/tools/call.py …`), the suite still runs them, and every link points there.
+- **The README, Start Here, the reference and Help in five minutes** open on the three things to
+  install. HapSync.exe and HapList.exe are no longer described as programs of their own;
+  `tools/hap_gui.py` and `tools/hap_list_gui.py` still start HAP Manager on their tab.
+
 ### Changed (2026-12-02, one program: HAP Manager)
 
 - **HAP Sync and HAP List are now one program, HAP Manager** (`HAPManager.exe` on Windows,
