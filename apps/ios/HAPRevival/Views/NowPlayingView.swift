@@ -4,6 +4,8 @@ import SwiftUI
 /// Full-screen Now Playing: the cover large over a blurred copy of itself,
 /// transport, scrubber, format, favourite, and the player's own settings.
 struct NowPlayingView: View {
+    /// Shown as the right-hand pane of the unfolded iPhone Duo rather than over the screen.
+    var isPanel = false
     @Environment(AppModel.self) private var model
     @Environment(PlayerStore.self) private var player
     @Environment(\.dismiss) private var dismiss
@@ -92,12 +94,17 @@ struct NowPlayingView: View {
 
     private func header(_ np: NowPlaying) -> some View {
         HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: 40, height: 40)
+            if isPanel {
+                // Nothing to close: the pane stays. The same room keeps the title centred.
+                Color.clear.frame(width: 40, height: 40)
+            } else {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 40, height: 40)
+                }
+                .accessibilityLabel(Text("common.close"))
             }
-            .accessibilityLabel(Text("common.close"))
             Spacer()
             VStack(spacing: 2) {
                 Text("np.playingFrom")
@@ -114,7 +121,7 @@ struct NowPlayingView: View {
                 if let albumID = np.albumID {
                     Button {
                         let album = model.catalog.album(id: albumID) ?? Album(id: albumID, name: np.album, artistName: np.artist)
-                        dismiss()
+                        if !isPanel { dismiss() }
                         model.tab = .home
                         model.open(.album(album))
                     } label: { Label("np.goToAlbum", systemImage: "square.stack") }

@@ -132,6 +132,8 @@ struct MiniPlayerBar: View {
 /// just above the tab bar and lets lists scroll clear of it.
 struct MiniPlayerInset: ViewModifier {
     var namespace: Namespace.ID
+    /// False when Now Playing is the right-hand pane (unfolded iPhone Duo).
+    var isEnabled = true
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
@@ -139,7 +141,7 @@ struct MiniPlayerInset: ViewModifier {
             content
         } else {
             content.safeAreaInset(edge: .bottom, spacing: 0) {
-                if model.isConnected {
+                if model.isConnected && isEnabled {
                     MiniPlayerBar(namespace: namespace)
                         .padding(.horizontal, 8)
                         .padding(.bottom, 4)
@@ -152,10 +154,19 @@ struct MiniPlayerInset: ViewModifier {
 /// iOS 26 and later: the system's own slot above the tab bar.
 struct MiniPlayerAccessory: ViewModifier {
     var namespace: Namespace.ID
+    /// False when Now Playing is the right-hand pane (unfolded iPhone Duo).
+    var isEnabled = true
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26.1, *) {
+            // Same view whether folded or not: the tabs keep their state when the Duo opens.
+            content
+                .tabViewBottomAccessory(isEnabled: isEnabled) {
+                    MiniPlayerBar(style: .accessory, namespace: namespace)
+                }
+                .tabBarMinimizeBehavior(.onScrollDown)
+        } else if #available(iOS 26, *) {
             content
                 .tabViewBottomAccessory {
                     MiniPlayerBar(style: .accessory, namespace: namespace)

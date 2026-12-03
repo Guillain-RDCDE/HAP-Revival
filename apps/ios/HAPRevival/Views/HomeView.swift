@@ -7,6 +7,7 @@ struct HomeView: View {
     @Environment(PlayerStore.self) private var player
     @Namespace private var zoom
     @State private var addTarget: Track?
+    @Environment(\.isWideLayout) private var isWideLayout
 
     var body: some View {
         ScrollView {
@@ -14,8 +15,9 @@ struct HomeView: View {
                 header
                 if player.isStandby {
                     StandbyCard().padding(.horizontal, 16)
-                } else if player.isFresh && !player.nowPlaying.title.isEmpty {
+                } else if player.isFresh && !player.nowPlaying.title.isEmpty && !isWideLayout {
                     // Only once the player has answered since launch or since the app came back.
+                    // Unfolded (iPhone Duo), Now Playing is already the right-hand pane.
                     NowPlayingHero()
                         .padding(.horizontal, 16)
                 }

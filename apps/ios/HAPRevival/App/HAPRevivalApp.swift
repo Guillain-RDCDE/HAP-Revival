@@ -88,41 +88,61 @@ struct MainTabs: View {
     @Environment(AppModel.self) private var model
     @Namespace private var playerNamespace
     @State private var handledLaunchScreen = false
+    /// The screen's width: wide enough (the unfolded iPhone Duo), Now Playing becomes the right-hand pane.
+    @State private var width: CGFloat = 0
 
     var body: some View {
+        let wide = WideLayout.isWide(CGSize(width: width, height: 0))
+        HStack(spacing: 0) {
+            tabs(wide: wide)
+            if wide {
+                NowPlayingView(isPanel: true)
+                    .frame(width: WideLayout.panelWidth(for: width))
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .environment(\.isWideLayout, wide)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .animation(.spring(duration: 0.4), value: wide)
+        // Unfolding with Now Playing open: it is already on screen as the pane.
+        .onChange(of: wide) { if wide { model.showNowPlaying = false } }
+    }
+
+    private func tabs(wide: Bool) -> some View {
         @Bindable var model = model
-        TabView(selection: $model.tab) {
+        return TabView(selection: $model.tab) {
             Tab(String(localized: "tab.home"), systemImage: "house.fill", value: AppTab.home) {
                 NavigationStack(path: $model.homePath) {
                     // Home hides its navigation bar: the bar goes on the page itself.
                     HomeView().modifier(DemoBarInset()).withRoutes()
                 }
-                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
             }
             Tab(String(localized: "tab.search"), systemImage: "magnifyingglass", value: AppTab.search) {
                 NavigationStack(path: $model.searchPath) {
                     SearchView().withRoutes()
                 }
-                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
                 .modifier(DemoBarInset())
             }
             Tab(String(localized: "tab.library"), systemImage: "square.stack.fill", value: AppTab.library) {
                 NavigationStack(path: $model.libraryPath) {
                     LibraryView().withRoutes()
                 }
-                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
                 .modifier(DemoBarInset())
             }
             Tab(String(localized: "tab.player"), systemImage: "hifispeaker.fill", value: AppTab.player) {
                 NavigationStack {
                     PlayerSettingsView()
                 }
-                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
                 .modifier(DemoBarInset())
             }
         }
-        .modifier(MiniPlayerAccessory(namespace: playerNamespace))
-        .fullScreenCover(isPresented: $model.showNowPlaying) {
+        .modifier(MiniPlayerAccessory(namespace: playerNamespace, isEnabled: !wide))
+        // Wide, Now Playing is the right-hand pane and never covers the screen.
+        .fullScreenCover(isPresented: Binding(get: { model.showNowPlaying && !wide }, set: { model.showNowPlaying = $0 })) {
             NowPlayingView()
                 .navigationTransition(.zoom(sourceID: "miniplayer", in: playerNamespace))
         }
