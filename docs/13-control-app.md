@@ -43,6 +43,9 @@ Rebuilt on 2026-12-03 on the model of the phone apps: same screens, same library
 - **The player's settings**: the sound settings (DSEE, DSD remastering, gapless, normalisation,
   oversampling), the sleep timer, the volume on a player that has one, favourites, standby and
   wake-up, and the player's own front panel with its keys.
+- **Artist photos**: a round portrait for each artist, from HAP Revival's artist base (faces
+  from Wikimedia Commons, cropped by us; the credit is on the artist's page). See
+  [`2026-12-03-artist-photos.md`](../research/notes/2026-12-03-artist-photos.md).
 - **Covers, as pictures** (with HAP Manager): the albums without a cover, each with the one found
   for it, other choices, a search, your own image dropped or pasted, then Apply. See
   [`12-music-sync.md`](12-music-sync.md#album-covers-musicbrainz).

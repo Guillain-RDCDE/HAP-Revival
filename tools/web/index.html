@@ -818,8 +818,74 @@ function cv(a, cls, extra, style, small) {
          (thumb ? img(thumb, full ? ' class="th soft"' : ' class="th"') : "") +
          (full ? img(full, ' loading="lazy"') : "") + "</div>";
 }
-function avatar(name, cls) {
-  return '<div class="cv' + (cls ? " " + cls : "") + '" style="--g:' + grad("r" + name) + '"><span class="ini">' + esc((name || "?").trim().charAt(0).toUpperCase()) + "</span></div>";
+function avatar(name, cls, big) {
+  return '<div class="cv' + (cls ? " " + cls : "") + '" data-artist="' + esc(name || "") + '"' + (big ? ' data-px="512"' : "") + ' style="--g:' + grad("r" + name) + '"><span class="ini">' + esc((name || "?").trim().charAt(0).toUpperCase()) + "</span></div>";
+}
+
+/* ===== Artist photos: HAP Revival's artist base =====
+   Faces found on Wikimedia Commons, cropped square around the face by us, served
+   as plain files. The page asks for the index shard of each artist it shows —
+   shard = first byte of SHA-1(key) — so the server never sees the library.
+   key = lower case, no accents, letters and digits only (same in the apps and in
+   tools/artistbase/build_base.py). */
+const ARTIST_BASE = "https://hap.65-21-84-201.sslip.io/v1";
+const ARTIST_SHARDS = {};
+function artistKey(name) {
+  return String(name || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+/* SHA-1, small and synchronous: crypto.subtle is missing on a page served over http on the LAN */
+function sha1hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const words = [];
+  for (let i = 0; i < bytes.length; i++) words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);
+  const bits = bytes.length * 8;
+  words[bits >> 5] |= 0x80 << (24 - bits % 32);
+  words[(((bits + 64) >> 9) << 4) + 15] = bits;
+  let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+  const w = new Array(80);
+  for (let i = 0; i < words.length; i += 16) {
+    let a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (let j = 0; j < 80; j++) {
+      w[j] = j < 16 ? (words[i + j] | 0) : ((x => (x << 1) | (x >>> 31))(w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16]));
+      const f = j < 20 ? ((b & c) | (~b & d)) + 0x5A827999 : j < 40 ? (b ^ c ^ d) + 0x6ED9EBA1 : j < 60 ? ((b & c) | (b & d) | (c & d)) + 0x8F1BBCDC : (b ^ c ^ d) + 0xCA62C1D6;
+      const tmp = (((a << 5) | (a >>> 27)) + f + e + w[j]) | 0;
+      e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = tmp;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+  }
+  return [h0, h1, h2, h3, h4].map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function artistShard(key) {
+  const xx = sha1hex(key).slice(0, 2);
+  if (!ARTIST_SHARDS[xx]) ARTIST_SHARDS[xx] = fetch(ARTIST_BASE + "/index/" + xx + ".json").then(r => r.ok ? r.json() : {}).catch(() => { delete ARTIST_SHARDS[xx]; return {}; });
+  return ARTIST_SHARDS[xx];
+}
+async function artistPhoto(name) {
+  const key = artistKey(name);
+  if (!key) return null;
+  const hit = (await artistShard(key))[key];
+  return hit ? Object.assign({key: key}, hit) : null;
+}
+/* put the photo into every avatar on screen that does not have one yet */
+function paintArtists(root) {
+  (root || document).querySelectorAll("[data-artist]:not([data-done])").forEach(async el => {
+    el.dataset.done = "1";
+    const hit = await artistPhoto(el.dataset.artist);
+    if (!hit) return;
+    const px = el.dataset.px === "512" || el.offsetWidth > 140 ? 512 : 128;
+    const img = new Image();
+    img.alt = "";
+    img.decoding = "async";
+    img.onload = () => { img.classList.add("ok"); el.querySelector(".ini") && el.querySelector(".ini").remove(); };
+    img.onerror = () => img.remove();
+    img.src = ARTIST_BASE + "/img/" + hit.q + "-" + px + ".jpg";
+    el.appendChild(img);
+    if (el.dataset.credit !== undefined) {
+      const c = $(el.dataset.credit);
+      if (c) c.innerHTML = esc(t("web.artist.photo_credit", {author: hit.a || "?", license: hit.l || ""})) +
+        (hit.s ? ' · <a href="' + esc(hit.s) + '" target="_blank" rel="noopener">Wikimedia Commons</a>' : "");
+    }
+  });
 }
 /* the colour of a cover, for the page behind an album */
 function dominant(img) {
@@ -1263,6 +1329,7 @@ function route(fromNav) {
   (views[name] || viewHome)(view, parts.slice(1), token).then(() => {
     if (token !== navToken) return;
     markPlaying();
+    paintArtists(view);
     // a navigation lands where that page was left (or at the top); a refresh stays put
     $("scroller").scrollTop = fromNav === true ? (scrollMemo[h] || 0) : keep;
     const tb = $("topbar");
@@ -1498,6 +1565,7 @@ async function runSearch(token) {
   if (r.albums.length) html += '<div class="sec-head"><h2 class="sec">' + esc(t("web.lib.albums")) + '</h2></div><div class="shelf">' + r.albums.slice(0, 24).map(a => albumTile(a)).join("") + "</div>";
   if (r.tracks.length > 5) html += '<div class="sec-head"><h2 class="sec">' + esc(t("web.search.all_songs")) + '</h2></div><div class="tracks" style="padding:0">' + r.tracks.map((tr, i) => trackRow(tr, i, {cover: true})).join("") + "</div>";
   box.innerHTML = html;
+  paintArtists(box);
   LIST = {tracks: r.tracks, play: tr => playAlbum(tr.album.albumid, tr.trackid, tr.name)};
   markPlaying();
 }
@@ -1543,6 +1611,7 @@ async function viewLibrary(view, args, token) {
         '<a class="row artist" href="#/artist/' + x.artistid + '">' + avatar(x.name) + '<div class="tx"><b>' + esc(x.name) + "</b><span>" + esc(plural(x.number_of_tracks || 0, "web.count.track", "web.count.tracks")) + "</span></div></a>").join(""));
       offset += d.items.length;
       more = d.has_more && d.items.length > 0;
+      paintArtists(grid);
       if (!offset) lib.innerHTML = '<div class="msg">' + esc(t("web.lib.empty")) + "</div>";
     } catch (e) {
       grid.insertAdjacentHTML("beforeend", '<div class="msg">' + esc(t("web.lib.error", {msg: e.message})) + "</div>");
@@ -1612,7 +1681,7 @@ async function viewArtist(view, args, token) {
   const sorted = albums.slice().sort((x, y) => (+y.release_date || 0) - (+x.release_date || 0));
   const lead = sorted[0];
   let html = topbar(name, true) +
-    '<div class="hero artist">' + (lead ? cv(lead, "", ' id="hero-cv"') : avatar(name)) + '<div class="meta"><div class="kind">' + esc(t("web.kind.artist")) + "</div><h1>" + esc(name) + '</h1><div class="by"><span>' +
+    '<div class="hero artist">' + (lead ? cv(lead, "", ' id="hero-cv" data-artist="' + esc(name) + '" data-px="512" data-credit="photo-credit"') : avatar(name, "", true)) + '<div class="meta"><div class="kind">' + esc(t("web.kind.artist")) + "</div><h1>" + esc(name) + '</h1><div class="by"><span>' +
     esc([nTracks ? plural(nTracks, "web.count.track", "web.count.tracks") : "", plural(albums.length, "web.count.album", "web.count.albums")].filter(Boolean).join(" · ")) + "</span></div></div></div>" +
     '<div class="actions">' + (lead ? '<button class="pbtn xl" onclick="playAlbum(' + lead.albumid + ',null,\'' + esc(lead.name).replace(/'/g, "\\'") + '\')">' + ic("play") + "</button>" : "") + "</div>";
   if (tracks.length) {
@@ -1621,7 +1690,7 @@ async function viewArtist(view, args, token) {
     LIST = {tracks: top, play: tr => playAlbum(tr.album.albumid, tr.trackid, tr.name)};
   }
   html += '<div class="wrap"><div class="sec-head"><h2 class="sec">' + esc(t("web.artist.albums")) + '</h2></div><div class="grid">' +
-    sorted.map(a => albumTile(a, a.release_date && a.release_date !== "0" ? a.release_date : "")).join("") + "</div></div>";
+    sorted.map(a => albumTile(a, a.release_date && a.release_date !== "0" ? a.release_date : "")).join("") + '</div><p class="note" id="photo-credit" style="margin-top:28px"></p></div>';
   view.innerHTML = html;
   heroFrom($("hero-cv"));
 }

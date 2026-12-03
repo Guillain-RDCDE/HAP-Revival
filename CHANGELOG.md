@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-03, artist photos)
+
+- **Artist photos in the web remote**: a round portrait for each artist (lists, search, the
+  artist's page in 512 px, with the photo's credit), read from the new **HAP Revival artist base**:
+  faces cropped by us from Wikimedia Commons ([`tools/artistbase/`](tools/artistbase/)), served
+  as plain files. The page asks only for the index shards of the artists it shows, by a hash of
+  their name: the server never sees a library. [`research/notes/2026-12-03-artist-photos.md`](research/notes/2026-12-03-artist-photos.md)
+  also records why the photos are not kept on the player: a file carrying them stalled its
+  database update for an hour.
+
 ### Added (2026-12-03, the cover editor)
 
 - **Covers, as pictures.** HAP Manager's Covers tab gets **See them as pictures**: the web remote's

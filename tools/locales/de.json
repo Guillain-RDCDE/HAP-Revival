@@ -379,6 +379,7 @@
   "web.album.more_by": "Mehr von {name}",
   "web.artist.popular": "Beliebt",
   "web.artist.albums": "Diskografie",
+  "web.artist.photo_credit": "Foto: {author} ({license})",
   "web.np.from": "Wiedergabe von",
   "web.np.nothing": "Keine Wiedergabe",
   "web.np.nothing_note": "Wähle ein Album: Es spielt auf dem HAP, nicht auf diesem Gerät.",

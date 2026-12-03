@@ -379,6 +379,7 @@
   "web.album.more_by": "{name} のその他の作品",
   "web.artist.popular": "人気曲",
   "web.artist.albums": "ディスコグラフィ",
+  "web.artist.photo_credit": "写真：{author}（{license}）",
   "web.np.from": "再生元",
   "web.np.nothing": "再生していません",
   "web.np.nothing_note": "アルバムを選んでください。この端末ではなく HAP で再生されます。",

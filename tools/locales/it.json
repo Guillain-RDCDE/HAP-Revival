@@ -379,6 +379,7 @@
   "web.album.more_by": "Altro di {name}",
   "web.artist.popular": "Popolari",
   "web.artist.albums": "Discografia",
+  "web.artist.photo_credit": "Foto: {author} ({license})",
   "web.np.from": "In riproduzione da",
   "web.np.nothing": "Nessuna riproduzione",
   "web.np.nothing_note": "Scegli un album: suona sull'HAP, non su questo dispositivo.",
