@@ -213,6 +213,29 @@ panel. At the end the same queue was rebuilt with the two calls (album A, from t
 paused. A few minutes later it was playing again from that queue, started by someone else; it
 was left playing.
 
+### 2.8 Appending 100 tracks in one call: not settled yet
+
+Same evening, same rules (one call at a time, at least 0.5 s apart, 180 s timeouts). The owner's
+playlist 1 (45 tracks, version 45) and the four automatic ones (100 tracks each, version 0) were
+read before and after.
+
+- A disposable empty playlist was created with a name and no `data`:
+  `createPlaylist` answered `database:list?id=2&originalVersion=0` in 0.6 s, 0 tracks.
+- ONE `updatePlaylist` on `originalVersion=0` with `data` `types=4&trackIds=<100 ids>` and
+  **no `positions`** answered `{"error":[1,"Any"]}` in 0.1 s; read back: 0 tracks, version 0.
+  So `positions` is **needed** (or at least its absence alone makes the call fail): every working
+  call so far carried one position per id.
+- The same 100 ids **with** `positions=0..99` (the form Sony's app sends, proven with 3 and 10)
+  was **not sent**: the session stopped at the first refusal, as the test rules ask. The 150 test
+  was not run either.
+- The test playlist (still empty) was deleted (`deletePlaylist`, `{"result":[]}`). Afterwards the
+  playlist list was identical (ids, versions, counts) and playlist 1 held the same 45 tracks in
+  the same order.
+
+Still to do: one `types=4&trackIds=<100>&positions=0..99` on a fresh test playlist, then 150.
+Until then the clients' append chunk stays at 100 (the Android hapkit `APPEND_CHUNK`), proven
+only up to 10 ids per call; every client must keep sending `positions`.
+
 ## 3. What is still not possible
 
 - Starting playback from an album, folder or playlist **uri**: there is none; send the tracks.
