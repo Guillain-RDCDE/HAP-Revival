@@ -108,8 +108,9 @@ def record(kind: str, **fields: object) -> None:
     LOG.record(kind, **fields)
 
 
-def parse_question(packet: bytes) -> tuple[str, int] | None:
-    """Read the single question of a DNS query. Returns (name, qtype)."""
+def _question(packet: bytes) -> tuple[str, int, int] | None:
+    """The single question of a DNS query: (name, qtype, end), where `end` is the offset just
+    past its class. None for a runt or a compressed question."""
     if len(packet) < 12:
         return None
     labels: list[str] = []
@@ -129,7 +130,23 @@ def parse_question(packet: bytes) -> tuple[str, int] | None:
     if offset + 4 > len(packet):
         return None
     qtype = struct.unpack("!H", packet[offset : offset + 2])[0]
-    return ".".join(labels), qtype
+    return ".".join(labels), qtype, offset + 4
+
+
+def parse_question(packet: bytes) -> tuple[str, int] | None:
+    """Read the single question of a DNS query. Returns (name, qtype)."""
+    question = _question(packet)
+    return None if question is None else question[:2]
+
+
+def _echoed_question(query: bytes) -> bytes:
+    """The question an answer repeats: the query's question section, and nothing after it.
+
+    A query can carry more than its question, such as the EDNS record (OPT) a forwarding resolver
+    adds. Copied into the reply, that record would sit where the answer belongs, and the reply
+    would be malformed."""
+    question = _question(query)
+    return query[12 : question[2]] if question else query[12:]
 
 
 def build_a_answer(query: bytes, ip: str) -> bytes:
@@ -137,7 +154,7 @@ def build_a_answer(query: bytes, ip: str) -> bytes:
     transaction_id = query[:2]
     flags = struct.pack("!H", 0x8180)  # response, recursion available
     counts = struct.pack("!HHHH", 1, 1, 0, 0)
-    question = query[12:]
+    question = _echoed_question(query)
     answer = (
         b"\xc0\x0c"  # pointer back to the question's name
         + struct.pack("!HHIH", QTYPE_A, 1, ANSWER_TTL_SEC, 4)
@@ -151,7 +168,7 @@ def build_empty_answer(query: bytes) -> bytes:
     transaction_id = query[:2]
     flags = struct.pack("!H", 0x8180)
     counts = struct.pack("!HHHH", 1, 0, 0, 0)
-    return transaction_id + flags + counts + query[12:]
+    return transaction_id + flags + counts + _echoed_question(query)
 
 
 def forward_upstream(packet: bytes, upstream: str) -> bytes | None:
