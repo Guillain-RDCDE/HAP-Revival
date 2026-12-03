@@ -7,6 +7,118 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (2026-12-02, one program: HAP Manager)
+
+- **HAP Sync and HAP List are now one program, HAP Manager** (`HAPManager.exe` on Windows,
+  `HAP Manager.app` on macOS). One window, five tabs: **Player** (find the player, its status, Wake,
+  the Windows access check, and the phone remote started from the window), **Music** (the copy, plus
+  "check a folder" and "compare"), **Covers**, **Spotify** (formerly HAP List) and **Repairs**
+  (formerly the Fix tab). `python tools/hap_manager.py` starts it; `hap_gui.py` and
+  `hap_list_gui.py` still work and open it on their tab; every command-line tool is unchanged.
+- **One settings file.** Everything stays in `hap_sync.json`, the file `hap_sync.py` reads. HAP
+  List's `hap_list.json` is moved in by itself on the first start (and renamed
+  `hap_list.json.migrated`). Saving from the window no longer drops keys it does not know. The Mac
+  app keeps its settings in `~/Library/Application Support/HAP Manager`.
+- **Finding the player is tolerant.** It tries the last address that worked first (0.2 s on our
+  network), then sweeps every real local network with a 1.5 s probe and a second round for the
+  addresses that stayed silent, and asks a busy player twice. VPN addresses (a Tailscale `/32`,
+  `100.64.0.0/10`) and link-local adapters are no longer swept when a real network exists;
+  `ipconfig` is read in any Windows language. A progress bar shows the sweep; when nothing answers,
+  one plain sentence says what to check and the address box takes a typed address. The address
+  found is saved at once. On macOS, a blocked "Local Network" permission is recognised and
+  explained.
+- **Spotify lists without the hunt for a file.** Spotify no longer opens its API to new apps, so the
+  list still comes from Exportify — but the Exportify button now watches the Downloads folder and
+  picks the CSV up by itself. A CSV dropped on the program's icon opens on the Spotify tab.
+- **Releases** carry `HAPManager.exe`, and the same file as `HapSync.exe` so that installed copies
+  of HAP Sync update themselves into HAP Manager. The build is one spec,
+  [`tools/HAPManager.spec`](tools/HAPManager.spec), for `tools/build_gui.ps1` (Windows) and
+  `tools/build_mac.sh` (macOS, with the Local Network sentence in its `Info.plist`).
+
+### Added (2026-12-02, HAP Manager)
+
+- **`--selftest`**: `HAPManager.exe --selftest` checks that the program is complete, finds the
+  player without writing anything to it, and writes the result to `hap-manager-selftest.txt`. The
+  Windows build runs it on every build.
+- **The Mac app follows the language set in System Settings**, which a Finder-launched app does not
+  get through `LANG`.
+
+### Fixed (2026-12-02)
+
+- **The web remote no longer shares a busy port on Windows.** `http.server` sets `SO_REUSEADDR`,
+  which on Windows lets two programs bind one port; the remote now claims its port and moves to the
+  next free one.
+
+### Added (2026-12-02, album covers before Gracenote goes dark)
+
+- **HAP Sync finds the album covers that are missing, and adds them inside the files.** Sony
+  switches Gracenote off for these players on 28 February 2027, and with it the player's own way of
+  fetching covers. The player shows only art embedded in the tags, so HAP Sync checks first: "812
+  albums already have a cover. 4 don't: these." For each of those it looks the album up on
+  MusicBrainz and shows the Cover Art Archive's front cover it found, or "not sure" (unticked), or
+  "not found". You tick, choose once where the covers go — **on the HAP only** (your files stay
+  exactly as they are), **in your files** (each one backed up first; the next sync carries them), or
+  **both** — and apply. A new **Covers** tab in HAP Sync, `hap_sync covers` on the command line
+  (`--apply player|files|both`, `--yes`, `--include-uncertain`), `"covers_apply"` in the config, in
+  all six languages.
+- **The sound is never touched.** The cover goes in as a FLAC `PICTURE` block (front cover), an
+  ID3v2 `APIC` frame (MP3, DSF) or an MP4 `covr` item (M4A, ALAC; chunk offsets moved when the
+  header comes first). Each file is rewritten beside the original, its audio compared with the
+  original's (FLAC: STREAMINFO with its MD5 and every frame byte; M4A: every `mdat` byte and where
+  each chunk points), its tags read back, and only then swapped in. On the HAP, a file is uploaded
+  under a temporary name, then swapped in. WAV, AIFF and other formats are listed as not supported
+  and never touched. Checked against metaflac, ffprobe and decoded-audio MD5s on FLAC, MP3, AAC and
+  ALAC files. New modules [`tools/hap_covers.py`](tools/hap_covers.py) and
+  [`tools/hap_embed.py`](tools/hap_embed.py), standard library only.
+- **On the HAP only** stays on the HAP only: the plan remembers which copies got a cover, so the
+  next sync does not copy your coverless file back over it (until you change that file yourself).
+- **Polite to MusicBrainz**: one request per second at most, a User-Agent naming the project, a
+  timeout on every request, a 503 waited out (2, 5, 10 seconds or the server's Retry-After), a quiet
+  stop when offline, and a cache so a second check asks nothing again. Written up in
+  [`docs/12-music-sync.md`](docs/12-music-sync.md#album-covers-musicbrainz).
+
+### Fixed (2026-12-02, cover art)
+
+- [`docs/04-smb.md`](docs/04-smb.md#cover-art) said the player shows a `cover.jpg` left in the album
+  folder. It does not: albums with one still show as coverless on a real unit (as
+  [`hap_fixit.py`](tools/hap_fixit.py) recorded). Only art embedded in the files counts.
+
+### Fixed (2026-12-02, live track changes on macOS)
+
+- **`hap_notify.py` crashed on macOS** with `OSError: [Errno 48] Address already in use`:
+  `main()` opened the listening socket, then `with notifier:` opened it a second time. Windows
+  accepts a second bind of the same port; macOS refuses it. `open()` now does nothing when the
+  socket is already open, and the start-up line shows the port actually used (it said `0` when
+  the system picked one). Checked live on a Mac against a HAP-Z1ES; a test covers the double open.
+
+### Added (2026-12-02, whole albums and playlist editing)
+
+- **A whole album or playlist plays as the queue.** Sony's Android app (HDD Audio Remote 4.3.1,
+  decompiled) does it in two calls: `createPlayingListAndQuickPlay` on the first track, then
+  `createPlaylist` with empty `params` and `data: "playingListId=<id>&trackIds=…&positions=…"`.
+  Confirmed on our Z1ES: a 10-track album, next and previous inside it. `HAP.play_album`,
+  `HAP.play_playlist` and `HAP.play_tracks` in `tools/hap_client.py`.
+- **A track is removed from, or moved inside, a user playlist**: `HAP.remove_from_playlist` and
+  `HAP.move_in_playlist` (`updatePlaylist`, types `1` and `1,0`). They refuse when the track is no
+  longer where the caller saw it, and the player refuses a stale version.
+- **The web UI**: *Play all* on an album or a playlist, a track in one plays the list from there,
+  and a user playlist's tracks have move and remove buttons. Album tracks are listed in disc and
+  track order (the player lists them in no particular order). New strings in all six languages.
+- **The mock behaves like the player**: a real play queue (one track after a quick-play, the whole
+  list after the fill, `listIndex` from 0), `updatePlaylist` with every edit type on playlists and
+  on the queue, a stale version refused, the REST `playqueue` and `playqueue/tracks` shapes.
+- Research note:
+  [`research/notes/2026-12-02-album-queue-and-playlist-edit.md`](research/notes/2026-12-02-album-queue-and-playlist-edit.md).
+
+### Fixed (2026-12-02, the docs)
+
+- "Playing a whole album is not possible through this API" (`docs/03`) was wrong: the first call
+  was tried alone. `docs/03`, `docs/16`, `docs/21` and the method catalogue now give the two calls
+  and the edit types.
+- "One track per call" (`docs/21`) was too strong: what adds nothing is a repeated type
+  (`types=4,4`); one `types=4` with several ids adds them all, and a playlist can be created with
+  its tracks.
+
 ### Fixed (2026-12-02, DNS answers to EDNS queries)
 
 - **`tools/hap_intercept.py` answers an EDNS query with a well-formed reply.** A query that

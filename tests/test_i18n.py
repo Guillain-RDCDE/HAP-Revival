@@ -148,3 +148,24 @@ def test_every_value_is_nonempty_string():
     for code, cat in i18n.CATALOGS.items():
         for key, val in cat.items():
             assert isinstance(val, str) and val, f"{code}:{key} empty"
+
+
+def test_macos_language_preferences_are_read_when_no_locale_is_set(monkeypatch):
+    """A Finder-launched app has no LANG: System Settings' language list decides."""
+    import subprocess
+
+    import i18n
+
+    class Done:
+        stdout = '(\n    "nl-NL",\n    "fr-FR"\n)\n'
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Done())
+    assert i18n._mac_lang() == "fr"
+    Done.stdout = '(\n    "nl-NL"\n)\n'
+    assert i18n._mac_lang() is None
+
+    def missing(*a, **k):
+        raise FileNotFoundError("defaults")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert i18n._mac_lang() is None

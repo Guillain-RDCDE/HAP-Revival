@@ -1,9 +1,12 @@
-name: Release HAP Sync
+name: Release HAP Manager
 
-# Builds HapSync.exe on Windows, checks that the tag says what
+# Builds HAPManager.exe on Windows, checks that the tag says what
 # tools/hap_update.VERSION says (every tool reports that number and the
 # update check compares against it), and opens a *draft* GitHub release with
-# the exe and its SHA-256 attached. Publishing the draft, after writing the
+# the exe and its SHA-256 attached. The same exe is also attached as
+# HapSync.exe: copies of HAP Sync installed before the rename look for that
+# name when they update themselves, and so become HAP Manager. The tag keeps
+# its `hap-sync-v` prefix for the same reason. Publishing the draft, after writing the
 # notes, is a human's click: from that moment every installed copy sees the
 # new version.
 #
@@ -33,7 +36,7 @@ jobs:
     uses: ./.github/workflows/python-lint.yml
 
   build:
-    name: Build HapSync.exe and draft the release
+    name: Build HAPManager.exe and draft the release
     needs: tests
     runs-on: windows-latest
     timeout-minutes: 30
@@ -74,55 +77,48 @@ jobs:
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tools/build_gui.ps1
 
-      - name: Checksum
+      - name: Checksum, and the copy under HAP Sync's old name
         shell: pwsh
         run: |
-          $hash = (Get-FileHash dist\HapSync.exe -Algorithm SHA256).Hash.ToLower()
-          $listHash = (Get-FileHash dist\HapList.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  HapSync.exe", "$listHash  HapList.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          Copy-Item dist\HAPManager.exe dist\HapSync.exe
+          $hash = (Get-FileHash dist\HAPManager.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  HAPManager.exe", "$hash  HapSync.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
           Get-Content dist\SHA256SUMS.txt
           "SHA256=$hash" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
-          "SHA256_LIST=$listHash" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
 
-      - name: The exe reports the tagged version
+      - name: The exe is not an empty shell
         shell: pwsh
         run: |
-          foreach ($name in "HapSync.exe", "HapList.exe") {
-            $size = (Get-Item "dist\$name").Length
-            Write-Host "${name}: $size bytes"
-            if ($size -lt 5MB) { throw "$name is suspiciously small ($size bytes)" }
-          }
+          $size = (Get-Item "dist\HAPManager.exe").Length
+          Write-Host "HAPManager.exe: $size bytes"
+          if ($size -lt 5MB) { throw "HAPManager.exe is suspiciously small ($size bytes)" }
 
       - name: Draft the release
         uses: softprops/action-gh-release@v3
         with:
           draft: true
           tag_name: ${{ env.TAG }}
-          name: HAP Sync v${{ env.VERSION }}
+          name: HAP Manager v${{ env.VERSION }}
           generate_release_notes: true
           body: |
-            **Download `HapSync.exe` below.** No install, no Python, no admin rights — double-click it.
-            Copies already installed offer this version themselves: HAP Sync in its footer, the web
-            remote in a banner, the command-line tools at the end of a run.
+            **Download `HAPManager.exe` below.** No install, no Python, no admin rights — double-click it.
+            HAP Manager is one program with tabs: Player, Music, Covers, Spotify, Repairs. It replaces
+            HAP Sync and HAP List; your settings carry over by themselves. Copies already installed
+            offer this version themselves: the program in its footer, the web remote in a banner, the
+            command-line tools at the end of a run.
 
-            **New: `HapList.exe`**, a separate app that rebuilds your streaming playlists and liked
-            songs on the player from the music on its disk. Keep it next to `HapSync.exe`: HAP
-            Sync's Help menu opens it.
+            `HapSync.exe` is the very same file under the old name, for copies of HAP Sync that update
+            themselves. You do not need both.
 
-            **Verify your download** — SHA-256 of `HapSync.exe`:
+            **Verify your download** — SHA-256 of `HAPManager.exe` (and of `HapSync.exe`, the same file):
 
             ```text
             ${{ env.SHA256 }}
             ```
 
-            SHA-256 of `HapList.exe`:
-
-            ```text
-            ${{ env.SHA256_LIST }}
-            ```
-
             Windows x64 · built by CI from the sources at this tag · nothing here can damage your device.
+            A macOS build (`HAP Manager.app`) is made with `tools/build_mac.sh`.
           files: |
+            dist/HAPManager.exe
             dist/HapSync.exe
-            dist/HapList.exe
             dist/SHA256SUMS.txt

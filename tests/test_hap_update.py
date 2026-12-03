@@ -363,10 +363,29 @@ def test_update_frozen_swaps_the_exe_and_starts_it(http_files, tmp_path):
     assert not quiet.launched and len(spawned) == 1
 
 
+def test_update_frozen_prefers_hap_manager_over_the_old_name(http_files, tmp_path):
+    http_files["/HAPManager.exe"] = b"manager"
+    http_files["/HapSync.exe"] = b"same manager, old name"
+    exe = tmp_path / "HapSync.exe"
+    exe.write_bytes(b"old hap sync")
+    rel = release(
+        assets=tuple(
+            Asset(name, base(http_files) + "/" + name, sha256=hashlib.sha256(body).hexdigest())
+            for name, body in (
+                ("HapSync.exe", b"same manager, old name"),
+                ("HAPManager.exe", b"manager"),
+            )
+        )
+    )
+    result = hap_update.update_frozen(rel, executable=exe, launch=False)
+    assert exe.read_bytes() == b"manager", "the running file keeps its name"
+    assert "HAPManager.exe" in result.message
+
+
 def test_update_frozen_refuses_without_asset_or_checksum(tmp_path, http_files):
     exe = tmp_path / "HapSync.exe"
     exe.write_bytes(b"old")
-    with pytest.raises(UpdateError, match=r"carries no HapSync\.exe"):
+    with pytest.raises(UpdateError, match=r"carries no HAPManager\.exe"):
         hap_update.update_frozen(release(), executable=exe)
     unverified = release(assets=(Asset("HapSync.exe", base(http_files) + "/x"),))
     with pytest.raises(UpdateError, match="unverified"):

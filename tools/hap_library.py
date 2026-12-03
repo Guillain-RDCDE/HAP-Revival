@@ -270,6 +270,10 @@ class Library:
     def playlists(self, refresh: bool = False) -> Page:
         return self._root("audio/playlists", 0, 200, refresh)
 
+    def forget_playlists(self) -> None:
+        """Drop the cached playlist listing, after a playlist was edited."""
+        self._cache.pop("audio/playlists:0:200", None)
+
     # ---------- scoped lookups (fast: never cached) ----------
 
     def artist(self, artist_id: int) -> dict | None:

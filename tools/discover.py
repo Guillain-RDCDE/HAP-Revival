@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import json
 import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -127,14 +129,33 @@ def ssdp_search() -> list[dict]:
 
 # ---------------------------------------------------------------- LAN scan
 #
-# What the GUI's "Auto-detect" uses. SSDP is deliberately not: multicast is
+# What the GUI's "Find the player" uses. SSDP is deliberately not: multicast is
 # unreliable on multi-homed Windows and the HAP ignored M-SEARCH in testing.
-# Instead every local /24 is probed for the API port, then each candidate is
-# asked who it is.
+# Instead the last address that worked is asked first, then every local /24 is
+# probed for the API port, and each host that answers is asked who it is.
+#
+# Tolerant on purpose. A HAP that is busy playing answers late, and a PC with
+# Wi-Fi, a VPN and a few link-local adapters sends hundreds of probes at once,
+# so a short timeout lost the player on a real network while the same code from
+# a shell found it every time. Hence: a 1.5 s probe, a second round for the
+# hosts that stayed silent, a second try at identifying a candidate, and no time
+# wasted on /32 VPN addresses that have no neighbours to find.
 
-SCAN_PROBE_TIMEOUT_SEC = 0.4
-SCAN_MAX_WORKERS = 512
+SCAN_PROBE_TIMEOUT_SEC = 1.5
+#: Extra sweeps of the hosts that stayed silent, when the first one found no HAP.
+SCAN_RETRY_ROUNDS = 1
+SCAN_MAX_WORKERS = 256
+#: getSystemInformation on a player that is busy streaming can take a few seconds.
+IDENTIFY_TIMEOUT_SEC = 6
+IDENTIFY_ATTEMPTS = 2
 _MAC_RE = re.compile(r"([0-9A-Fa-f]{2}(?:[-:][0-9A-Fa-f]{2}){5})")
+_IPV4_RE = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
+_IFCONFIG_RE = re.compile(
+    r"inet\s+(?:addr:)?(\d{1,3}(?:\.\d{1,3}){3})(?:/(\d{1,2}))?"
+    r"(?:.*?(?:netmask|Mask:?)\s*(0x[0-9a-fA-F]{8}|\d{1,3}(?:\.\d{1,3}){3}))?"
+)
+
+Progress = Callable[[int, int], None]
 
 
 def primary_lan_ip() -> str | None:
@@ -149,41 +170,174 @@ def primary_lan_ip() -> str | None:
         sock.close()
 
 
-def local_subnet_prefixes() -> list[str]:
-    """The distinct /24 prefixes (e.g. '192.168.1.') of every local IPv4 interface.
+def _mask_bits(mask: str) -> int | None:
+    """255.255.255.0 or 0xffffff00 -> 24; None for something that is not a mask."""
+    try:
+        value = int(mask, 16) if mask.lower().startswith("0x") else _dotted_to_int(mask)
+    except ValueError:
+        return None
+    bits = bin(value).count("1")
+    # A real netmask is ones then zeros.
+    return bits if value == ((0xFFFFFFFF << (32 - bits)) & 0xFFFFFFFF) else None
 
-    Covers multi-homed machines; skips loopback and link-local.
+
+def _dotted_to_int(text: str) -> int:
+    parts = [int(p) for p in text.split(".")]
+    if len(parts) != 4 or any(not 0 <= p <= 255 for p in parts):
+        raise ValueError(text)
+    return (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]
+
+
+def parse_interfaces(text: str) -> list[tuple[str, int | None]]:
+    """(address, prefix length) for every IPv4 in `ipconfig`, `ifconfig` or `ip addr` output.
+
+    `ipconfig` is translated on Windows ("Subnet Mask", "Masque de sous-réseau",
+    ...), so its lines are read by shape, not by label: an address followed by a
+    dotted netmask is one interface. Gateways and other unpaired addresses are
+    left out. `ifconfig` and `ip addr` carry the mask on the address's own line.
     """
-    candidates: list[str] = []
+    out: list[tuple[str, int | None]] = []
+    if re.search(r"^\s*inet\s", text, re.MULTILINE):
+        for m in _IFCONFIG_RE.finditer(text):
+            ip, cidr, mask = m.group(1), m.group(2), m.group(3)
+            bits = int(cidr) if cidr else (_mask_bits(mask) if mask else None)
+            out.append((ip, bits))
+        return out
+    pending: str | None = None
+    for quad in _IPV4_RE.findall(text):
+        bits = _mask_bits(quad) if quad.startswith("255.") else None
+        if bits is None:
+            pending = quad
+        elif pending:
+            if all(ip != pending for ip, _b in out):
+                out.append((pending, bits))
+            pending = None
+    return out
+
+
+def os_interfaces() -> list[tuple[str, int | None]]:
+    """Every IPv4 address of this machine with its prefix length, from the OS's own tool."""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if sys.platform.startswith("win"):
+        commands = [["ipconfig"]]
+    else:
+        commands = [["ifconfig"], ["/sbin/ifconfig"], ["ip", "-4", "addr"]]
+    for cmd in commands:
+        try:
+            # The OS network tool, an argument list, no shell.
+            done = subprocess.run(  # noqa: S603
+                cmd,
+                capture_output=True,
+                timeout=5,
+                creationflags=flags,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        text = done.stdout.decode("utf-8", "replace") if done.stdout else ""
+        if text:
+            return parse_interfaces(text)
+    return []
+
+
+def _in(ip: str, net: str, bits: int) -> bool:
+    try:
+        return (_dotted_to_int(ip) >> (32 - bits)) == (_dotted_to_int(net) >> (32 - bits))
+    except ValueError:
+        return False
+
+
+def is_vpnish(ip: str) -> bool:
+    """Tailscale and other carrier-grade-NAT ranges (100.64.0.0/10), and benchmark nets."""
+    return _in(ip, "100.64.0.0", 10) or _in(ip, "198.18.0.0", 15)
+
+
+def is_private(ip: str) -> bool:
+    return _in(ip, "192.168.0.0", 16) or _in(ip, "10.0.0.0", 8) or _in(ip, "172.16.0.0", 12)
+
+
+def _never_scanned(ip: str) -> bool:
+    return (
+        ip.startswith(("127.", "169.254.", "0."))
+        or _in(ip, "224.0.0.0", 3)  # multicast and reserved
+    )
+
+
+def local_subnet_prefixes() -> list[str]:
+    """The /24 prefixes (e.g. '192.168.1.') worth sweeping for a HAP, best first.
+
+    Covers multi-homed machines. Never loopback or link-local; never an address
+    with a /32 or /31 mask (a VPN tunnel: there is nobody next to it); and the
+    VPN-ish 100.64/10 range only when there is nothing else to try. Private
+    networks come before the rest, the one the OS routes through first of all.
+    """
+    masks: dict[str, int | None] = {}
     primary = primary_lan_ip()
     if primary:
-        candidates.append(primary)
+        masks[primary] = None
+    for ip, bits in os_interfaces():
+        if masks.get(ip) is None:
+            masks[ip] = bits
     with contextlib.suppress(OSError):
-        candidates += socket.gethostbyname_ex(socket.gethostname())[2]
+        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+            masks.setdefault(ip, None)
+    usable = [
+        ip
+        for ip, bits in masks.items()
+        if not _never_scanned(ip) and not (bits is not None and bits >= 31)
+    ]
+    real = [ip for ip in usable if not is_vpnish(ip)]
+    chosen = real or usable
+    ordered = sorted(chosen, key=lambda ip: (ip != primary, not is_private(ip), chosen.index(ip)))
     prefixes: list[str] = []
-    for ip in candidates:
-        if ip.startswith(("127.", "169.254.")):
-            continue
+    for ip in ordered:
         prefix = ip.rsplit(".", 1)[0] + "."
         if prefix not in prefixes:
             prefixes.append(prefix)
     return prefixes
 
 
-def scan_subnets(
-    prefixes: list[str], port: int = API_PORT, timeout: float = SCAN_PROBE_TIMEOUT_SEC
+def probe_hosts(
+    hosts: list[str],
+    port: int = API_PORT,
+    timeout: float = SCAN_PROBE_TIMEOUT_SEC,
+    on_progress: Progress | None = None,
 ) -> list[str]:
-    """Every host in the given /24s with `port` open, probed concurrently.
+    """The hosts among `hosts` with `port` open, probed concurrently, in input order.
 
     High concurrency on purpose: most probes hit dead virtual/VPN subnets and
     block for the full timeout, so width matters more than per-probe speed.
+    `on_progress(done, total)` is called from worker threads as probes finish.
     """
-    hosts = [p + str(i) for p in prefixes for i in range(1, 255)]
     if not hosts:
         return []
+    done = [0]
+    lock = threading.Lock()
+    step = max(1, len(hosts) // 50)
+
+    def probe(host: str) -> bool:
+        is_open = tcp_port_open(host, port, timeout)
+        if on_progress is not None:
+            with lock:
+                done[0] += 1
+                n = done[0]
+            if n % step == 0 or n == len(hosts):
+                on_progress(n, len(hosts))
+        return is_open
+
     with ThreadPoolExecutor(max_workers=min(SCAN_MAX_WORKERS, len(hosts))) as ex:
-        answers = list(ex.map(lambda h: tcp_port_open(h, port, timeout), hosts))
+        answers = list(ex.map(probe, hosts))
     return [h for h, is_open in zip(hosts, answers, strict=True) if is_open]
+
+
+def scan_subnets(
+    prefixes: list[str],
+    port: int = API_PORT,
+    timeout: float = SCAN_PROBE_TIMEOUT_SEC,
+    on_progress: Progress | None = None,
+) -> list[str]:
+    """Every host in the given /24s with `port` open."""
+    hosts = [p + str(i) for p in prefixes for i in range(1, 255)]
+    return probe_hosts(hosts, port, timeout, on_progress)
 
 
 def arp_mac(ip: str) -> str:
@@ -213,42 +367,138 @@ class FoundHap:
 
 @dataclass
 class LanScan:
-    """What `find_hap` saw: the subnets it swept, the hosts that answered, the HAP if any."""
+    """What `find_hap` saw: the subnets it swept, the hosts that answered, the HAP if any.
+
+    `via` says how the HAP was found: "last" (the address it had last time),
+    "scan" (the sweep), or "" when it was not.
+    """
 
     prefixes: list[str] = field(default_factory=list)
     candidates: list[str] = field(default_factory=list)
     found: FoundHap | None = None
+    via: str = ""
+    rounds: int = 0
+    #: macOS refused every local connection: "Local Network" is off for this app.
+    blocked: bool = False
 
 
-def identify(ip: str, port: int = API_PORT) -> FoundHap | None:
-    """Ask a host who it is; a HAP answers getSystemInformation with its model."""
-    try:
-        info = HAP(ip, port=port, timeout=5).system_info()
-    except (HAPError, AttributeError, TypeError, ValueError):
-        # Not a HAP, or something on that port answering with a shape the
-        # client cannot read. Either way: keep scanning.
+def identify(
+    ip: str,
+    port: int = API_PORT,
+    timeout: float = IDENTIFY_TIMEOUT_SEC,
+    attempts: int = 1,
+) -> FoundHap | None:
+    """Ask a host who it is; a HAP answers getSystemInformation with its model.
+
+    `attempts` > 1 asks again after a transport error (a busy player answering
+    late), never after a clear "not a HAP".
+    """
+    for attempt in range(max(1, attempts)):
+        try:
+            info = HAP(ip, port=port, timeout=timeout).system_info()
+        except HAPTransportError:
+            if attempt + 1 < attempts:
+                time.sleep(0.3)
+                continue
+            return None
+        except (HAPError, AttributeError, TypeError, ValueError):
+            # Not a HAP, or something on that port answering with a shape the
+            # client cannot read. Either way: keep scanning.
+            return None
+        if "HAP" not in (info.model or "").upper():
+            return None
+        return FoundHap(ip, info.model, normalize_mac(info.mac) or arp_mac(ip))
+    return None  # pragma: no cover - the loop always returns
+
+
+def local_network_blocked(prefix: str, port: int = API_PORT, platform: str | None = None) -> bool:
+    """True when macOS's Local Network privacy setting is blocking this program.
+
+    A blocked program gets "no route to host" (EHOSTUNREACH) at once for every
+    address on its own network, where a real missing host takes a while to
+    fail. Two neighbours failing that way, instantly, is the tell.
+    """
+    if (platform or sys.platform) != "darwin" or not prefix:
+        return False
+    instant = 0
+    for last in ("2", "3", "4"):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(1.0)
+        started = time.monotonic()
+        try:
+            err = sock.connect_ex((prefix + last, port))
+        except OSError as e:
+            err = e.errno or 0
+        finally:
+            sock.close()
+        if err == errno.EHOSTUNREACH and time.monotonic() - started < 0.1:
+            instant += 1
+    return instant >= 2
+
+
+def check_address(
+    ip: str, port: int = API_PORT, timeout: float = SCAN_PROBE_TIMEOUT_SEC
+) -> FoundHap | None:
+    """Is there a HAP at this one address? A port probe (twice), then identify (twice)."""
+    ip = (ip or "").strip()
+    if not ip:
         return None
-    if "HAP" not in (info.model or "").upper():
+    if not (tcp_port_open(ip, port, timeout) or tcp_port_open(ip, port, timeout * 2)):
         return None
-    return FoundHap(ip, info.model, normalize_mac(info.mac) or arp_mac(ip))
+    return identify(ip, port, attempts=IDENTIFY_ATTEMPTS)
 
 
 def find_hap(
     port: int = API_PORT,
     on_candidates: Callable[[list[str]], None] | None = None,
     prefixes: list[str] | None = None,
+    *,
+    last_known: str = "",
+    timeout: float = SCAN_PROBE_TIMEOUT_SEC,
+    retries: int = SCAN_RETRY_ROUNDS,
+    on_progress: Progress | None = None,
 ) -> LanScan:
-    """Sweep the LAN for a HAP. Stops at the first host that confirms it is one."""
-    scan = LanScan(prefixes=local_subnet_prefixes() if prefixes is None else list(prefixes))
+    """Find a HAP: the last known address first, then a sweep of the LAN.
+
+    The sweep stops at the first host that confirms it is a HAP. When the first
+    round finds none, the hosts that stayed silent are probed again (`retries`
+    rounds): a player busy streaming may miss one probe, rarely two.
+    """
+    scan = LanScan()
+    if last_known:
+        scan.found = check_address(last_known, port, timeout)
+        if scan.found:
+            scan.via = "last"
+            return scan
+    scan.prefixes = local_subnet_prefixes() if prefixes is None else list(prefixes)
+    if last_known and "." in last_known:
+        own = last_known.rsplit(".", 1)[0] + "."
+        if own in scan.prefixes:  # the player's old subnet first
+            scan.prefixes.remove(own)
+            scan.prefixes.insert(0, own)
     if not scan.prefixes:
         return scan
-    scan.candidates = scan_subnets(scan.prefixes, port)
-    if on_candidates and scan.candidates:
-        on_candidates(scan.candidates)
-    for ip in scan.candidates:
-        scan.found = identify(ip, port)
-        if scan.found:
+    remaining = [p + str(i) for p in scan.prefixes for i in range(1, 255)]
+    asked: set[str] = {last_known} if last_known else set()
+    for _round in range(1 + max(0, retries)):
+        scan.rounds += 1
+        fresh = probe_hosts(remaining, port, timeout, on_progress)
+        scan.candidates += fresh
+        if on_candidates and fresh:
+            on_candidates(fresh)
+        for ip in fresh:
+            if ip in asked:
+                continue
+            asked.add(ip)
+            scan.found = identify(ip, port, attempts=IDENTIFY_ATTEMPTS)
+            if scan.found:
+                scan.via = "scan"
+                return scan
+        answered = set(fresh)
+        remaining = [h for h in remaining if h not in answered]
+        if not remaining:
             break
+    scan.blocked = local_network_blocked(scan.prefixes[0], port)
     return scan
 
 

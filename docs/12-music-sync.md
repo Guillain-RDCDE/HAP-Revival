@@ -21,6 +21,8 @@ things a generic sync tool (FreeFileSync, rsync, drag-and-drop) can't.
 - **Auto-skips formats the HAP can't play**, and warns about PCM over 192 kHz.
 - **Incremental:** copies only new/changed files. The HAP re-indexes them on its own within seconds.
 - **Fast on huge libraries** thanks to a remote-index cache (below).
+- **Finds the album covers that are missing** and adds them inside the files, where you choose:
+  on the HAP only, in your files, or both. See [Album covers](#album-covers-musicbrainz) below.
 - **Never deletes** anything on the HAP. Add/update only.
 
 > A few small tools, easy to mix up — here's the split:
@@ -109,6 +111,8 @@ Useful flags/commands:
 | `sync --allow-mass-delete` | let a mirror delete more than half of a copy |
 | `sync --dry-run` | same as `plan` |
 | `sync --all` | also copy files normally flagged unsupported |
+| `covers` | which albums lack a cover, and add them (asks where; [below](#album-covers-musicbrainz)) |
+| `covers --apply player --yes` | the same without questions: `player`, `files` or `both` |
 | `sync --refresh` / `plan --refresh` | ignore the cache and re-scan the HAP first |
 | `refresh` | rebuild the cache (full re-scan) |
 | `list HAP_Internal` | list what's on a share |
@@ -136,6 +140,77 @@ config:
 
 Measured on a real unit: a full `refresh` took ~8 minutes (67,106 files); after that, `plan` ran in
 **0.6 s** and a `sync` in ~8 s (almost all of it the actual upload).
+
+## Album covers (MusicBrainz)
+
+Sony switches Gracenote off for these players on **28 February 2027**, and with it the player's own
+way of fetching album covers. The player shows only **artwork stored inside the music files**: a
+`cover.jpg` next to the tracks is ignored (albums with one still show as coverless, measured on a
+real unit; see [`04-smb.md`](04-smb.md#cover-art)).
+
+If you prepare your files with care, most of your albums already carry their cover. So HAP Sync
+starts by checking:
+
+> 812 albums already have a cover. 4 don't: these, these and these. Where should their covers go?
+
+In HAP Sync, that is the **Covers** tab: click **Check covers**, read the sentence, look at the list
+(sortable by any column), untick what you don't want, choose where, click **Apply**. From the
+command line:
+
+```bash
+python tools/hap_sync.py covers                          # check, list, then ask where
+python tools/hap_sync.py covers --apply files --yes      # no questions
+```
+
+**What the check does.** It reads the first tracks of every album folder (yours, or the HAP's over
+the share when the album is only there) and counts the ones whose files already hold a picture. For
+each album without one, it reads the artist and the album from the tags (album artist first), or from
+the folder names (`Artist/Album (1994)/`, a `CD1` folder skipped), and looks it up on
+[MusicBrainz](https://musicbrainz.org). It writes nothing.
+
+- **Found**: the artist and the title both match once case, accents and punctuation are set aside
+  (`(2011 Remaster)` and `[Deluxe Edition]` are ignored too; `(Live)` and `(Taylor's Version)` are
+  not). Ticked.
+- **Not sure**: a near miss, or two albums of the same name (a self-titled band with two self-titled
+  records). The closest candidate is shown, **unticked**: tick it if it is right
+  (`--include-uncertain` on the command line).
+- **Not found**, **no artist or album name**, **format not supported**: listed, nothing to apply.
+
+The cover is the [Cover Art Archive](https://coverartarchive.org)'s front image at 500 pixels,
+already a JPEG. There is no image library in this project, so it is not resized; 500 px suits the
+player.
+
+**Where the covers go**: you choose, once, for the albums you ticked.
+
+| Choice | What happens |
+|---|---|
+| **On the HAP only** (`player`) | Your files stay exactly as they are. The HAP's copies get the cover now, one file at a time (uploaded under a temporary name, then swapped in). HAP Sync remembers it, so the next sync does not copy your coverless file back over it, until you change that file yourself. |
+| **In my files** (`files`) | Your files get the cover. Each one is first copied to `.hap_sync_cache/cover-backups/<date>/`. Then run a normal sync to send them to the HAP. |
+| **Both** (`both`) | Your files (backed up first), and the HAP's copies right now. |
+
+An album that is only on the HAP has no file of yours: **In my files** skips it and says so.
+HAP Sync remembers your last choice (`"covers_apply"` in `hap_sync.json`).
+
+**What happens to a file.** The cover goes into the tags: a front-cover `PICTURE` block in FLAC, an
+ID3v2 `APIC` frame in MP3 and DSF, a `covr` item in M4A/ALAC. The sound is never touched. The new file
+is written beside the original, its audio is compared with the original's (FLAC: the STREAMINFO with
+its MD5 and every byte of the frames; MP3 and DSF: every byte after or around the tag; M4A: the
+`mdat` contents and where each chunk points inside them), its tags are read back, and only then does
+it replace the original. If anything differs, nothing is replaced. WAV, AIFF, WMA, ATRAC and DFF are
+listed as not supported and never touched; so are the rare variants that cannot be rewritten with
+certainty (an ID3 tag with unsynchronisation or a CRC, a fragmented MP4).
+
+Good manners, as MusicBrainz asks: at most **one request per second**, a User-Agent naming the
+project (no personal address), a timeout on every request. When MusicBrainz says "slow down" (503),
+HAP Sync waits 2, 5, then 10 seconds (or as long as the server asks) before skipping that album for
+this run. With no internet, the check says so once and lists what it already knows. Answers are kept
+in `.hap_sync_cache/covers.json` (the images in `.hap_sync_cache/covers/`), so a second check asks
+nothing again; an album that found nothing is asked again after 30 days.
+
+How long it takes: reading the tags of thousands of albums on your disk takes seconds. Albums only on
+the HAP are read over the network, a few seconds each the first time, then remembered. Looking up
+takes about two seconds per album without a cover. Applying to the HAP sends each file of the album
+again, at the speed of a sync. **Stop** interrupts cleanly between albums.
 
 ## What counts as "junk" or "unsupported"
 

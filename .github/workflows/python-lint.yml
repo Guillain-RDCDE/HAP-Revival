@@ -84,7 +84,7 @@ jobs:
 
   tests-windows:
     name: pytest (Windows)
-    # HapSync.exe ships for Windows: the suite runs where the users are,
+    # HAPManager.exe ships for Windows: the suite runs where the users are,
     # GUI tests included (a Windows runner has a desktop).
     runs-on: windows-latest
     timeout-minutes: 20
@@ -101,9 +101,11 @@ jobs:
         run: python -m pytest tests/
 
   build-exes:
-    name: build HapSync.exe and HapList.exe
-    # The release builds both from tools/build_gui.ps1; building them on every
-    # push means a broken build shows up here, not on release day.
+    name: build HAPManager.exe
+    # The release builds it from tools/build_gui.ps1; building it on every push
+    # means a broken build shows up here, not on release day. The script also
+    # starts the exe once with --selftest, which fails the build when the
+    # bundle is missing a part (translations, web remote files, Tk, pysmb).
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -116,14 +118,12 @@ jobs:
       - name: Build
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tools/build_gui.ps1
-      - name: Both exes are there and not empty shells
+      - name: The exe is there and not an empty shell
         shell: pwsh
         run: |
-          foreach ($name in "HapSync.exe", "HapList.exe") {
-            $size = (Get-Item "dist\$name").Length
-            Write-Host "${name}: $size bytes"
-            if ($size -lt 5MB) { throw "$name is suspiciously small ($size bytes)" }
-          }
+          $size = (Get-Item "dist\HAPManager.exe").Length
+          Write-Host "HAPManager.exe: $size bytes"
+          if ($size -lt 5MB) { throw "HAPManager.exe is suspiciously small ($size bytes)" }
 
   gui-tests:
     name: pytest (tkinter GUI under Xvfb)

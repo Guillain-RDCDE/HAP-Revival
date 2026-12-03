@@ -7,6 +7,18 @@ Everything on this page is **read-only** and takes one paste each. You need no P
 and no idea how any of it works. Copy, run, send us the output — messy is fine, errors are fine, an
 error is often the most useful thing you can send.
 
+**Already using HAP Manager** (the one program, formerly HAP Sync and HAP List)? It has a
+read-only check built in. In a terminal, in its folder:
+
+```text
+.\HAPManager.exe --selftest
+```
+
+On a Mac: `"/Applications/HAP Manager.app/Contents/MacOS/HAP Manager" --selftest` (or wherever you
+put the app). It finds your player without changing anything and writes what it saw to
+`hap-manager-selftest.txt` — next to `HAPManager.exe` on Windows, in
+`~/Library/Application Support/HAP Manager` on a Mac. Send us that file.
+
 If you only do one thing, do [§1](#1-tell-us-what-your-player-is). If you have a **HAP-S1**, do
 [§4](#4-hap-s1-owners-only) — we do not own one, and everything we know about it is second-hand.
 
