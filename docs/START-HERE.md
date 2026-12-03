@@ -18,8 +18,8 @@ Every section ends with a link to the deep stuff — follow it **only if you wan
 | What | Where it runs | Get it |
 |---|---|---|
 | **HAP Manager** — copies your music onto the HAP, adds the missing album covers, rebuilds your Spotify lists, repairs the library, starts the phone remote | Windows and Mac | [Windows](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAPManager.exe) · [Mac](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAP-Manager-macOS.zip) |
-| **HAP Revival for iPhone** — the remote in your pocket: now playing, your whole library, playlists, covers | iPhone | [App Store](https://apps.apple.com/app/id6841986729) · *in review, coming soon* |
-| **HAP Revival for Android** — the same remote | Android phones | [Google Play](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) · *in review, coming soon* |
+| **HAP Revival for iPhone** — the remote in your pocket: now playing, your whole library, playlists, covers | iPhone | [App Store](https://apps.apple.com/app/id6841986729) |
+| **HAP Revival for Android** — the same remote | Android phones | [Google Play](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) |
 
 That is all most people need. HAP Manager updates itself; if you used HAP Sync or HAP List, it
 has already replaced them. Everything else in this repository is for tinkerers.
@@ -87,9 +87,8 @@ Four things, all safe, no soldering, no risk to your device:
   or [Mac](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAP-Manager-macOS.zip).
 - **📱 Control app** — the HAP Revival app for
   [iPhone](https://apps.apple.com/app/id6841986729) and
-  [Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) (both in review,
-  coming soon). Until then, or on any other device, the web remote does the same from a browser,
-  and on an **iPhone or iPad you can add it to the home screen** so it opens full-screen.
+  [Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival). On any other
+  device, the web remote does the same from a browser, and on an **iPhone or iPad you can add it to the home screen** so it opens full-screen.
   [How to install it.](13-control-app.md)
 - **📻 Internet radio** — Sony removed it from the app and from the front-panel menus,
   but never from the machine. The remote above plays any station again.

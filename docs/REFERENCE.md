@@ -10,8 +10,7 @@
 > **Three things to install, and most people need nothing else:**
 > [**HAP Manager**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) for Windows and macOS,
 > and the HAP Revival app for [iPhone](https://apps.apple.com/app/id6841986729) or
-> [Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) (both in review,
-> coming soon). The rest of this page is for the curious and the tinkerers.
+> [Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival). The rest of this page is for the curious and the tinkerers.
 
 Six things your player can do again, over your own network, with nothing sent anywhere.
 **Nothing here can damage the device**: reads are pure, playback is bounded, and standby asks first.
@@ -42,8 +41,7 @@ cleanly.
 ### 2. Control it from your phone
 
 **The app.** HAP Revival for [iPhone](https://apps.apple.com/app/id6841986729) and for
-[Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) (both in review,
-coming soon) talks to the player directly: now playing, the whole library from the player's own
+[Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) talks to the player directly: now playing, the whole library from the player's own
 database, whole albums and playlists as the queue, covers. Sources: [`apps/ios`](../apps/ios/README.md)
 and [`apps/android`](../apps/android/README.md).
 
@@ -327,8 +325,7 @@ looks for the player, macOS asks whether it may use the local network: answer *A
 cannot be found (System Settings → Privacy & Security → Local Network turns it on later).
 
 **iPhone and Android.** HAP Revival on the [App Store](https://apps.apple.com/app/id6841986729) and
-on [Google Play](https://play.google.com/store/apps/details?id=us.poulpe.haprevival), both in review,
-coming soon. To build them yourself: [`apps/ios`](../apps/ios/README.md),
+on [Google Play](https://play.google.com/store/apps/details?id=us.poulpe.haprevival). To build them yourself: [`apps/ios`](../apps/ios/README.md),
 [`apps/android`](../apps/android/README.md).
 
 **Everything else.** Python 3.10 or newer:

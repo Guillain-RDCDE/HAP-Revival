@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [hap-sync-v1.1.0] — 2026-12-03
+
+HAP Manager 1.1.0: the web remote it starts is now the phone apps in a browser, the covers can be
+chosen as pictures, and artists get their faces.
+
 ### Added (2026-12-03, artist photos)
 
 - **Artist photos in the web remote**: a round portrait for each artist (lists, search, the

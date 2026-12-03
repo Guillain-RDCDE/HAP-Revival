@@ -20,7 +20,7 @@ put the app). It finds your player without changing anything and writes what it 
 `~/Library/Application Support/HAP Manager` on a Mac. Send us that file.
 
 Using the HAP Revival app on your phone ([iPhone](https://apps.apple.com/app/id6841986729),
-[Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival), both in review)?
+[Android](https://play.google.com/store/apps/details?id=us.poulpe.haprevival))?
 Tell us the app's version (shown with its update check), your player's model, and what you tapped. The pastes
 below say the rest.
 

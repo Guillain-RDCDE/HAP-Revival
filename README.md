@@ -27,7 +27,7 @@ The hardware still sings. This is the rest of the story.
 | [HAP Manager](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) | [HAP Revival for iPhone](apps/ios/README.md) | [HAP Revival for Android](apps/android/README.md) |
 |:---:|:---:|:---:|
 | The program for Windows and macOS. Copies your music, adds the missing album covers, rebuilds your Spotify lists, repairs the library, and starts the phone remote. It updates itself. | The remote in your pocket: now playing, your whole library, whole albums, playlists, covers. | The same remote for Android phones. |
-| [**Windows**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAPManager.exe) · [**macOS**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAP-Manager-macOS.zip) | [**App Store**](https://apps.apple.com/app/id6841986729) · *in review, coming soon* | [**Google Play**](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) · *in review, coming soon* |
+| [**Windows**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAPManager.exe) · [**macOS**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAP-Manager-macOS.zip) | [**App Store**](https://apps.apple.com/app/id6841986729) | [**Google Play**](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) |
 
 HAP Manager replaces HAP Sync and HAP List: copies already installed become HAP Manager by themselves.
 
