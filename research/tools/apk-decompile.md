@@ -93,7 +93,7 @@ This will surface every API call site. From each one you can read backward to fi
 
 ## Step 5 — Produce the catalog update
 
-For each new method you discover, add a row to [`research/api-method-catalog.md`](../research/api-method-catalog.md) with:
+For each new method you discover, add a row to [`research/api-method-catalog.md`](../api-method-catalog.md) with:
 
 - Service
 - Method name
@@ -101,7 +101,7 @@ For each new method you discover, add a row to [`research/api-method-catalog.md`
 - Params shape (Java DTO → JSON)
 - Status: `❓` (untested live)
 
-Then test against a real device (run `python tools/api-fuzzer.py --method <name>`) and update the status.
+Then test against a real device (run `python research/tools/api-fuzzer.py --method <name>`) and update the status.
 
 ## Legal & ethics
 
@@ -129,6 +129,6 @@ Sony sometimes ships APKs with obfuscation or anti-tampering. If `apktool d` err
 
 ## After analysis
 
-Once you have a catalog of methods from the APK, run `tools/api-fuzzer.py --method <name>` to validate each against a live device. The fuzzer is set up to record what works and what doesn't.
+Once you have a catalog of methods from the APK, run `research/tools/api-fuzzer.py --method <name>` to validate each against a live device. The fuzzer is set up to record what works and what doesn't.
 
-Then open a PR titled `[research] Update API method catalog from HDDAudioRemote 4.3.1 APK analysis`. Tag @Guillain-RDCDE for review, and update [`research/api-method-catalog.md`](../research/api-method-catalog.md) with anything new.
+Then open a PR titled `[research] Update API method catalog from HDDAudioRemote 4.3.1 APK analysis`. Tag @Guillain-RDCDE for review, and update [`research/api-method-catalog.md`](../api-method-catalog.md) with anything new.

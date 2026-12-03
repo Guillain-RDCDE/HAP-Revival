@@ -43,7 +43,7 @@ $env:JAVA_HOME = [System.Environment]::GetEnvironmentVariable("JAVA_HOME","Machi
 & "C:\Users\loutr\Tools\jadx\bin\jadx.bat" -d <output_dir> <apk>
 ```
 
-The recipe in [`tools/apk-decompile.md`](../../tools/apk-decompile.md) can be simplified — **apktool is not needed**. jadx 1.5.5 already extracts assets/manifest cleanly as part of its run, and the manifest decoder built into jadx outputs the same human-readable XML apktool would.
+The recipe in [`research/tools/apk-decompile.md`](../tools/apk-decompile.md) can be simplified — **apktool is not needed**. jadx 1.5.5 already extracts assets/manifest cleanly as part of its run, and the manifest decoder built into jadx outputs the same human-readable XML apktool would.
 
 ## 3. Key constants (the network surface)
 

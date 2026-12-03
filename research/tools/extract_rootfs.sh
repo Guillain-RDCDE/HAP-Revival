@@ -10,8 +10,8 @@
 # jefferson reads the JFFS2 structure directly.
 #
 # Usage:
-#   tools/extract_rootfs.sh mtd2.img [out_dir]
-#   tools/extract_rootfs.sh nand_full.img out/        # full-NAND dump also works
+#   research/tools/extract_rootfs.sh mtd2.img [out_dir]
+#   research/tools/extract_rootfs.sh nand_full.img out/        # full-NAND dump also works
 #
 # It will:
 #   1. ensure `jefferson` is installed (pip --user; offers to install if missing)

@@ -235,7 +235,7 @@ The test double encoded the author's assumption instead of the real contract, an
 1. A test double must mirror the **actual** contract of the thing it replaces. If you are not sure
    what that contract is, go and read it — do not infer it from the code you are writing.
 2. **Client changes get a live check before they ship.** Run
-   [`tools/smoke_live.py`](../tools/smoke_live.py) against a real player. It asserts that values
+   [`research/tools/smoke_live.py`](../research/tools/smoke_live.py) against a real player. It asserts that values
    come back *populated*, not merely that nothing raised — which is the exact failure the unit tests
    missed.
 

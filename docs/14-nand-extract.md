@@ -15,7 +15,7 @@ not an improvisation.
 
 ```bash
 # on a Linux box or WSL2, after you've pulled mtd2.img off the HAP:
-tools/extract_rootfs.sh mtd2.img
+research/tools/extract_rootfs.sh mtd2.img
 # -> mtd2.img.extracted/  with a summary of the HAP artifacts found
 ```
 
@@ -72,10 +72,10 @@ backup before you ever write to the NAND. Reading is non-destructive.
 
 ```bash
 # one-time: the script auto-offers to pip-install jefferson (user-level, no root)
-tools/extract_rootfs.sh mtd2.img out/
+research/tools/extract_rootfs.sh mtd2.img out/
 ```
 
-What the script does ([`tools/extract_rootfs.sh`](../tools/extract_rootfs.sh)):
+What the script does ([`research/tools/extract_rootfs.sh`](../research/tools/extract_rootfs.sh)):
 
 1. ensures `jefferson` is on `PATH` (installs via `pip3 install --user` if absent;
    adds `--break-system-packages` automatically on Ubuntu 24.04+/PEP-668),

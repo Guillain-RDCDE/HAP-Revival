@@ -342,7 +342,7 @@ From [Sony BRAVIA spec](https://pro-bravia.sony.net/develop/integrate/rest-api/s
 
 To add a method to this catalog:
 
-1. Run `python tools/api-fuzzer.py --method <name>` with default versions sweep.
+1. Run `python research/tools/api-fuzzer.py --method <name>` with default versions sweep.
 2. If a version returns anything other than `Unsupported Version` or `No Such Method`, record the response.
 3. Test the method against multiple devices if possible (HAP-Z1ES + HAP-S1).
 4. Submit a PR updating this file. Include the raw JSON request and response in your commit message.
@@ -369,7 +369,7 @@ To add a method to this catalog:
 
 These methods *exist on the device* — the server didn't reject them as "No Such Method." We just don't know the right parameter shape. The right way to discover the params is:
 
-1. **Decompile the Android APK** ([`tools/apk-decompile.md`](../tools/apk-decompile.md)) — yields the exact param shape Sony's own client sends.
+1. **Decompile the Android APK** ([`research/tools/apk-decompile.md`](tools/apk-decompile.md)) — yields the exact param shape Sony's own client sends.
 2. **Wireshark the iOS app** while you tap each button — captures the live JSON-RPC requests.
 3. **Try shapes from cousin Sony devices** (BRAVIA spec, python-songpal device.py) — many work as-is.
 

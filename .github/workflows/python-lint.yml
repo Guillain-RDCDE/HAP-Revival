@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "tools/**"
+      - "research/tools/**"
       - "tests/**"
       - "pyproject.toml"
       - ".github/workflows/python-lint.yml"
@@ -11,11 +12,12 @@ on:
     branches: [main]
     paths:
       - "tools/**"
+      - "research/tools/**"
       - "tests/**"
       - "pyproject.toml"
       - ".github/workflows/python-lint.yml"
   workflow_dispatch:
-  # "Release HAP Sync" runs this whole file first and builds nothing unless
+  # "Release HAP Manager" runs this whole file first and builds nothing unless
   # every job here passes.
   workflow_call:
 

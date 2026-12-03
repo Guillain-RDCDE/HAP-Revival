@@ -6,24 +6,24 @@ Make a one-off call from the command line. Useful for exploration and for
 copy-pasting from issues / PRs.
 
 Usage:
-    python tools/call.py --target IP --service SVC --method METHOD --version V --params 'JSON'
+    python research/tools/call.py --target IP --service SVC --method METHOD --version V --params 'JSON'
 
 Examples:
     # Now playing
-    python tools/call.py --target 192.168.1.28 --service avContent \\
+    python research/tools/call.py --target 192.168.1.28 --service avContent \\
         --method getPlayingContentInfo --version 1.2 --params '[]'
 
     # System information
-    python tools/call.py --target 192.168.1.28 --service system \\
+    python research/tools/call.py --target 192.168.1.28 --service system \\
         --method getSystemInformation --version 1.4 --params '[]'
 
     # Play an HDD track by id (use getContentList on netService for browsing; HDD browse
     # is via the DB, see docs/09-disk-layout.md)
-    python tools/call.py --target 192.168.1.28 --service avContent \\
+    python research/tools/call.py --target 192.168.1.28 --service avContent \\
         --method createPlayingListAndQuickPlay --version 1.0 --params '[{"uri":"audio:track?id=1"}]'
 
     # Pause/resume (this method is a TOGGLE, params are [{}])
-    python tools/call.py --target 192.168.1.28 --service avContent \\
+    python research/tools/call.py --target 192.168.1.28 --service avContent \\
         --method pausePlayingContent --version 1.1 --params '[{}]'
 
 Read-only by default in terms of what this tool DOES (it just POSTs whatever
@@ -37,12 +37,17 @@ import argparse
 import json
 import sys
 
+from pathlib import Path
+
+# This research script lives in research/tools/ and uses the engine in tools/.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
 import hap_update
 
 from hap_client import DEFAULT_TIMEOUT_SEC, RpcReply, rpc_post, rpc_url
 from hap_common import API_PORT, save_capture
 
-TOOL_NAME = "HAP-Revival/tools/call.py"
+TOOL_NAME = "HAP-Revival/research/tools/call.py"
 
 
 def build_parser() -> argparse.ArgumentParser:

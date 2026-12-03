@@ -15,9 +15,9 @@ still useful: it confirms the method *exists* on this service at this version.
 Read-only. Does not modify device state.
 
 Usage:
-    python tools/api-fuzzer.py --target 192.168.1.28
-    python tools/api-fuzzer.py --target 192.168.1.28 --service audio
-    python tools/api-fuzzer.py --target 192.168.1.28 --method getContentList
+    python research/tools/api-fuzzer.py --target 192.168.1.28
+    python research/tools/api-fuzzer.py --target 192.168.1.28 --service audio
+    python research/tools/api-fuzzer.py --target 192.168.1.28 --method getContentList
 """
 
 from __future__ import annotations
@@ -27,12 +27,17 @@ import json
 import sys
 import time
 
+from pathlib import Path
+
+# This research script lives in research/tools/ and uses the engine in tools/.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
 import hap_update
 
 from hap_client import DEFAULT_TIMEOUT_SEC, RpcReply, rpc_post
 from hap_common import API_PORT, safe_name, save_capture
 
-TOOL_NAME = "HAP-Revival/tools/api-fuzzer.py"
+TOOL_NAME = "HAP-Revival/research/tools/api-fuzzer.py"
 
 # 90 s, not 6. A cold contentdb request takes up to 57 s; the old 6 s ceiling
 # turned every one of them into a false negative and had this fuzzer reporting

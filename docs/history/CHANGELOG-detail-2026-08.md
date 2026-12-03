@@ -404,7 +404,7 @@ exactly what this player punishes — so the same failure mode is ours as much a
   browser requests, `Expect: 100-continue`, concurrent requests, non-uniform API versions, and
   success-shaped replies that mean nothing. Linked from CONTRIBUTING, the README index and the
   five-minute page.
-- **New tool: [`tools/smoke_live.py`](../../tools/smoke_live.py)** — exercises the client against a real
+- **New tool: [`tools/smoke_live.py`](../../research/tools/smoke_live.py) (now in `research/tools/`)** — exercises the client against a real
   player and asserts values come back **populated**, not merely that nothing raised. Read-only by
   default; `--include-writes` adds writes that are idempotent by construction. Never in CI.
   - **Verified it has teeth**: re-introducing the exact `_first_field` unwrapping bug that green

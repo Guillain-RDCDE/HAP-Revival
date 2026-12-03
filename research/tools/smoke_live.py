@@ -12,8 +12,8 @@ differently from what `HAP.call` really returns. See
 So this asserts on **content**, not on the absence of an exception. A check that
 merely calls a method and shrugs would have passed on the broken client too.
 
-    python tools/smoke_live.py 192.168.1.28
-    python tools/smoke_live.py 192.168.1.28 --json
+    python research/tools/smoke_live.py 192.168.1.28
+    python research/tools/smoke_live.py 192.168.1.28 --json
 
 Read-only by default. Nothing here changes what the player is doing, its
 settings, or its queue. `--include-writes` adds two writes that are idempotent
@@ -34,6 +34,11 @@ import time
 from dataclasses import dataclass, field
 from urllib.error import HTTPError
 from urllib.request import Request
+
+from pathlib import Path
+
+# This research script lives in research/tools/ and uses the engine in tools/.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import hap_update
 
