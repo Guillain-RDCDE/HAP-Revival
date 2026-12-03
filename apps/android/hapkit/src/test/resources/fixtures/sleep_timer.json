@@ -1,0 +1,1 @@
+{"result": [{"status": "off", "remainTimerSec": -1, "sleepTimerSec": -1, "candidateStatus": ["on", "off"], "candidateSec": [600, 1200, 1800, 2400, 3000, 3600, 5400, 7200]}], "id": 1}

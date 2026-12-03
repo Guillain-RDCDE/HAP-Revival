@@ -61,6 +61,7 @@ EVERY_TOOL = [
     "hap_fixit",
     "hap_intercept",
     "hap_library",
+    "hap_db",
     "hap_notify",
     "hap_screen",
     "hap_sync",

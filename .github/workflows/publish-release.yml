@@ -1,10 +1,9 @@
 name: Publish release
 
-# Turns the draft that "Release HAP Sync" left into a published release:
+# Turns the draft that "Release HAP Manager" left into a published release:
 # sets the title, replaces the notes with .github/release-notes/<tag>.md when
-# that file exists ({{SHA256}} and {{SHA256_LIST}} in it become the digests of
-# HapSync.exe and HapList.exe), and clears the
-# draft flag. From that moment the release is what every installed copy
+# that file exists ({{SHA256}} in it becomes the digest of HAPManager.exe,
+# which HapSync.exe shares), and clears the draft flag. From that moment the release is what every installed copy
 # compares itself against. Run it from the Actions tab with the tag.
 
 on:
@@ -15,7 +14,7 @@ on:
         required: true
         type: string
       title:
-        description: "Release title (default: HAP Sync vX.Y.Z)"
+        description: "Release title (default: HAP Manager vX.Y.Z)"
         required: false
         type: string
 
@@ -50,15 +49,13 @@ jobs:
             exit 1
           fi
           version="${TAG#hap-sync-v}"
-          title="${TITLE:-HAP Sync v$version}"
+          title="${TITLE:-HAP Manager v$version}"
           sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" \
-                  --jq '.assets[] | select(.name == "HapSync.exe") | .digest' | sed 's/^sha256://')
-          echo "release $id, tag $TAG, title '$title', HapSync.exe sha256 ${sha:-<none>}"
-          sha_list=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" \
-                  --jq '.assets[] | select(.name == "HapList.exe") | .digest' | sed 's/^sha256://')
+                  --jq '.assets[] | select(.name == "HAPManager.exe") | .digest' | sed 's/^sha256://')
+          echo "release $id, tag $TAG, title '$title', HAPManager.exe sha256 ${sha:-<none>}"
           notes=".github/release-notes/$TAG.md"
           if [ -f "$notes" ]; then
-            body=$(sed -e "s/{{SHA256}}/${sha:-unknown}/g" -e "s/{{SHA256_LIST}}/${sha_list:-unknown}/g" "$notes")
+            body=$(sed -e "s/{{SHA256}}/${sha:-unknown}/g" "$notes")
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" \
               -f name="$title" -f body="$body" -F draft=false -F prerelease=false > /dev/null
           else

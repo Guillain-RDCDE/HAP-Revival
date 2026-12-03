@@ -64,10 +64,10 @@ Every tool that probed this API capped out at six seconds:
 
 | Tool | Timeout |
 |---|---|
-| [`tools/api-fuzzer.py`](../../tools/api-fuzzer.py) | 6 s |
+| [`research/tools/api-fuzzer.py`](../tools/api-fuzzer.py) | 6 s |
 | [`tools/hap_client.py`](../../tools/hap_client.py) | 6 s |
 | [`tools/discover.py`](../../tools/discover.py) | 6 s |
-| [`tools/call.py`](../../tools/call.py) | 8 s |
+| [`research/tools/call.py`](../tools/call.py) | 8 s |
 
 A cold `contentdb` leaf takes 5–57 s. Those requests could not succeed. They failed the
 same way every time — no status, no body — which reads exactly like a route whose handler

@@ -1,0 +1,111 @@
+# XcodeGen spec for the HAP Revival iPhone app.
+# The generated HAPRevival.xcodeproj is checked in, so XcodeGen is only needed
+# to regenerate it after changing this file:  cd apps/ios && xcodegen
+name: HAPRevival
+options:
+  bundleIdPrefix: us.poulpe
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The maintainer's paid team. Building it yourself? Put your own team here (see README.md).
+    DEVELOPMENT_TEAM: 983MSKT326
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+packages:
+  HAPKit:
+    path: HAPKit
+targets:
+  HAPRevival:
+    type: application
+    platform: iOS
+    sources:
+      - path: HAPRevival
+        excludes:
+          - "**/.DS_Store"
+          - "Resources/DemoLibrary"
+          - "Resources/DemoLibrary/**"
+      # The demo player's invented library, kept as one folder in the app (Tools/make_demo_library.py).
+      - path: HAPRevival/Resources/DemoLibrary
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: HAPKit
+        product: HAPKit
+    info:
+      path: HAPRevival/Info.plist
+      properties:
+        CFBundleDisplayName: HAP Revival
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, fr, de, es, it, ja]
+        LSApplicationCategoryType: public.app-category.music
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio, processing]
+        BGTaskSchedulerPermittedIdentifiers: [us.poulpe.haprevival.covers]
+        NSLocalNetworkUsageDescription: HAP Revival talks to your Sony HAP player on your home network to show what is playing, browse your music and control playback.
+        NSBonjourServices:
+          - _spotify-connect._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: us.poulpe.haprevival
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The icon colours offered in Settings › Display › App icon.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Cream AppIcon-Petrol AppIcon-Night AppIcon-Walnut AppIcon-Forest AppIcon-Midnight AppIcon-Burgundy AppIcon-Graphite AppIcon-Champagne AppIcon-Vintage"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        # Runs on an Apple-silicon Mac as "Designed for iPhone" (not Mac Catalyst).
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+  HAPRevivalTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [HAPRevivalTests]
+    dependencies:
+      - target: HAPRevival
+      - package: HAPKit
+        product: HAPKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: us.poulpe.haprevival.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/HAPRevival.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HAPRevival
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  HAPRevival:
+    build:
+      targets:
+        HAPRevival: all
+        HAPRevivalTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - HAPRevivalTests
+    archive:
+      config: Release

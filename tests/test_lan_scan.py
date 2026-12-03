@@ -15,8 +15,16 @@ import mock_hap
 # ---------- subnet discovery ----------
 
 
+@pytest.fixture(autouse=True)
+def _no_privacy_probe(monkeypatch, request):
+    """The macOS Local Network check opens real sockets: off, except where tested."""
+    if "privacy" not in request.node.name:
+        monkeypatch.setattr(discover, "local_network_blocked", lambda *a, **k: False)
+
+
 def test_local_subnet_prefixes_skip_loopback_and_link_local(monkeypatch):
     monkeypatch.setattr(discover, "primary_lan_ip", lambda: "192.168.1.50")
+    monkeypatch.setattr(discover, "os_interfaces", lambda: [])
     monkeypatch.setattr(
         discover.socket,
         "gethostbyname_ex",
@@ -27,6 +35,7 @@ def test_local_subnet_prefixes_skip_loopback_and_link_local(monkeypatch):
 
 def test_local_subnet_prefixes_survive_resolver_failures(monkeypatch):
     monkeypatch.setattr(discover, "primary_lan_ip", lambda: None)
+    monkeypatch.setattr(discover, "os_interfaces", lambda: [])
 
     def boom(name):
         raise OSError("no resolver")
@@ -48,8 +57,11 @@ def test_scan_subnets_finds_the_open_port(monkeypatch):
         return host == "192.168.1.28"
 
     monkeypatch.setattr(discover, "tcp_port_open", fake_probe)
-    assert discover.scan_subnets(["192.168.1."]) == ["192.168.1.28"]
+    progress = []
+    found = discover.scan_subnets(["192.168.1."], on_progress=lambda d, t: progress.append((d, t)))
+    assert found == ["192.168.1.28"]
     assert len(probed) == 254
+    assert progress[-1] == (254, 254) and len(progress) > 10, "progress is reported as it goes"
     assert discover.scan_subnets([]) == []
 
 
@@ -113,20 +125,31 @@ def test_arp_mac_parses_the_table(monkeypatch):
     assert discover.arp_mac("192.168.1.28") == ""
 
 
+def _fake_sweep(monkeypatch, open_hosts, rounds=None):
+    """probe_hosts answering for `open_hosts`; `rounds` lists the hosts asked each round."""
+
+    def fake(hosts, port, timeout, on_progress=None):
+        if rounds is not None:
+            rounds.append(list(hosts))
+        if on_progress:
+            on_progress(len(hosts), len(hosts))
+        return [h for h in hosts if h in open_hosts]
+
+    monkeypatch.setattr(discover, "probe_hosts", fake)
+
+
 def test_find_hap_stops_at_the_first_confirmed_player(monkeypatch):
-    monkeypatch.setattr(
-        discover, "scan_subnets", lambda prefixes, port: ["10.0.0.2", "10.0.0.3", "10.0.0.4"]
-    )
+    _fake_sweep(monkeypatch, {"10.0.0.2", "10.0.0.3", "10.0.0.4"})
     asked = []
 
-    def fake_identify(ip, port):
+    def fake_identify(ip, port, attempts=1):
         asked.append(ip)
         return discover.FoundHap(ip, "HAP-Z1ES", "") if ip == "10.0.0.3" else None
 
     monkeypatch.setattr(discover, "identify", fake_identify)
     seen = []
     scan = discover.find_hap(prefixes=["10.0.0."], on_candidates=seen.append)
-    assert scan.found.ip == "10.0.0.3"
+    assert scan.found.ip == "10.0.0.3" and scan.via == "scan" and scan.rounds == 1
     assert asked == ["10.0.0.2", "10.0.0.3"], "the fourth host is never asked"
     assert seen == [["10.0.0.2", "10.0.0.3", "10.0.0.4"]]
 
@@ -135,9 +158,253 @@ def test_find_hap_without_subnets_or_candidates(monkeypatch):
     monkeypatch.setattr(discover, "local_subnet_prefixes", lambda: [])
     scan = discover.find_hap()
     assert scan.prefixes == [] and scan.candidates == [] and scan.found is None
-    monkeypatch.setattr(discover, "scan_subnets", lambda prefixes, port: [])
+    _fake_sweep(monkeypatch, set())
     scan = discover.find_hap(prefixes=["10.0.0."])
-    assert scan.candidates == [] and scan.found is None
+    assert scan.candidates == [] and scan.found is None and scan.via == ""
+
+
+def test_find_hap_asks_the_last_known_address_first(monkeypatch):
+    rounds = []
+    _fake_sweep(monkeypatch, set(), rounds)
+    monkeypatch.setattr(
+        discover, "check_address", lambda ip, port, timeout: discover.FoundHap(ip, "HAP-S1", "")
+    )
+    scan = discover.find_hap(prefixes=["10.0.0."], last_known="192.168.1.28")
+    assert scan.found.ip == "192.168.1.28" and scan.via == "last"
+    assert rounds == [], "no sweep when the last address still answers"
+
+
+def test_find_hap_sweeps_the_old_subnet_first_when_the_last_address_moved(monkeypatch):
+    rounds = []
+    _fake_sweep(monkeypatch, {"192.168.1.40"}, rounds)
+    monkeypatch.setattr(discover, "check_address", lambda ip, port, timeout: None)
+    monkeypatch.setattr(
+        discover,
+        "identify",
+        lambda ip, port, attempts=1: discover.FoundHap(ip, "HAP-Z1ES", ""),
+    )
+    scan = discover.find_hap(prefixes=["10.0.0.", "192.168.1."], last_known="192.168.1.28")
+    assert scan.prefixes == ["192.168.1.", "10.0.0."]
+    assert rounds[0][0] == "192.168.1.1"
+    assert scan.found.ip == "192.168.1.40" and scan.via == "scan"
+
+
+def test_find_hap_retries_only_the_silent_hosts(monkeypatch):
+    rounds = []
+    answers = iter([["10.0.0.5"], ["10.0.0.9"]])
+
+    def fake(hosts, port, timeout, on_progress=None):
+        rounds.append(list(hosts))
+        return next(answers)
+
+    monkeypatch.setattr(discover, "probe_hosts", fake)
+    monkeypatch.setattr(
+        discover,
+        "identify",
+        lambda ip, port, attempts=1: (
+            discover.FoundHap(ip, "HAP-Z1ES", "") if ip == "10.0.0.9" else None
+        ),
+    )
+    scan = discover.find_hap(prefixes=["10.0.0."])
+    assert scan.found.ip == "10.0.0.9" and scan.rounds == 2
+    assert len(rounds[0]) == 254 and len(rounds[1]) == 253
+    assert "10.0.0.5" not in rounds[1]
+
+
+def test_find_hap_gives_up_after_the_retry_round(monkeypatch):
+    rounds = []
+    _fake_sweep(monkeypatch, set(), rounds)
+    scan = discover.find_hap(prefixes=["10.0.0."], retries=1)
+    assert scan.found is None and scan.rounds == 2 and len(rounds) == 2
+    rounds.clear()
+    discover.find_hap(prefixes=["10.0.0."], retries=0)
+    assert len(rounds) == 1
+
+
+def test_check_address_probes_twice_then_identifies(monkeypatch):
+    probes = []
+
+    def probe(host, port, timeout):
+        probes.append(timeout)
+        return len(probes) == 2  # silent once, then answers
+
+    monkeypatch.setattr(discover, "tcp_port_open", probe)
+    monkeypatch.setattr(
+        discover, "identify", lambda ip, port, attempts=1: discover.FoundHap(ip, "HAP-S1", "")
+    )
+    assert discover.check_address(" 10.0.0.7 ", timeout=1.5).ip == "10.0.0.7"
+    assert probes == [1.5, 3.0], "the second probe waits longer"
+    probes.clear()
+    monkeypatch.setattr(discover, "tcp_port_open", lambda *a: False)
+    assert discover.check_address("10.0.0.7") is None
+    assert discover.check_address("") is None
+
+
+def test_identify_retries_a_late_answer_but_not_a_wrong_device(monkeypatch):
+    calls = []
+
+    class Info:
+        model, mac = "HAP-Z1ES", "04:5d:4b:de:ad:be"
+
+    class FlakyHAP:
+        def __init__(self, ip, port=0, timeout=0):
+            calls.append(timeout)
+
+        def system_info(self):
+            if len(calls) == 1:
+                raise discover.HAPTransportError("timed out")
+            return Info()
+
+    monkeypatch.setattr(discover, "HAP", FlakyHAP)
+    monkeypatch.setattr(discover.time, "sleep", lambda s: None)
+    assert discover.identify("1.2.3.4", attempts=2).model == "HAP-Z1ES"
+    assert len(calls) == 2
+    calls.clear()
+    assert discover.identify("1.2.3.4", attempts=1) is None, "one attempt, one failure"
+
+
+# ---------- interfaces: which subnets are worth sweeping ----------
+
+IPCONFIG_EN = """
+Windows IP Configuration
+
+Wireless LAN adapter Wi-Fi:
+
+   Connection-specific DNS Suffix  . : home
+   Link-local IPv6 Address . . . . . : fe80::1c2b:3a4d:5e6f:7081%12
+   IPv4 Address. . . . . . . . . . . : 192.168.1.100
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : fe80::1%12
+                                       192.168.1.1
+
+Unknown adapter Tailscale:
+
+   IPv4 Address. . . . . . . . . . . : 100.110.182.6
+   Subnet Mask . . . . . . . . . . . : 255.255.255.255
+   Default Gateway . . . . . . . . . :
+
+Ethernet adapter Ethernet 3:
+
+   Autoconfiguration IPv4 Address. . : 169.254.77.12
+   Subnet Mask . . . . . . . . . . . : 255.255.0.0
+   Default Gateway . . . . . . . . . :
+"""
+
+IPCONFIG_FR = """
+Carte réseau sans fil Wi-Fi :
+
+   Adresse IPv4. . . . . . . . . . . . . .: 192.168.1.100(préféré)
+   Masque de sous-réseau. . . . . . . . . : 255.255.255.0
+   Passerelle par défaut. . . . . . . . . : 192.168.1.1
+"""
+
+IFCONFIG_MAC = """
+lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384
+	inet 127.0.0.1 netmask 0xff000000
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	inet 192.168.1.14 netmask 0xffffff00 broadcast 192.168.1.255
+utun4: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280
+	inet 100.84.252.12 --> 100.84.252.12 netmask 0xffffffff
+"""
+
+IP_ADDR_LINUX = """
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500
+    inet 10.1.2.3/16 brd 10.1.255.255 scope global eth0
+"""
+
+
+def test_parse_interfaces_reads_ipconfig_in_any_language():
+    assert discover.parse_interfaces(IPCONFIG_EN) == [
+        ("192.168.1.100", 24),
+        ("100.110.182.6", 32),
+        ("169.254.77.12", 16),
+    ]
+    assert discover.parse_interfaces(IPCONFIG_FR) == [("192.168.1.100", 24)]
+
+
+def test_parse_interfaces_reads_ifconfig_and_ip_addr():
+    assert discover.parse_interfaces(IFCONFIG_MAC) == [
+        ("127.0.0.1", 8),
+        ("192.168.1.14", 24),
+        ("100.84.252.12", 32),
+    ]
+    assert discover.parse_interfaces(IP_ADDR_LINUX) == [("10.1.2.3", 16)]
+    assert discover.parse_interfaces("") == []
+
+
+def test_the_owners_pc_sweeps_only_its_real_network(monkeypatch):
+    """Wi-Fi, Tailscale /32 and link-local adapters: only the Wi-Fi /24 is swept."""
+    monkeypatch.setattr(discover, "primary_lan_ip", lambda: "192.168.1.100")
+    monkeypatch.setattr(discover, "os_interfaces", lambda: discover.parse_interfaces(IPCONFIG_EN))
+    monkeypatch.setattr(
+        discover.socket,
+        "gethostbyname_ex",
+        lambda name: (name, [], ["100.110.182.6", "169.254.77.12", "192.168.1.100"]),
+    )
+    assert discover.local_subnet_prefixes() == ["192.168.1."]
+
+
+def test_vpn_ranges_are_kept_when_they_are_all_there_is(monkeypatch):
+    monkeypatch.setattr(discover, "primary_lan_ip", lambda: "100.70.1.2")
+    monkeypatch.setattr(discover, "os_interfaces", lambda: [])
+    monkeypatch.setattr(discover.socket, "gethostbyname_ex", lambda name: (name, [], []))
+    assert discover.local_subnet_prefixes() == ["100.70.1."]
+
+
+def test_private_networks_come_first(monkeypatch):
+    monkeypatch.setattr(discover, "primary_lan_ip", lambda: None)
+    monkeypatch.setattr(
+        discover, "os_interfaces", lambda: [("85.1.2.3", 24), ("10.0.0.7", 24), ("172.20.1.1", 16)]
+    )
+    monkeypatch.setattr(discover.socket, "gethostbyname_ex", lambda name: (name, [], []))
+    assert discover.local_subnet_prefixes() == ["10.0.0.", "172.20.1.", "85.1.2."]
+
+
+def test_os_interfaces_survives_a_missing_tool(monkeypatch):
+    def missing(*a, **k):
+        raise FileNotFoundError("ifconfig")
+
+    monkeypatch.setattr(discover.subprocess, "run", missing)
+    assert discover.os_interfaces() == []
+
+
+def test_privacy_block_is_told_from_a_missing_host(monkeypatch):
+    results = iter([])
+
+    class FakeSocket:
+        def __init__(self, *a):
+            pass
+
+        def settimeout(self, t):
+            pass
+
+        def connect_ex(self, addr):
+            return next(results)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(discover.socket, "socket", FakeSocket)
+    unreachable = discover.errno.EHOSTUNREACH
+    results = iter([unreachable, unreachable, unreachable])
+    assert discover.local_network_blocked("192.168.1.", platform="darwin")
+    results = iter([discover.errno.ETIMEDOUT, unreachable, 0])
+    assert not discover.local_network_blocked("192.168.1.", platform="darwin")
+    assert not discover.local_network_blocked("192.168.1.", platform="win32")
+    assert not discover.local_network_blocked("", platform="darwin")
+
+
+def test_a_failed_sweep_reports_the_privacy_block(monkeypatch):
+    _fake_sweep(monkeypatch, set())
+    monkeypatch.setattr(discover, "local_network_blocked", lambda prefix, port: True)
+    assert discover.find_hap(prefixes=["10.0.0."], retries=0).blocked
+
+
+def test_mask_bits():
+    assert discover._mask_bits("255.255.255.0") == 24
+    assert discover._mask_bits("0xffffff00") == 24
+    assert discover._mask_bits("255.0.255.0") is None
+    assert discover._mask_bits("nonsense") is None
 
 
 # ---------- hap_sync's SMB session, with pysmb faked ----------

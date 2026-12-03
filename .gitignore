@@ -23,8 +23,10 @@ wheels/
 venv/
 ENV/
 
-# PyInstaller (HapSync.exe build artifact; build/ and dist/ are already ignored above)
+# PyInstaller: generated specs are build artifacts (build/ and dist/ are ignored above);
+# HAP Manager's own spec is source.
 *.spec
+!tools/HAPManager.spec
 
 # IDEs
 .vscode/
@@ -64,6 +66,8 @@ tools/hap_plan_*.txt
 
 # On-device library databases (user's personal library data; never commit)
 *.db
+# The iOS demo player's invented library (Tools/make_demo_library.py) ships with the app.
+!apps/ios/HAPRevival/Resources/DemoLibrary/hdd_browse.db
 research/db-schema/*.sql.bak
 
 # Secrets / API keys (if we ever integrate Tidal/Qobuz dev keys)

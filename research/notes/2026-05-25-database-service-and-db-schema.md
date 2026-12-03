@@ -1,5 +1,7 @@
 # 2026-05-25 — `/sony/database` service + on-device DB schema
 
+> **SOLVED 2026-12-02:** the empty `location` came from our own requests, which had lost `<uuid>?dbType` in the shell before they were sent (`database:=hdd&…`). With `?dbType=hdd` in the URI the player returns the whole database at once. See [`2026-12-02-database-download.md`](2026-12-02-database-download.md).
+>
 > **UPDATE 2026-06-02:** `downloadByDiff` still returns an empty `location` (unsolved), but it is **no longer the blocker**. The identical library database was read **directly off the disk** (`/data/*.db`, SQLite), and the schema reverse-engineered below was **confirmed correct** against it. Build/validate a local mirror against the on-disk DB instead. See [`2026-06-02-hdd-direct-read-ondisk-findings.md`](2026-06-02-hdd-direct-read-ondisk-findings.md) and the committed [`../db-schema/`](../db-schema/) dumps.
 
 Two major discoveries:

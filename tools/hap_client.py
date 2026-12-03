@@ -17,6 +17,8 @@ Library usage:
     hap.resume()
     hap.seek_seconds(45.0)
     hap.play_track(163756)
+    hap.play_album(15326)                 # the whole album as the queue
+    hap.play_playlist(1, start_track_id=163756)
 
     info = hap.system_info()
     print(f"{info.model} firmware {info.version}")
@@ -48,6 +50,7 @@ from urllib.request import Request
 
 import hap_update
 
+import hap_library
 from hap_common import API_PORT, UPNP_PORT, force_utf8_stdio, http_open
 
 try:  # local sibling module; keep the client importable even if it's absent
@@ -231,6 +234,7 @@ def rpc_request(
     params: list | None = None,
     *,
     client_id: str | None = None,
+    data: str | None = None,
 ) -> Request:
     """Build the POST for one ScalarWebAPI call.
 
@@ -239,8 +243,19 @@ def rpc_request(
     required by some database methods but makes `getContentList` on a
     `netService:` URI fail (docs/16-gotchas.md). `Expect: 100-continue` must
     never be sent — the player answers 417.
+
+    `data` goes in a top-level `"data"` string next to `params`: the playlist
+    and play-queue writes (`createPlaylist`, `updatePlaylist`) carry their
+    form-encoded payload there, as Sony's own clients send it.
     """
-    envelope = {"method": method, "id": 1, "params": params or [], "version": version}
+    envelope: dict[str, Any] = {
+        "method": method,
+        "id": 1,
+        "params": params or [],
+        "version": version,
+    }
+    if data is not None:
+        envelope["data"] = data
     body = json.dumps(envelope).encode("utf-8")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if client_id:
@@ -258,6 +273,7 @@ def rpc_post(
     port: int = API_PORT,
     timeout: float = DEFAULT_TIMEOUT_SEC,
     client_id: str | None = None,
+    data: str | None = None,
 ) -> RpcReply:
     """POST one call and report what came back, raising nothing.
 
@@ -265,7 +281,7 @@ def rpc_post(
     it and turns the reply into exceptions and an unwrapped result.
     """
     url = rpc_url(ip, service, port)
-    req = rpc_request(url, method, version, params, client_id=client_id)
+    req = rpc_request(url, method, version, params, client_id=client_id, data=data)
     try:
         with http_open(req, timeout=timeout) as r:
             status = r.status
@@ -360,6 +376,7 @@ class HAP:
         params: list | None = None,
         *,
         send_client_id: bool = True,
+        data: str | None = None,
     ) -> Any:
         """Make a raw JSON-RPC call. Returns the `result` field unwrapped from
         its outer list (since the HAP always wraps result in a 1-element list).
@@ -382,6 +399,7 @@ class HAP:
             port=self.port,
             timeout=self.timeout,
             client_id=self.client_id if send_client_id else None,
+            data=data,
         )
         if reply.error is not None:
             raise HAPTransportError(f"{reply.error} on {url}")
@@ -585,6 +603,197 @@ class HAP:
                     "playbackControlMode": "folder",
                 }
             ],
+        )
+
+    # ---------- Whole albums and playlists as a play queue ----------
+    #
+    # Sony's Android app (HDD Audio Remote 4.3.1) plays any list in two calls,
+    # confirmed on a real Z1ES on 2026-12-02
+    # (research/notes/2026-12-02-album-queue-and-playlist-edit.md):
+    #   1. createPlayingListAndQuickPlay on the FIRST track to hear, which starts
+    #      it at once and answers the queue's uri, `audio:playinglist?id=L`;
+    #   2. createPlaylist with EMPTY params and a top-level
+    #      `data: "playingListId=L&trackIds=a,b,c&positions=0,1,2"`, which fills
+    #      that queue with the whole list, the playing track included.
+    # Step 1 alone gives a one-track queue whatever `listCount` says: that is why
+    # an album could not be queued before. The album uri (`audio:album?id=N`) is
+    # no shortcut: it answers `playinglist?id=0` and plays nothing.
+
+    #: Pause between the two calls of a queue start, and between two playlist
+    #: writes: back-to-back writes make the player restart its services.
+    write_pause_sec = 0.5
+
+    def play_tracks(self, track_ids: list[int], start_index: int = 0) -> dict:
+        """Play `track_ids` as one queue, starting at `start_index`.
+
+        Next / previous then move inside that list, as on the front panel.
+        Returns `{"uri": "audio:playinglist?id=L", "count": n, "start_index": i}`.
+        """
+        ids = [int(t) for t in track_ids]
+        if not ids:
+            raise ValueError("nothing to play")
+        if not 0 <= start_index < len(ids):
+            raise ValueError(f"start_index {start_index} outside 0..{len(ids) - 1}")
+        started = self.call(
+            "avContent",
+            "createPlayingListAndQuickPlay",
+            "1.0",
+            [
+                {
+                    "uri": f"audio:track?id={ids[start_index]}",
+                    "listIndex": start_index,
+                    "listCount": len(ids),
+                    "playbackControlMode": "track",
+                }
+            ],
+            send_client_id=False,
+        )
+        uri = str(_first_field(started, "uri", "") or "")
+        m = re.search(r"[?&]id=(-?\d+)", uri)
+        if not m:
+            raise HAPError(f"createPlayingListAndQuickPlay: no queue in {started!r}")
+        time.sleep(self.write_pause_sec)
+        positions = ",".join(str(i) for i in range(len(ids)))
+        self.call(
+            "avContent",
+            "createPlaylist",
+            "1.0",
+            [],
+            send_client_id=False,
+            data=f"playingListId={m.group(1)}&trackIds={','.join(map(str, ids))}"
+            f"&positions={positions}",
+        )
+        return {"uri": uri, "count": len(ids), "start_index": start_index}
+
+    def _fetch(self, path: str, limit: int) -> list[dict]:
+        """One REST library read, its failures raised as HAPTransportError."""
+        lib = hap_library.Library(self.ip, port=self.port, timeout=self.timeout)
+        try:
+            return lib.fetch(path, offset=0, limit=limit).items
+        except hap_library.LibraryError as e:
+            raise HAPTransportError(str(e)) from e
+
+    def album_track_ids(self, album_id: int) -> list[int]:
+        """An album's playable tracks in disc and track order.
+
+        The player lists an album's tracks in no particular order (a 6-track
+        album came back 1, 6, 5, 3, 4, 2), so they are sorted here.
+        """
+        items = self._fetch(f"audio/albums/{int(album_id)}/tracks", 1000)
+        rows = [t for t in items if "trackid" in t and str(t.get("playable", "true")) != "false"]
+        rows.sort(key=lambda t: (int(t.get("disk_number") or 1), int(t.get("track_number") or 0)))
+        return [int(t["trackid"]) for t in rows]
+
+    def playlist_track_ids(self, playlist_id: int) -> list[int]:
+        """A playlist's tracks, in the playlist's own order."""
+        items = self._fetch(f"audio/playlists/{int(playlist_id)}/tracks", 5000)
+        return [int(t["trackid"]) for t in items if "trackid" in t]
+
+    @staticmethod
+    def _start_at(ids: list[int], start_track_id: int | None) -> int:
+        if start_track_id is None:
+            return 0
+        try:
+            return ids.index(int(start_track_id))
+        except ValueError:
+            raise ValueError(f"track {start_track_id} is not in this list") from None
+
+    def play_album(self, album_id: int, start_track_id: int | None = None) -> dict:
+        """Play a whole album as the queue, from its first track or `start_track_id`."""
+        ids = self.album_track_ids(album_id)
+        return self.play_tracks(ids, self._start_at(ids, start_track_id))
+
+    def play_playlist(self, playlist_id: int, start_track_id: int | None = None) -> dict:
+        """Play a playlist (a user one, or an automatic one < 0) as the queue."""
+        ids = self.playlist_track_ids(playlist_id)
+        return self.play_tracks(ids, self._start_at(ids, start_track_id))
+
+    # ---------- Editing a user playlist ----------
+    #
+    # updatePlaylist v1.0 on `database:list?id=P&originalVersion=V`, with a
+    # top-level `data: "types=…&trackIds=…&positions=…"`. Types, from the app's
+    # EditListInfo: 0 insert at a position, 1 delete the track at a position,
+    # 2 clear the whole list, 3 add after the playing track (queue only),
+    # 4 append. A wrong `originalVersion` answers [1, "Any"] and changes nothing,
+    # so a stale page cannot edit the wrong track.
+
+    def playlist_version(self, playlist_id: int) -> int:
+        """The playlist's current version (needed by every edit). Reads the
+        playlist listing, which can take several seconds on a busy player."""
+        for p in self._fetch("audio/playlists", 1000):
+            if int(p.get("playlistid", 0)) == int(playlist_id):
+                return int(p.get("version", 0) or 0)
+        raise HAPError(f"no playlist {playlist_id} on the player")
+
+    def _edit_playlist(self, playlist_id: int, version: int, data: str) -> int:
+        if int(playlist_id) < 1:
+            raise ValueError("the player's automatic playlists cannot be edited")
+        reply = self.call(
+            "avContent",
+            "updatePlaylist",
+            "1.0",
+            [{"uri": f"database:list?id={int(playlist_id)}&originalVersion={int(version)}"}],
+            send_client_id=False,
+            data=data,
+        )
+        uri = str(_first_field(reply, "uri", "") or "")
+        m = re.search(r"originalVersion=(\d+)", uri)
+        if not m:
+            raise HAPError(f"updatePlaylist: no version in {reply!r}")
+        return int(m.group(1))
+
+    def _checked(self, playlist_id: int, position: int, track_id: int | None) -> list[int]:
+        ids = self.playlist_track_ids(playlist_id)
+        if not 0 <= position < len(ids):
+            raise ValueError(f"position {position} outside 0..{len(ids) - 1}")
+        if track_id is not None and ids[position] != int(track_id):
+            raise ValueError("the playlist changed: that track is no longer at that position")
+        return ids
+
+    def remove_from_playlist(
+        self,
+        playlist_id: int,
+        position: int,
+        *,
+        track_id: int | None = None,
+        version: int | None = None,
+    ) -> int:
+        """Remove the track at `position` (0-based) from a user playlist.
+
+        Pass the `track_id` you expect there and the call refuses if the list
+        moved under you. Returns the playlist's new version.
+        """
+        self._checked(playlist_id, position, track_id)
+        if version is None:
+            version = self.playlist_version(playlist_id)
+        return self._edit_playlist(
+            playlist_id, version, f"types=1&trackIds=-1&positions={int(position)}"
+        )
+
+    def move_in_playlist(
+        self,
+        playlist_id: int,
+        from_position: int,
+        to_position: int,
+        *,
+        track_id: int | None = None,
+        version: int | None = None,
+    ) -> int:
+        """Move one track of a user playlist from one position to another (0-based).
+
+        The app's drag-and-drop call: delete at `from`, insert the same track at
+        `to`, in one updatePlaylist. Returns the playlist's new version.
+        """
+        ids = self._checked(playlist_id, from_position, track_id)
+        if not 0 <= to_position < len(ids):
+            raise ValueError(f"position {to_position} outside 0..{len(ids) - 1}")
+        if version is None:
+            version = self.playlist_version(playlist_id)
+        moved = ids[from_position]
+        return self._edit_playlist(
+            playlist_id,
+            version,
+            f"types=1,0&trackIds=-1,{moved}&positions={int(from_position)},{int(to_position)}",
         )
 
     # ---------- Internet radio (TuneIn) ----------

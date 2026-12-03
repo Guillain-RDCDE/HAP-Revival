@@ -47,8 +47,8 @@ The above translated into:
 
 ## What to do next
 
-1. Run `tools/api-fuzzer.py --target <ip>` to expand the catalog mechanically.
-2. Apply `tools/apk-decompile.md` recipe to the official Android APK.
+1. Run `research/tools/api-fuzzer.py --target <ip>` to expand the catalog mechanically.
+2. Apply `research/tools/apk-decompile.md` recipe to the official Android APK.
 3. Wireshark the official iOS app during normal use to capture the *real* parameter shapes Sony's client sends.
 
 ## Lessons learned

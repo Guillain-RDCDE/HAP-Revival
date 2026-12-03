@@ -1,5 +1,7 @@
 """Shared pytest setup: put `tools/` on the import path so the test modules can
 `import hap_sync`, `import i18n`, etc. exactly as the tools import each other.
+The research scripts in `research/tools/` (`call.py`, `api-fuzzer.py`,
+`smoke_live.py`) are importable the same way.
 
 All tests here are pure / offline — no HAP device, no network beyond a local
 loopback mock. They run on any OS (the CI runner is Linux)."""
@@ -9,9 +11,11 @@ from pathlib import Path
 
 import pytest
 
-TOOLS = Path(__file__).resolve().parent.parent / "tools"
-if str(TOOLS) not in sys.path:
-    sys.path.insert(0, str(TOOLS))
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
+for folder in (ROOT / "research" / "tools", TOOLS):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
 
 
 @pytest.fixture(autouse=True)

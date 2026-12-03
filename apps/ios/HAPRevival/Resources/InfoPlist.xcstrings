@@ -1,0 +1,86 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleDisplayName": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival talks to your Sony HAP player on your home network to show what is playing, browse your music and control playback."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival communique avec votre platine Sony HAP sur votre réseau domestique pour afficher la lecture en cours, parcourir votre musique et piloter la lecture."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival verbindet sich in deinem Heimnetz mit deinem Sony-HAP-Player, um die aktuelle Wiedergabe anzuzeigen, deine Musik zu durchsuchen und sie zu steuern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival se comunica con tu reproductor Sony HAP en tu red doméstica para mostrar lo que suena, explorar tu música y controlar la reproducción."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival comunica con il tuo lettore Sony HAP sulla rete di casa per mostrare cosa è in riproduzione, sfogliare la musica e controllare la riproduzione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revivalは、再生中の曲の表示、音楽の閲覧、再生操作のために、ホームネットワーク上のSony HAPプレーヤーと通信します。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

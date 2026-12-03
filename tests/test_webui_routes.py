@@ -544,3 +544,27 @@ def test_page_carries_the_version_and_the_banner(ui):
     assert f'const APP_VERSION = "{hap_update.VERSION}";' in body
     assert 'id="update-banner"' in body and "web.update.btn" in body
     assert "__VERSION__" not in body
+
+
+def test_start_server_serves_on_the_next_free_port(device, monkeypatch):
+    """HAP Manager's Player tab starts the remote this way, on a thread."""
+    monkeypatch.setattr(webui, "HARVEST", webui.HarvestState())
+    taken = ThreadingHTTPServer(("127.0.0.1", 0), HAPHandler)
+    busy_port = taken.server_address[1]
+    try:
+        server, thread = webui.start_server(
+            "127.0.0.1", bind="127.0.0.1", port=busy_port, tries=50, push=False
+        )
+        try:
+            port = server.server_address[1]
+            assert port != busy_port and thread.is_alive()
+            status, _h, body = get(f"http://127.0.0.1:{port}", "/manifest.webmanifest")
+            assert status == 200 and body
+        finally:
+            server.shutdown()
+            server.server_close()
+        with pytest.raises(OSError, match="no free port"):
+            webui.start_server("127.0.0.1", bind="127.0.0.1", port=busy_port, tries=1, push=False)
+    finally:
+        taken.server_close()
+        HAPHandler.library = None

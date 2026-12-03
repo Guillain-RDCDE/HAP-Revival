@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The project's palette: warm hi-fi gold on a deep charcoal field (tools/make_pwa_icons.py). -->
+    <color name="hap_background">#FF0B0B0E</color>
+    <color name="hap_gold">#FFF2B23D</color>
+</resources>

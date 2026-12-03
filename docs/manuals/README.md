@@ -48,7 +48,7 @@ Add a row to the table above and open a PR. *(Elektrotanya: green button → 10 
 ## What is NOT here (and never will be)
 
 - **Sony firmware blobs** (`*.SonyAP`) — proprietary app code, and **OTA-only** anyway: the device fetches it from `info.update.sony.net`, the regional pages expose no blob, and no public copy exists. We couldn't redistribute it if we wanted to. ([recon notes](../../research/notes/2026-06-03-os-acquisition-recon.md) §1)
-- **Decompiled APK source** — Sony copyrighted Java, stays out per `.gitignore`. The recipe lives in [`tools/apk-decompile.md`](../../tools/apk-decompile.md).
+- **Decompiled APK source** — Sony copyrighted Java, stays out per `.gitignore`. The recipe lives in [`research/tools/apk-decompile.md`](../../research/tools/apk-decompile.md).
 - **User music libraries** or any personal data.
 
 ## Legal stance

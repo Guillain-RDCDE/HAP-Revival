@@ -21,7 +21,7 @@ The APK decompile agent claimed:
 
 Likely explanation: the agent read `httpHost = "http://<ip>:60200/"` and assumed the per-service suffix constants were `"avContent"` etc.; it did not verify the actual `API_SERVICES_<x>` constant values, which presumably hold `"sony/avContent"` or similar. The lesson: **never trust APK-derived URLs without a 200-response test**.
 
-## New service: `database` (live-confirmed 2026-05-25)
+## New service: `database` (live-confirmed 2026-05-25, full download 2026-12-02)
 
 `POST /sony/database` is reachable. Responds to `checkSameDatabase` with `[3, "illegal Argument"]` when called with empty params — confirms the method+service exist. Full shape per APK:
 
@@ -29,7 +29,7 @@ Likely explanation: the agent read `httpHost = "http://<ip>:60200/"` and assumed
 {"method":"checkSameDatabase","params":[{"uri":"database:<short_uuid>?dbType=hdd&dbSerial=<n>&originalVersion=<n>"}],"id":1,"version":"1.0"}
 ```
 
-The `<short_uuid>` is the device UDN minus the `uuid:` prefix. The `downloadByDiff` method is the *network* path to a full library DB export. **Superseded for client-building (2026-06-02):** the identical library SQLite was read directly off the HDD's `/data` partition and its schema confirmed — so a client can be built/validated against the real DB today. `downloadByDiff` remains an unsolved network-sync curiosity (empty `location`) but is **no longer a blocker**. See [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md) + [`db-schema/`](db-schema/).
+The `<short_uuid>` is the device UDN minus the `uuid:` prefix. **`downloadByDiff` works (live 2026-12-02):** it returns the URL of the whole library SQLite (`hdd_browse.db`, 61 MB, ~15 s) or of a small diff file. The "empty `location`" of 2026-05 came from URIs that had lost `<short_uuid>?dbType` in the shell before they were sent; with `?dbType=hdd` in the URI it answers at once. See [`notes/2026-12-02-database-download.md`](notes/2026-12-02-database-download.md) and [`../tools/hap_db.py`](../tools/hap_db.py).
 
 ## How to read this catalog
 
@@ -88,7 +88,7 @@ Each method row shows:
 | `setPlayNextContent` | **1.0** | 🟡 | `[{}]` per APK | APK confirms empty object. Should ✅ on retest. |
 | `setPlayPreviousContent` | **1.0** | 🟡 | `[{}]` per APK | Same as above. |
 | `setPlayContent` | **1.1** | ✅ | 3 shapes — see notes | **LIVE-CONFIRMED 2026-05-25**: `[{positionSec: N}]` (seek within current track, the `+0.01` jitter from Sony's code is to force re-trigger). Two other shapes from APK (UNTESTED live): `[{listIndex: N}]` (start track at queue position N) and `[{uri: "netService:audio?serviceName=X&id=Y", playlistName: "..."}]` (radio/TuneIn). No `{uri}` for HDD content — use `createPlayingListAndQuickPlay` instead. |
-| `createPlayingListAndQuickPlay` | **1.0** | ✅ | `[{uri: "audio:track?id=N", listIndex: 0, listCount: 1, playbackControlMode: "folder"}]` | **LIVE-CONFIRMED 2026-05-25**. THE primary HDD playback primitive. Builds a play queue and starts playback. Returns `{playbackControlMode, uri: "audio:playinglist?id=<new-id>"}` — note the new playinglist id (in our test: 70, previous was 69). |
+| `createPlayingListAndQuickPlay` | **1.0** | ✅ | `[{uri: "audio:track?id=N", listIndex: 0, listCount: 1, playbackControlMode: "folder"}]` | **LIVE-CONFIRMED 2026-05-25**. THE primary HDD playback primitive. Builds a play queue and starts playback. Returns `{playbackControlMode, uri: "audio:playinglist?id=<new-id>"}` — note the new playinglist id (in our test: 70, previous was 69). **On its own it makes a ONE-track queue, whatever `listCount` says**; to play an album or playlist, follow it with `createPlaylist` + `data:"playingListId=<id>&trackIds=…&positions=…"` (below), as Sony's app does — live 2026-12-02, [note](notes/2026-12-02-album-queue-and-playlist-edit.md). Sony's app sends `playbackControlMode: "track"` for library lists, `"folder"` for folder browsing. |
 | `scanPlayingContent` | **1.0** | 🟡 | `[{direction: "fwd"\|"bwd"}]` per APK | **Press-and-hold fast-forward / rewind** (NOT scrub-to-position — that's `setPlayContent + positionSec`). The device accelerates playback rate while called. Untested live with this shape. |
 | `getContentInfo` | **1.1** | ✅ | `[{uri: "audio:track?id=N"}]` | **CONFIRMED 2026-05-25**: returns `{title, coverArtUrl, backgroundColorR/G/B/A}` (a *subset* of `getPlayingContentInfo` — no artist/album/codec/duration). Album URIs `audio:album?id=N` return `[1, "Any"]` — only track URIs work for this method. The reduced metadata set suggests there's a separate "full info" call we haven't found yet. |
 | `getContentList` | **1.3** | 🟡 | `[{uri: "netService:audio?serviceName=X[&path=Y]", scope: "directory"\|"favorite"\|"search"\|"connected"\|"unconfirmed"\|"unconnected", stIdx: 0, cnt: 100, finish: false, search?: {word: "..."}}]` | **APK reveals**: this method is for **internet radio / netService browsing only** (TuneIn/vTuner). For HDD content (`audio:track`, `audio:album`), Sony's app **does not use this method** — it browses via the local SQLite cache it sync'd via the `database` service's `downloadByDiff`. That's why all our `audio:album` shapes failed: wrong category of URI entirely. **The netService shape is now LIVE-TESTED (2026-08-21, 19404R)** — see the service-name whitelist below. |
@@ -225,6 +225,10 @@ Previously listed as APK-derived and untested. Both read-ish methods work on 194
   only when the device is asleep. The Crestron module treats `404`/`500` as "server is likely
   powered off" — that reading is incomplete and will mislead a client into reporting a live player
   as offline. Cross-check `powerstate` (which stays `200`) before concluding anything.
+- **`POST /sony/contentplayer/v100/operation`** (`playcontent`, used by the player's own
+  `HAP_app.html` to play lists) answered `400 Bad Request` to an album's `tracks_url`
+  (2026-12-02). The play queue is readable there: `GET …/playqueue` (`playlistid`, `version`,
+  `number_of_tracks`) and `GET …/playqueue/tracks`.
 
 #### Open: what is `path`?
 
@@ -338,7 +342,7 @@ From [Sony BRAVIA spec](https://pro-bravia.sony.net/develop/integrate/rest-api/s
 
 To add a method to this catalog:
 
-1. Run `python tools/api-fuzzer.py --method <name>` with default versions sweep.
+1. Run `python research/tools/api-fuzzer.py --method <name>` with default versions sweep.
 2. If a version returns anything other than `Unsupported Version` or `No Such Method`, record the response.
 3. Test the method against multiple devices if possible (HAP-Z1ES + HAP-S1).
 4. Submit a PR updating this file. Include the raw JSON request and response in your commit message.
@@ -365,7 +369,7 @@ To add a method to this catalog:
 
 These methods *exist on the device* — the server didn't reject them as "No Such Method." We just don't know the right parameter shape. The right way to discover the params is:
 
-1. **Decompile the Android APK** ([`tools/apk-decompile.md`](../tools/apk-decompile.md)) — yields the exact param shape Sony's own client sends.
+1. **Decompile the Android APK** ([`research/tools/apk-decompile.md`](tools/apk-decompile.md)) — yields the exact param shape Sony's own client sends.
 2. **Wireshark the iOS app** while you tap each button — captures the live JSON-RPC requests.
 3. **Try shapes from cousin Sony devices** (BRAVIA spec, python-songpal device.py) — many work as-is.
 
@@ -392,14 +396,16 @@ Master record of methods validated live against the HAP-Z1ES on firmware 19404R,
 | `avContent` | `getShuffleType` | 1.0 | `[{target:"track"}]` for HDD or `[{target:""}]` for Spotify | Same per-source pattern. Canonical Sony value: `"track"`. |
 | `avContent` | `setShuffleType` | 1.0 | `[{target:"track"\|"", type:"off"\|"track"\|"album"\|"folder"}]` | `{result:[]}` — accepted no-change live |
 | `avContent` | `editContentInfo` | 1.0 | `[{method:"editTrackInfo", target:[{uri,tagUri:"meta:favorite",value:"favorite"\|"dislike"\|"normal"}]}]` | `{result:[]}` — **THIS is how favorites are toggled** (no separate setFavorite method exists). Live-tested with `value:"normal"` (clear). |
-| `avContent` | `createPlaylist` | 1.0 | `[{name:"<name>"}]` + top-level `data:""` | `{uri:"database:list?id=N&originalVersion=0"}` — live 2026-11-29, user playlists numbered from 1 ([`../docs/21-playlists-and-hap-list.md`](../docs/21-playlists-and-hap-list.md)) |
-| `avContent` | `updatePlaylist` | 1.0 | `[{uri:"database:list?id=N&originalVersion=V"}]` + top-level `data:"types=4&ids=<track>&positions=<n>"` | `{uri:"…&originalVersion=V+1"}` — live 2026-11-29. ONE track per call: several are accepted and add nothing. Pace the calls (~0.5 s) or the player restarts its services |
-| `avContent` | `deletePlaylist` | 1.0 | `[{uri:"database:list?id=N&originalVersion=0"}]` | `{result:[]}` — live 2026-11-29 |
+| `avContent` | `createPlaylist` | 1.0 | `[{name:"<name>"}]` + top-level `data:""`, or `data:"trackIds=a,b&positions=0,1"` to create it filled | `{uri:"database:list?id=N&originalVersion=0"}` — live 2026-11-29 / 2026-12-02, user playlists numbered from 1 ([`../docs/21-playlists-and-hap-list.md`](../docs/21-playlists-and-hap-list.md)) |
+| `avContent` | `createPlaylist` (fill the play queue) | 1.0 | `[]` (EMPTY params) + top-level `data:"playingListId=<L>&trackIds=a,b,c&positions=0,1,2"`, `L` from the quick-play reply | `{result:[{}]}` — the queue now holds the whole list. Live 2026-12-02 (10-track album, next/previous inside it) |
+| `avContent` | `updatePlaylist` | 1.0 | `[{uri:"database:list?id=N&originalVersion=V"}]` (a playlist) or `[{uri:"audio:list?id=L&originalVersion=V"}]` (the queue) + top-level `data:"types=…&trackIds=…&positions=…"` | `{uri:"database:list?id=N&originalVersion=V+1"}`. Types: 0 insert, 1 delete at position, 2 clear, 3 add after playing, 4 append. Remove `types=1&trackIds=-1&positions=P`; move `types=1,0&trackIds=-1,T&positions=P,Q`; append several `types=4&trackIds=a,b`. A repeated type (`types=4,4`) adds nothing; a stale version → `[1,"Any"]`, unchanged. `ids` = `trackIds`. Live 2026-11-29 / 2026-12-02. Pace the calls (~0.5 s); edits answer in 20-26 s |
+| `avContent` | `deletePlaylist` | 1.0 | `[{uri:"database:list?id=N"}]` (with or without `&originalVersion=0`) | `{result:[]}` — live 2026-11-29 / 2026-12-02 |
 | `avContent` | `getPlaylistInfo` | 1.0 | `[{uri:"audio:list?id=N&originalVersion=M"}]` | `{type:"all", location:"http://<ip>:60200/sony/avContent/recfile/requestN.data"}` |
 | `avContent` | `getContentInfo` | 1.1 | `[{uri:"audio:track?id=N"}]` | `{title, coverArtUrl, backgroundColorR/G/B/A}` (subset of getPlayingContentInfo — track URIs only) |
 | `avContent` | `setPlayContent` | 1.1 | `[{positionSec:N}]` | `{result:[]}` — seeks to N seconds in current track |
-| `avContent` | `createPlayingListAndQuickPlay` | 1.0 | `[{uri:"audio:track?id=N", listIndex:0, listCount:1, playbackControlMode:"folder"}]` | `{playbackControlMode, uri:"audio:playinglist?id=<new>"}` — primary HDD play primitive |
-| `database` | `checkSameDatabase` | 1.0 | `[{uri:"database:<short_uuid>?dbType=hdd&dbSerial=N&originalVersion=M"}]` | `{isSameVersion:bool, isSameName:bool, type:""}` |
+| `avContent` | `createPlayingListAndQuickPlay` | 1.0 | `[{uri:"audio:track?id=N", listIndex:0, listCount:1, playbackControlMode:"folder"}]` | `{playbackControlMode, uri:"audio:playinglist?id=<new>"}` — primary HDD play primitive; a one-track queue until filled with `createPlaylist` (`playingListId`) |
+| `database` | `checkSameDatabase` | 1.0 | `[{uri:"database:<short_uuid>?dbType=hdd&dbSerial=S&originalVersion=V"}]` | `{isSameVersion:bool, isSameName:bool, type:"all"\|"diff"\|"diffAuto"\|"none"}` — live 2026-12-02 (`type:""` means `dbType` is missing from the URI) |
+| `database` | `downloadByDiff` | 1.0 | same URI; first call `dbSerial=0&originalVersion=-1`, then `FTF0FF` rows 1 and 0 of the copy | `{dbType:"hdd", type:"all", location:".../sony/database/storage/hdd_browse.db"}` (whole SQLite, 61 MB), `type:"diff"` → `.../hdd_history.db` (~64 KB, statements to replay), `type:"none"` → `location:""` — live 2026-12-02, [`notes/2026-12-02-database-download.md`](notes/2026-12-02-database-download.md). `dbType=radio&dbSerial=&originalVersion=-1` → `.../netradio_browse.db` |
 
 **Note on `getRichMetaInfo`**: tested 4 shape variants (`{uri}`, `{uri,types:[]}`, `{uri,types:["all"]}`, `{uri:"",types}`) — 3 returned `[1,"Any"]`. A fourth shape with `{uri,target:""}` triggered an HTTP **500 Internal Server Error** ("internal server error") — the device crashed internally on that param combination. Notable robustness concern. Method remains 🟡 pending APK re-read or mitmproxy capture.
 
@@ -411,7 +417,7 @@ Master record of methods validated live against the HAP-Z1ES on firmware 19404R,
 
 ## 🟡 Confirmed exists but params still unknown after live test
 
-- `database.downloadByDiff` — endpoint accepted, but returned `{dbType:"", type:"all", location:""}` with empty `location` across all tested variants (`dbSerial=0/1, originalVersion=0/1, no version params`). Likely needs a preflight handshake or a different `dbType` value. **No longer a blocker** — the same library DB is now available directly off the disk (see [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)); this remains an open network-sync curiosity only.
+- ~~`database.downloadByDiff`~~ — **solved 2026-12-02**, see the table above. The May tests sent `database:=hdd&…` (UDN and `?dbType` lost in the shell), and the player answers that with `{dbType:"", type:"all", location:""}`.
 - `avContent.getRichMetaInfo` — Sony shape from APK is complex; our simple `[{uri}]` returned `[1, "Any"]`. Needs APK re-read for the full param object.
 - `system.setSleepTimer`, `avContent.setBufferTime`, `setRepeatType`, `setShuffleType`, `setAudioMute`, `setSoundSettings`, `setAudioInput` — shapes known from APK but UNTESTED (deliberately, to avoid side effects on user listening).
 
@@ -448,4 +454,4 @@ The Android APK ships a 79 KB SQLite (`assets/demo_browse.db`) with the **comple
 
 Full PROP-code dictionary (~60 codes decoded) in [`research/notes/2026-05-25-database-service-and-db-schema.md`](notes/2026-05-25-database-service-and-db-schema.md).
 
-**Implication**: a client can mirror the entire HAP library into a local SQLite using this exact schema and browse it offline. We no longer need `downloadByDiff` to do it — the real DB was read directly off the disk (2026-06-02, [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)), which both unblocks the library browser and confirms this schema is correct. A live network sync via `downloadByDiff` would still be nice-to-have, but it is no longer on the critical path.
+**Implication**: a client can mirror the entire HAP library into a local SQLite using this exact schema and browse it offline. We no longer need `downloadByDiff` to do it — the real DB was read directly off the disk (2026-06-02, [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)), which both unblocks the library browser and confirms this schema is correct. Since 2026-12-02 the same file comes over the network in ~15 s with `downloadByDiff`, no disk removal needed ([`notes/2026-12-02-database-download.md`](notes/2026-12-02-database-download.md)).

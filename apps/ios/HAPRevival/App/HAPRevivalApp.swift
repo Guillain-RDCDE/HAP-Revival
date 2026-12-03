@@ -1,0 +1,191 @@
+import BackgroundTasks
+import HAPKit
+import SwiftUI
+
+@main
+struct HAPRevivalApp: App {
+    @State private var model = AppModel.shared
+    @State private var themes = ThemeStore.shared
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
+
+    static let coverTaskID = "us.poulpe.haprevival.covers"
+
+    init() {
+        // Covers ahead of time when the system allows it: on Wi-Fi and power.
+        let model = AppModel.shared
+        BackgroundCovers.shared.reconnect()
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.coverTaskID, using: .main) { task in
+            MainActor.assumeIsolated {
+                Task { await model.catalog.probePlayer() }
+                model.catalog.startCoverPrefetch(background: true)
+                task.expirationHandler = {
+                    Task { await ArtworkStore.shared.libraryPrefetcher?.stop() }
+                }
+                Task {
+                    while let p = ArtworkStore.shared.libraryPrefetcher, await p.isRunning {
+                        try? await Task.sleep(for: .seconds(5))
+                    }
+                    task.setTaskCompleted(success: true)
+                }
+            }
+        }
+    }
+
+    static func scheduleCoverTask() {
+        let request = BGProcessingTaskRequest(identifier: coverTaskID)
+        request.requiresNetworkConnectivity = true
+        request.requiresExternalPower = true
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .environment(model.player)
+                .environment(model.catalog)
+                .environment(themes)
+                .preferredColorScheme(themes.colorScheme)
+                .tint(Theme.ember)
+                .onChange(of: scenePhase, initial: true) { old, new in
+                    themes.systemIsDark = UIScreen.main.traitCollection.userInterfaceStyle != .light
+                    if new == .active && old != .active && model.isConnected {
+                        Task { await model.player.becameActive() }
+                    }
+                    if new == .background {
+                        model.catalog.handCoversToBackground()
+                    }
+                    if new == .background, model.catalog.coversReady < model.catalog.coversTotal {
+                        Self.scheduleCoverTask()
+                    }
+                }
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if model.host == nil {
+                ConnectView()
+                    .transition(.opacity)
+            } else {
+                MainTabs()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: model.host == nil)
+        .background(Theme.background.ignoresSafeArea())
+        // Is a newer version on the App Store? Quietly, once a day at most.
+        .task { if !LaunchOptions.noUpdateCheck { await UpdateChecker.shared.checkIfDue() } }
+    }
+}
+
+struct MainTabs: View {
+    @Environment(AppModel.self) private var model
+    @Namespace private var playerNamespace
+    @State private var handledLaunchScreen = false
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            Tab(String(localized: "tab.home"), systemImage: "house.fill", value: AppTab.home) {
+                NavigationStack(path: $model.homePath) {
+                    // Home hides its navigation bar: the bar goes on the page itself.
+                    HomeView().modifier(DemoBarInset()).withRoutes()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+            }
+            Tab(String(localized: "tab.search"), systemImage: "magnifyingglass", value: AppTab.search) {
+                NavigationStack(path: $model.searchPath) {
+                    SearchView().withRoutes()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(DemoBarInset())
+            }
+            Tab(String(localized: "tab.library"), systemImage: "square.stack.fill", value: AppTab.library) {
+                NavigationStack(path: $model.libraryPath) {
+                    LibraryView().withRoutes()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(DemoBarInset())
+            }
+            Tab(String(localized: "tab.player"), systemImage: "hifispeaker.fill", value: AppTab.player) {
+                NavigationStack {
+                    PlayerSettingsView()
+                }
+                .modifier(MiniPlayerInset(namespace: playerNamespace))
+                .modifier(DemoBarInset())
+            }
+        }
+        .modifier(MiniPlayerAccessory(namespace: playerNamespace))
+        .fullScreenCover(isPresented: $model.showNowPlaying) {
+            NowPlayingView()
+                .navigationTransition(.zoom(sourceID: "miniplayer", in: playerNamespace))
+        }
+        .overlay(alignment: .top) {
+            if let toast = model.toast {
+                Text(toast)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.35), value: model.toast)
+        .onChange(of: model.tab) { Haptics.select() }
+        .onChange(of: model.catalog.updateNote) {
+            if let note = model.catalog.updateNote {
+                model.showToast(note)
+                model.catalog.updateNote = nil
+            }
+        }
+        .task { await handleLaunchScreen() }
+    }
+
+    /// `-HAPScreen …`: open a given screen at launch (screenshots, UI checks).
+    private func handleLaunchScreen() async {
+        guard !handledLaunchScreen, let screen = LaunchOptions.screen else { return }
+        handledLaunchScreen = true
+        try? await Task.sleep(for: .seconds(1.5))
+        let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
+        switch parts.first {
+        case "nowplaying", "sound":
+            model.showNowPlaying = true
+        case "album":
+            if let id = parts.last.flatMap(Int.init) {
+                for _ in 0..<20 where model.catalog.album(id: id) == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                model.open(.album(model.catalog.album(id: id) ?? Album(id: id, name: "")))
+            }
+        case "artist":
+            if let id = parts.last.flatMap(Int.init) {
+                for _ in 0..<20 where !model.catalog.artists.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let artist = model.catalog.artists.first(where: { $0.id == id }) { model.open(.artist(artist)) }
+            }
+        case "playlist":
+            if let id = parts.last.flatMap(Int.init) {
+                for _ in 0..<20 where !model.catalog.playlists.contains(where: { $0.id == id }) { try? await Task.sleep(for: .milliseconds(250)) }
+                if let pl = model.catalog.playlists.first(where: { $0.id == id }) { model.open(.playlist(pl)) }
+            }
+        default: break
+        }
+    }
+}
+
+extension View {
+    func withRoutes() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .album(let album): AlbumDetailView(album: album)
+            case .albumTrack(let album, let track): AlbumDetailView(album: album, highlight: track)
+            case .artist(let artist): ArtistDetailView(artist: artist)
+            case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
+            case .favorites: FavoritesView()
+            }
+        }
+    }
+}

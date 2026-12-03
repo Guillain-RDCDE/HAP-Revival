@@ -104,7 +104,7 @@ themselves on a headless runner and CI runs them in their own job under `xvfb-ru
 xvfb-run -a python -m pytest tests/test_hap_gui_fix.py tests/test_hap_gui_app.py
 ```
 
-`tools/smoke_live.py` is the check to run against your own player; the suite runs it against the
+`research/tools/smoke_live.py` is the check to run against your own player; the suite runs it against the
 mock too (`--port`), so a regression in the checks themselves shows up without hardware.
 
 - **Markdown**: prefer compact prose, tables for catalogs, ASCII diagrams where they help. Don't add a section unless it earns its place.
@@ -118,13 +118,17 @@ release is three steps and a click:
 
 1. Bump `VERSION` in `tools/hap_update.py` and turn the CHANGELOG's *Unreleased* section into
    `## [hap-sync-vX.Y.Z] — date`.
-2. Tag that commit `hap-sync-vX.Y.Z` and push the tag, or run the *Release HAP Sync* workflow from
-   the Actions tab on that commit (it then creates the tag from `VERSION` itself). The workflow
-   builds `HapSync.exe` on Windows, refuses a tag that does not match `VERSION`, and opens a
-   **draft** release with the exe and `SHA256SUMS.txt` attached.
+2. Tag that commit `hap-sync-vX.Y.Z` and push the tag, or run the *Release HAP Manager* workflow
+   from the Actions tab on that commit (it then creates the tag from `VERSION` itself). The
+   workflow builds `HAPManager.exe` on Windows, refuses a tag that does not match `VERSION`, and
+   opens a **draft** release with the exe, the same file as `HapSync.exe` (so that copies of HAP
+   Sync installed before the rename update themselves) and `SHA256SUMS.txt` attached. The tag
+   keeps its `hap-sync-v` prefix for the same reason. The macOS app is built, signed and
+   notarized with `tools/build_mac.sh` and added to the draft as `HAP-Manager-macOS.zip`, its sum
+   appended to `SHA256SUMS.txt`.
 3. Write the notes as `.github/release-notes/hap-sync-vX.Y.Z.md` (`{{SHA256}}` becomes the exe's
    digest) and run *Publish release* from the Actions tab with the tag; it titles the draft, fills
-   the notes and publishes it. From that moment every installed copy offers the update: HAP Sync
+   the notes and publishes it. From that moment every installed copy offers the update: HAP Manager
    in its footer, the web remote in its banner, the command-line tools at the end of a run.
 
 Work branches are deleted once merged, by *Delete merged branches* from the Actions tab (it refuses

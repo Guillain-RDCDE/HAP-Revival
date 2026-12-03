@@ -16,17 +16,27 @@ The hardware still sings. This is the rest of the story.
 
 <br>
 
-[![Release](https://img.shields.io/github/v/release/Guillain-RDCDE/HAP-Revival?color=2ea043&label=HAP%20Sync&style=flat-square)](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Guillain-RDCDE/HAP-Revival?color=2ea043&label=HAP%20Manager&style=flat-square)](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest)
 &nbsp;
 [![Tests](https://img.shields.io/github/actions/workflow/status/Guillain-RDCDE/HAP-Revival/python-lint.yml?branch=main&label=tests&style=flat-square)](https://github.com/Guillain-RDCDE/HAP-Revival/actions/workflows/python-lint.yml)
 &nbsp;
 [![License](https://img.shields.io/badge/code-MIT-blue?style=flat-square)](LICENSE)
 
-[**Download HAP Sync**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) (it updates itself from then on) &nbsp;·&nbsp;
-[I own a HAP](docs/REFERENCE.md#own-a-hap-start-here) &nbsp;·&nbsp;
-[Phone remote](docs/13-control-app.md) &nbsp;·&nbsp;
-[How it works](docs/REFERENCE.md#under-the-hood) &nbsp;·&nbsp;
-[Documentation](docs/00-overview.md)
+### Three things to install
+
+| [HAP Manager](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest) | [HAP Revival for iPhone](apps/ios/README.md) | [HAP Revival for Android](apps/android/README.md) |
+|:---:|:---:|:---:|
+| The program for Windows and macOS. Copies your music, adds the missing album covers, rebuilds your Spotify lists, repairs the library, and starts the phone remote. It updates itself. | The remote in your pocket: now playing, your whole library, whole albums, playlists, covers. | The same remote for Android phones. |
+| [**Windows**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAPManager.exe) · [**macOS**](https://github.com/Guillain-RDCDE/HAP-Revival/releases/latest/download/HAP-Manager-macOS.zip) | [**App Store**](https://apps.apple.com/app/id6841986729) · *in review, coming soon* | [**Google Play**](https://play.google.com/store/apps/details?id=us.poulpe.haprevival) · *in review, coming soon* |
+
+HAP Manager replaces HAP Sync and HAP List: copies already installed become HAP Manager by themselves.
+
+<br>
+
+New here? [Start here](docs/START-HERE.md), five minutes, no jargon. &nbsp;·&nbsp;
+For tinkerers: [the reference](docs/REFERENCE.md#own-a-hap-start-here) &nbsp;·&nbsp;
+[how it works](docs/REFERENCE.md#under-the-hood) &nbsp;·&nbsp;
+[every document](docs/00-overview.md)
 
 </div>
 

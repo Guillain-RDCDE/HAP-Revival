@@ -50,7 +50,9 @@ Not here:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import socket
 import sys
 import threading
 import time
@@ -382,6 +384,11 @@ class Forbidden(ValueError):
     """A POST the handler refuses with 403 and this message."""
 
 
+def _opt_int(params: dict, key: str) -> int | None:
+    value = params.get(key)
+    return None if value is None else int(value)
+
+
 #: POST actions that take their parameters from the JSON body and answer `{ok: true}`.
 SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
     # The reliable play/pause control. Sony's pausePlayingContent is a toggle,
@@ -395,6 +402,11 @@ SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
     "/api/wake": lambda hap, p: hap.wake(),
     "/api/seek": lambda hap, p: hap.seek_seconds(float(p.get("position_sec", 0))),
     "/api/play-track": lambda hap, p: hap.play_track(int(p["track_id"])),
+    # A whole album or playlist as the queue, from its first track or `track_id`.
+    "/api/play-album": lambda hap, p: hap.play_album(int(p["album_id"]), _opt_int(p, "track_id")),
+    "/api/play-playlist": lambda hap, p: hap.play_playlist(
+        int(p["playlist_id"]), _opt_int(p, "track_id")
+    ),
     "/api/set-sound": lambda hap, p: hap.set_sound_setting(str(p["target"]), str(p["value"])),
     "/api/set-volume": lambda hap, p: hap.set_volume(int(p["volume"])),
     "/api/mute-toggle": lambda hap, p: hap.mute_toggle(),
@@ -657,6 +669,11 @@ class HAPHandler(BaseHTTPRequestHandler):
                 page = lib.artist_albums(int(parts[1]), offset, limit)
             elif len(parts) == 3 and parts[0] == "albums" and parts[2] == "tracks":
                 page = lib.album_tracks(int(parts[1]), offset, limit)
+                # The player lists an album's tracks in no particular order; show
+                # them in the order "Play all" plays them.
+                page.items.sort(
+                    key=lambda t: (int(t.get("disk_number") or 1), int(t.get("track_number") or 0))
+                )
             elif len(parts) == 3 and parts[0] == "playlists" and parts[2] == "tracks":
                 page = lib.playlist_tracks(int(parts[1]), offset, limit)
             else:
@@ -783,6 +800,25 @@ class HAPHandler(BaseHTTPRequestHandler):
         started = HARVEST.start(self.library)
         return {"started": started, "running": HARVEST.running}
 
+    def _post_playlist_edit(self, params: dict, move: bool) -> dict:
+        # The page sends the track it saw at that place: if the playlist changed
+        # since, the edit is refused rather than applied to another track.
+        pid, pos = int(params["playlist_id"]), int(params["position"])
+        tid = _opt_int(params, "track_id")
+        if move:
+            version = self.hap.move_in_playlist(pid, pos, int(params["to"]), track_id=tid)
+        else:
+            version = self.hap.remove_from_playlist(pid, pos, track_id=tid)
+        if self.library is not None:
+            self.library.forget_playlists()  # its track counts just changed
+        return {"ok": True, "version": version}
+
+    def _post_playlist_remove(self, params: dict) -> dict:
+        return self._post_playlist_edit(params, move=False)
+
+    def _post_playlist_move(self, params: dict) -> dict:
+        return self._post_playlist_edit(params, move=True)
+
     def _post_set_favorite(self, params: dict) -> dict:
         # Needs the current track's id; re-read it rather than trusting the page.
         np = self.hap.now_playing()
@@ -798,6 +834,8 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/update/apply": _post_update_apply,
         "/api/library/harvest": _post_harvest,
         "/api/set-favorite": _post_set_favorite,
+        "/api/playlist/remove": _post_playlist_remove,
+        "/api/playlist/move": _post_playlist_move,
     }
 
 
@@ -830,6 +868,59 @@ def build_parser() -> argparse.ArgumentParser:
         f"(default {hap_notify.DEFAULT_LISTEN_PORT}).",
     )
     return parser
+
+
+class RemoteServer(ThreadingHTTPServer):
+    """The web remote's server when HAP Manager starts it.
+
+    Windows lets two programs bind the same port when SO_REUSEADDR is set, which
+    `http.server` does: the remote would then share a port another program
+    holds instead of moving to the next one. So there it claims the port
+    exclusively, and elsewhere keeps the usual reuse (a quick restart works).
+    """
+
+    allow_reuse_address = not sys.platform.startswith("win")
+    daemon_threads = True
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows only
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def start_server(
+    ip: str,
+    *,
+    bind: str = "0.0.0.0",  # noqa: S104 - the point is that a phone on the LAN can reach it
+    port: int = DEFAULT_HTTP_PORT,
+    tries: int = 10,
+    push: bool = True,
+) -> tuple[RemoteServer, threading.Thread]:
+    """Serve the web remote for `ip` on a background thread (HAP Manager's Player tab).
+
+    Takes the first free port from `port` on, up to `tries` ports. The caller
+    stops it with `server.shutdown(); server.server_close()`. Nothing is asked
+    of the player until a browser opens the page.
+    """
+    HAPHandler.hap = HAP(ip)
+    HAPHandler.library = hap_library.Library(ip)
+    HARVEST.load_cached(ip)
+    HAPHandler.push = None
+    if push:
+        with contextlib.suppress(OSError):
+            HAPHandler.push = PushWatcher(ip)
+            HAPHandler.push.start()
+    last: OSError | None = None
+    for candidate in range(port, port + max(1, tries)):
+        try:
+            server = RemoteServer((bind, candidate), HAPHandler)
+        except OSError as e:
+            last = e
+            continue
+        thread = threading.Thread(target=server.serve_forever, daemon=True, name="webui")
+        thread.start()
+        return server, thread
+    raise OSError(f"no free port from {port} to {port + tries - 1}: {last}")
 
 
 def main(argv: list[str] | None = None) -> int:

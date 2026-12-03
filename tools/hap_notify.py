@@ -254,7 +254,14 @@ class HapNotifier:
         self.close()
 
     def open(self) -> None:
-        """Bind the listening socket and subscribe."""
+        """Bind the listening socket and subscribe. A second call does nothing.
+
+        ``main()`` opens early to report a bind or subscribe error before it
+        prints anything, then enters ``with notifier:``. Binding the same port
+        twice works on Windows but fails on macOS ("Address already in use").
+        """
+        if self._sock is not None:
+            return
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         # Every interface: the player pushes from the LAN, not from loopback.
@@ -458,7 +465,7 @@ def main(argv: list[str] | None = None) -> int:
         _t(
             "notify.subscribed",
             ip=f"{args.ip}:{args.api_port}",
-            port=args.port,
+            port=notifier.listen_port,
             renew=int((notifier.subscription_seconds or 0) * REARM_FRACTION),
         )
     )

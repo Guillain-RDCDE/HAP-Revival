@@ -1,33 +1,36 @@
 #!/usr/bin/env python3
 """
-HAP List — the window.
+HAP Manager's Spotify tab (formerly the separate program HAP List).
 
 Rebuilds a list exported from a streaming service on the HAP, from the music on
 its disk: liked songs become the player's Favourites, a playlist becomes a real
 playlist. Same engine as `hap_list.py`; this is the same thing without a
 command line.
 
-Independent from HAP Sync on purpose: you can use one without the other. HAP
-Sync only links to it (Tools menu).
+Spotify no longer lets new apps read your lists, so the list comes from
+Exportify, a free web page that saves a playlist as a CSV file. Click the
+Exportify button, export a playlist there: the tab watches the Downloads folder
+and picks the new file up by itself. "Choose…" still opens any file, and a CSV
+dropped on the program's icon opens here too.
 
-One window, top to bottom: the player, the list, what to rebuild, where the
-catalogue comes from, then Analyse (writes nothing to the player) and Apply.
-The table shows every song with what was found for it; the missing ones are
-also written as a checklist you can open.
+Top to bottom: the list, what to rebuild, where the catalogue comes from, then
+Analyse (writes nothing to the player) and Apply. The table shows every song
+with what was found for it; the missing ones are also written as a checklist
+you can open. The player's address is the one on the Player tab.
 
 Run from source:
-    python tools/hap_list_gui.py
+    python tools/hap_manager.py          # the whole program
+    python tools/hap_list_gui.py         # the same, opened on this tab
 
 Blocking work (catalogue, matching, writes) runs on a worker thread that
-reports through a queue; tkinter is only touched from the main thread, as in
-HAP Sync. Settings persist to `hap_list.json` next to the program; the player
-address is taken from HAP Sync's `hap_sync.json` when there is one.
+reports through a queue; tkinter is only touched from the main thread.
+Settings live in the shared `hap_sync.json`, under "spotify" (hap_settings.py).
 """
 
 from __future__ import annotations
 
 import contextlib
-import json
+import csv
 import os
 import queue
 import subprocess
@@ -41,58 +44,26 @@ from tkinter import filedialog, messagebox, ttk
 
 import hap_list
 
-import discover
 import hap_library
+import hap_settings
 import i18n
 from hap_common import API_PORT
 
-_APP_DIR = (
-    Path(sys.executable).resolve().parent
-    if getattr(sys, "frozen", False)
-    else Path(__file__).resolve().parent
-)
-CONFIG_PATH = _APP_DIR / "hap_list.json"
-HAP_SYNC_CONFIG = _APP_DIR / "hap_sync.json"
 POLL_MS = 80
 DOC_URL = (
     "https://github.com/Guillain-RDCDE/HAP-Revival/blob/main/docs/21-playlists-and-hap-list.md"
 )
 EXPORTIFY_URL = "https://exportify.app"
 TIMEOUT = 300.0
+#: How long the Downloads folder is watched after the Exportify button.
+WATCH_SECONDS = 20 * 60
+WATCH_EVERY_MS = 1000
 
 VERDICTS = ("sure", "likely", "missing")
+LIST_SUFFIXES = (".csv", ".json", ".txt")
 
 
 # ---------- pure helpers (tested without a display) ----------
-
-
-def load_settings(path: Path | None = None, sync_path: Path | None = None) -> dict:
-    """Saved settings, with the player address borrowed from HAP Sync if needed."""
-    path = path or CONFIG_PATH
-    sync_path = sync_path or HAP_SYNC_CONFIG
-    out = {
-        "host": "",
-        "list": "",
-        "mode": "playlist",
-        "name": "",
-        "catalog_mode": "harvest",
-        "catalog": "",
-        "replace": False,
-    }
-    with contextlib.suppress(OSError, ValueError):
-        saved = json.loads(path.read_bytes().decode("utf-8"))
-        if isinstance(saved, dict):
-            out.update({k: saved[k] for k in out if k in saved})
-    if not out["host"]:
-        with contextlib.suppress(OSError, ValueError, AttributeError):
-            out["host"] = str(json.loads(sync_path.read_bytes().decode("utf-8")).get("host", ""))
-    return out
-
-
-def save_settings(settings: dict, path: Path | None = None) -> None:
-    (path or CONFIG_PATH).write_bytes(
-        json.dumps(settings, indent=1, ensure_ascii=False).encode("utf-8")
-    )
 
 
 def harvest_age(host: str) -> float | None:
@@ -136,24 +107,112 @@ def open_path(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)])  # noqa: S603, S607
 
 
-# ---------- the window ----------
+def downloads_dir() -> Path:
+    """The Downloads folder: the one Windows says (it can be moved), else ~/Downloads."""
+    if sys.platform.startswith("win"):
+        with contextlib.suppress(OSError, ImportError):
+            import winreg
+
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+            )
+            with key:
+                value, _kind = winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")
+            folder = Path(os.path.expandvars(str(value)))
+            if folder.is_dir():
+                return folder
+    return Path.home() / "Downloads"
 
 
-class App:
-    def __init__(self, root: tk.Tk | None = None) -> None:
-        self.root = root or tk.Tk()
-        self.lang = i18n.detect_lang()
+def looks_like_exportify(path: Path) -> bool:
+    """A CSV whose header is Exportify's ("Track Name", "Artist Name(s)"...)."""
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            header = next(csv.reader(fh), [])
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return False
+    cols = {c.strip() for c in header}
+    return "Track Name" in cols and bool(cols & {"Artist Name(s)", "Track URI"})
+
+
+def new_exportify_csv(folder: Path, since: float, seen: set[str] | None = None) -> Path | None:
+    """The newest Exportify CSV that appeared in `folder` at or after `since`, or None.
+
+    Half-downloaded files are skipped: browsers write under another name
+    (.crdownload, .part, .download) and rename when done, and an empty file is
+    not done either. `seen` holds paths already rejected, so they are not
+    reopened every second.
+    """
+    seen = seen if seen is not None else set()
+    try:
+        entries = list(Path(folder).iterdir())
+    except OSError:
+        return None
+    fresh = []
+    for p in entries:
+        if p.suffix.lower() != ".csv" or str(p) in seen:
+            continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        if st.st_mtime + 2 < since or st.st_size == 0:
+            continue
+        fresh.append((st.st_mtime, p))
+    for _mtime, p in sorted(fresh, reverse=True):
+        if looks_like_exportify(p):
+            return p
+        seen.add(str(p))
+    return None
+
+
+def list_path_from_args(argv: list[str]) -> Path | None:
+    """A list file handed over on the command line (a CSV dropped on the program's icon)."""
+    for arg in argv:
+        p = Path(arg)
+        if not arg.startswith("-") and p.suffix.lower() in LIST_SUFFIXES and p.is_file():
+            return p
+    return None
+
+
+# ---------- the tab ----------
+
+
+class SpotifyTab:
+    """Everything on the Spotify tab. `parent` is the tab's frame in the window.
+
+    `host_var` is the Player tab's address; `config_path` the shared settings
+    file; `show_player` brings the Player tab forward.
+    """
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        *,
+        root: tk.Tk,
+        host_var: tk.StringVar,
+        lang: str,
+        config_path: Path,
+        show_player=None,
+    ) -> None:
+        self.root = root
+        self.parent = parent
+        self.lang = lang
+        self.config_path = Path(config_path)
+        self._show_player = show_player
         self._i18n: list = []
-        self.root.geometry("900x680")
-        self.root.minsize(760, 560)
         self.q: queue.Queue = queue.Queue()
         self.busy = False
         self.analysis: hap_list.Analysis | None = None
         self._rows: list[tuple] = []
         self._sort = (0, False)
+        self._watch_until = 0.0
+        self._watch_since = 0.0
+        self._watch_seen: set[str] = set()
 
-        s = load_settings()
-        self.host_var = tk.StringVar(value=s["host"])
+        s = hap_settings.load_spotify(self.config_path)
+        self.host_var = host_var
         self.list_var = tk.StringVar(value=s["list"])
         self.mode_var = tk.StringVar(value=s["mode"])
         self.name_var = tk.StringVar(value=s["name"])
@@ -163,10 +222,11 @@ class App:
         self.status_var = tk.StringVar()
         self.summary_var = tk.StringVar()
         self.catalog_info_var = tk.StringVar()
+        self.watch_var = tk.StringVar()
 
         self._build()
         self._retranslate()
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.host_var.trace_add("write", lambda *_a: self._refresh_catalog_info())
         self.root.after(POLL_MS, self._poll)
 
     # ---------- i18n ----------
@@ -179,68 +239,59 @@ class App:
         return widget
 
     def _retranslate(self) -> None:
-        self.root.title(self._T("list.window_title"))
         for apply_fn, key in self._i18n:
             with contextlib.suppress(tk.TclError):
                 apply_fn(self._T(key))
         for col, key in zip(self.tree["columns"], self._col_keys, strict=True):
             self.tree.heading(col, text=self._T(key))
-        if not self.busy:
+        if not self.busy and not self.status_var.get():
             self.status_var.set(self._T("list.status.ready"))
         self._refresh_catalog_info()
         if self.analysis:
             self._show_summary()
+            self._fill_table()
 
     def _set_language(self, code: str) -> None:
         if code in i18n.CATALOGS:
             self.lang = code
+            self.status_var.set("")
             self._retranslate()
 
     # ---------- layout ----------
 
     def _build(self) -> None:
-        menubar = tk.Menu(self.root)
-        lang_menu = tk.Menu(menubar, tearoff=0)
-        self.lang_var = tk.StringVar(value=self.lang)
-        for code, label in i18n.LANGUAGES.items():
-            lang_menu.add_radiobutton(
-                label=label,
-                variable=self.lang_var,
-                value=code,
-                command=lambda c=code: self._set_language(c),
-            )
-        menubar.add_cascade(label="Language / Langue", menu=lang_menu)
-        help_menu = tk.Menu(menubar, tearoff=0)
-        help_menu.add_command(
-            label="HAP List — documentation", command=lambda: webbrowser.open(DOC_URL)
-        )
-        help_menu.add_command(label="Exportify", command=lambda: webbrowser.open(EXPORTIFY_URL))
-        menubar.add_cascade(label="?", menu=help_menu)
-        self.root.config(menu=menubar)
-
         pad = {"padx": 8, "pady": 4}
-        top = ttk.Frame(self.root, padding=8)
+        top = ttk.Frame(self.parent, padding=(8, 8, 8, 0))
         top.pack(fill="x")
 
-        # 1. The player
-        f = self._reg(ttk.LabelFrame(top, padding=6), "list.player")
+        # The player: set on the Player tab, shown here so nobody wonders.
+        f = ttk.Frame(top)
         f.pack(fill="x", **pad)
-        ttk.Entry(f, textvariable=self.host_var, width=18).pack(side="left")
-        self.find_btn = self._reg(ttk.Button(f, command=self.on_find), "list.find")
-        self.find_btn.pack(side="left", padx=6)
-
-        # 2. The list
-        f = self._reg(ttk.LabelFrame(top, padding=6), "list.list")
-        f.pack(fill="x", **pad)
-        ttk.Entry(f, textvariable=self.list_var).pack(side="left", fill="x", expand=True)
-        self._reg(ttk.Button(f, command=self.on_choose_list), "list.choose").pack(
+        self._reg(ttk.Label(f), "list.player_from_tab").pack(side="left")
+        ttk.Label(f, textvariable=self.host_var, font=("TkDefaultFont", 10, "bold")).pack(
             side="left", padx=6
         )
-        hint = self._reg(ttk.Label(f, foreground="#555", cursor="hand2"), "list.list_hint")
-        hint.pack(side="left")
-        hint.bind("<Button-1>", lambda _e: webbrowser.open(EXPORTIFY_URL))
+        if self._show_player:
+            self._reg(ttk.Button(f, command=self._show_player), "list.change_player").pack(
+                side="left"
+            )
 
-        # 3. What to rebuild
+        # 1. The list
+        f = self._reg(ttk.LabelFrame(top, padding=6), "list.list")
+        f.pack(fill="x", **pad)
+        row = ttk.Frame(f)
+        row.pack(fill="x")
+        self.exportify_btn = self._reg(ttk.Button(row, command=self.on_exportify), "list.exportify")
+        self.exportify_btn.pack(side="left")
+        ttk.Entry(row, textvariable=self.list_var).pack(side="left", fill="x", expand=True, padx=6)
+        self._reg(ttk.Button(row, command=self.on_choose_list), "list.choose").pack(side="left")
+        help_lbl = self._reg(
+            ttk.Label(f, foreground="#555", justify="left", wraplength=820), "list.exportify_help"
+        )
+        help_lbl.pack(anchor="w", pady=(4, 0))
+        ttk.Label(f, textvariable=self.watch_var, foreground="#2a6f3a").pack(anchor="w")
+
+        # 2. What to rebuild
         f = self._reg(ttk.LabelFrame(top, padding=6), "list.rebuild")
         f.pack(fill="x", **pad)
         self._reg(
@@ -254,7 +305,7 @@ class App:
             side="left", padx=8
         )
 
-        # 4. The catalogue
+        # 3. The catalogue
         f = self._reg(ttk.LabelFrame(top, padding=6), "list.catalog")
         f.pack(fill="x", **pad)
         row = ttk.Frame(f)
@@ -281,7 +332,7 @@ class App:
         )
         self._reg(ttk.Button(row, command=self.on_choose_catalog), "list.choose").pack(side="left")
 
-        # 5. Actions
+        # 4. Actions
         f = ttk.Frame(top)
         f.pack(fill="x", **pad)
         self.analyse_btn = self._reg(ttk.Button(f, command=self.on_analyse), "list.analyse")
@@ -296,8 +347,8 @@ class App:
             side="left", padx=12
         )
 
-        # 6. Results
-        body = ttk.Frame(self.root, padding=(16, 0, 16, 8))
+        # 5. Results
+        body = ttk.Frame(self.parent, padding=(16, 0, 16, 8))
         body.pack(fill="both", expand=True)
         cols = ("n", "verdict", "title", "artist", "found")
         self._col_keys = (
@@ -307,7 +358,7 @@ class App:
             "list.col.artist",
             "list.col.found",
         )
-        self.tree = ttk.Treeview(body, columns=cols, show="headings", height=12)
+        self.tree = ttk.Treeview(body, columns=cols, show="headings", height=8)
         for i, (col, width) in enumerate(zip(cols, (40, 90, 240, 180, 280), strict=True)):
             self.tree.column(col, width=width, anchor="w", stretch=col != "n")
             self.tree.heading(col, command=lambda c=i: self._sort_by(c))
@@ -318,7 +369,7 @@ class App:
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="left", fill="y")
 
-        foot = ttk.Frame(self.root, padding=(16, 0, 16, 10))
+        foot = ttk.Frame(self.parent, padding=(16, 0, 16, 10))
         foot.pack(fill="x")
         self.progress = ttk.Progressbar(foot, mode="determinate")
         self.progress.pack(fill="x")
@@ -326,9 +377,9 @@ class App:
 
     # ---------- small UI helpers ----------
 
-    def _settings(self) -> dict:
+    def settings(self) -> dict:
+        """What the shared settings file keeps for this tab."""
         return {
-            "host": self.host_var.get().strip(),
             "list": self.list_var.get().strip(),
             "mode": self.mode_var.get(),
             "name": self.name_var.get().strip(),
@@ -337,10 +388,9 @@ class App:
             "replace": bool(self.replace_var.get()),
         }
 
-    def _on_close(self) -> None:
+    def save(self) -> None:
         with contextlib.suppress(OSError):
-            save_settings(self._settings())
-        self.root.destroy()
+            hap_settings.save_section(self.config_path, hap_settings.SPOTIFY, self.settings())
 
     def _refresh_catalog_info(self) -> None:
         age = harvest_age(self.host_var.get().strip())
@@ -379,11 +429,14 @@ class App:
 
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
-        for b in (self.find_btn, self.read_btn, self.analyse_btn):
+        for b in (self.read_btn, self.analyse_btn):
             b.state(["disabled"] if busy else ["!disabled"])
         ready = not busy and self.analysis is not None
         self.apply_btn.state(["!disabled"] if ready else ["disabled"])
         self.missing_btn.state(["!disabled"] if ready else ["disabled"])
+
+    def _title(self) -> str:
+        return self._T("gui.app_title")
 
     # ---------- worker plumbing ----------
 
@@ -417,16 +470,14 @@ class App:
                 self._handle(tag, d)
         except queue.Empty:
             pass
-        self.root.after(POLL_MS, self._poll)
+        with contextlib.suppress(tk.TclError):
+            self.root.after(POLL_MS, self._poll)
 
     def _handle(self, tag: str, d: dict) -> None:
         if tag == "status":
             self.status_var.set(self._T(d["key"], **d["kw"]))
         elif tag == "progress":
             self.progress.configure(maximum=max(1, d["total"]), value=d["done"])
-        elif tag == "host":
-            self.host_var.set(d["ip"])
-            self._refresh_catalog_info()
         elif tag == "analysis":
             self.analysis = d["analysis"]
             self._rows = table_rows(self.analysis.results)
@@ -436,25 +487,71 @@ class App:
             self._refresh_catalog_info()
         elif tag == "error":
             self.status_var.set(d["text"])
-            messagebox.showerror(self._T("list.window_title"), d["text"])
+            messagebox.showerror(self._title(), d["text"])
         elif tag == "info":
-            messagebox.showinfo(self._T("list.window_title"), self._T(d["key"], **d["kw"]))
+            messagebox.showinfo(self._title(), self._T(d["key"], **d["kw"]))
         elif tag == "done":
             self._set_busy(False)
 
     def _progress(self, done: int, total: int) -> None:
         self._emit("progress", done=done, total=total)
 
-    # ---------- actions ----------
+    # ---------- the list: Exportify, the Downloads folder, a file ----------
+
+    def load_list(self, path: str | Path, *, how: str = "list.loaded") -> None:
+        """Use this file as the list (from the picker, the watcher or a drop)."""
+        path = Path(path)
+        self.list_var.set(str(path))
+        self.name_var.set(path.stem)
+        self.analysis = None
+        self._rows = []
+        self._fill_table()
+        self.summary_var.set("")
+        self._set_busy(self.busy)
+        self.watch_var.set(self._T(how, name=path.name))
+
+    def on_exportify(self) -> None:
+        """Open Exportify and watch the Downloads folder for the CSV it saves."""
+        webbrowser.open(EXPORTIFY_URL)
+        self.start_watch()
+
+    def start_watch(self, folder: Path | None = None, now: float | None = None) -> None:
+        self._watch_folder = folder or downloads_dir()
+        self._watch_since = time.time() if now is None else now
+        self._watch_until = self._watch_since + WATCH_SECONDS
+        self._watch_seen = set()
+        self.watch_var.set(self._T("list.watching", folder=str(self._watch_folder)))
+        self.root.after(WATCH_EVERY_MS, self._watch_tick)
+
+    def stop_watch(self) -> None:
+        self._watch_until = 0.0
+
+    @property
+    def watching(self) -> bool:
+        return self._watch_until > 0
+
+    def _watch_tick(self) -> None:
+        if not self.watching:
+            return
+        if time.time() > self._watch_until:
+            self.stop_watch()
+            self.watch_var.set(self._T("list.watch_stopped"))
+            return
+        found = new_exportify_csv(self._watch_folder, self._watch_since, self._watch_seen)
+        if found is not None:
+            self.stop_watch()
+            self.load_list(found, how="list.picked_up")
+            return
+        with contextlib.suppress(tk.TclError):
+            self.root.after(WATCH_EVERY_MS, self._watch_tick)
 
     def on_choose_list(self) -> None:
         path = filedialog.askopenfilename(
             filetypes=[("CSV / JSON / TXT", "*.csv *.json *.txt"), ("*", "*")]
         )
         if path:
-            self.list_var.set(path)
-            if not self.name_var.get().strip():
-                self.name_var.set(Path(path).stem)
+            self.stop_watch()
+            self.load_list(path)
 
     def on_choose_catalog(self) -> None:
         path = filedialog.askopenfilename(filetypes=[("hdd_browse.db", "*.db"), ("*", "*")])
@@ -462,21 +559,12 @@ class App:
             self.catalog_var.set(path)
             self.catalog_mode_var.set("copy")
 
-    def on_find(self) -> None:
-        def job():
-            self._status("list.status.finding")
-            scan = discover.find_hap(prefixes=discover.local_subnet_prefixes())
-            if scan.found is None:
-                raise hap_list.HapListError(self._T("list.err.not_found"))
-            self._emit("host", ip=scan.found.ip)
-            self._status("list.status.found", model=scan.found.model, ip=scan.found.ip)
-
-        self._run(job)
+    # ---------- actions ----------
 
     def on_read_catalog(self) -> None:
         host = self.host_var.get().strip()
         if not host:
-            messagebox.showwarning(self._T("list.window_title"), self._T("list.err.no_host"))
+            messagebox.showwarning(self._title(), self._T("list.err.no_host"))
             return
 
         def job():
@@ -498,16 +586,16 @@ class App:
         host = self.host_var.get().strip()
         lst = self.list_var.get().strip()
         if not host:
-            messagebox.showwarning(self._T("list.window_title"), self._T("list.err.no_host"))
+            messagebox.showwarning(self._title(), self._T("list.err.no_host"))
             return None
         if not lst or not Path(lst).is_file():
-            messagebox.showwarning(self._T("list.window_title"), self._T("list.err.no_list"))
+            messagebox.showwarning(self._title(), self._T("list.err.no_list"))
             return None
         catalog = None
         if self.catalog_mode_var.get() == "copy":
             catalog = self.catalog_var.get().strip()
             if not catalog or not Path(catalog).is_file():
-                messagebox.showwarning(self._T("list.window_title"), self._T("list.err.no_catalog"))
+                messagebox.showwarning(self._title(), self._T("list.err.no_catalog"))
                 return None
         return host, Path(lst), catalog
 
@@ -538,7 +626,7 @@ class App:
         replace = bool(self.replace_var.get())
         key = "list.confirm.favorites" if mode == "favorites" else "list.confirm.playlist"
         n = len(a.ids)
-        if not messagebox.askyesno(self._T("list.window_title"), self._T(key, n=n, name=name)):
+        if not messagebox.askyesno(self._title(), self._T(key, n=n, name=name)):
             return
 
         def job():
@@ -565,9 +653,12 @@ class App:
             open_path(self.analysis.missing)
 
 
-def main() -> int:
-    App().root.mainloop()
-    return 0
+def main(argv: list[str] | None = None) -> int:
+    """HAP List's old entry point: HAP Manager, opened on the Spotify tab."""
+    import hap_manager
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    return hap_manager.main(["--tab", "spotify", *args])
 
 
 if __name__ == "__main__":

@@ -157,7 +157,32 @@ def _os_lang() -> str | None:
             loc = locale.getdefaultlocale()[0]  # type: ignore[attr-defined]
         except (ValueError, AttributeError):
             loc = None
-    return normalize_lang(loc)
+    return normalize_lang(loc) or (_mac_lang() if sys.platform == "darwin" else None)
+
+
+def _mac_lang() -> str | None:
+    """The first language in macOS's preferences.
+
+    An app opened from the Finder gets no LANG, so the locale module sees
+    nothing; System Settings' language list is in the global defaults.
+    """
+    import subprocess
+
+    try:
+        # macOS's own defaults tool, an argument list, no shell.
+        out = subprocess.run(
+            ["/usr/bin/defaults", "read", "-g", "AppleLanguages"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in out.splitlines():
+        lang = normalize_lang(line.strip().strip('",()'))
+        if lang:
+            return lang
+    return None
 
 
 def detect_lang(

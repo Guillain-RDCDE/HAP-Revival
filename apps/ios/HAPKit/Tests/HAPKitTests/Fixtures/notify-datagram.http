@@ -1,0 +1,7 @@
+NOTIFY * HTTP/1.1
+Content-Length: 101
+Content-Type: application/json
+SEQ: 7
+X-ContentServiceHostUUID: uuid:00000000-0000-1010-8000-104FA86F4B84
+
+{"event": "playingtrackChanged", "url": "http://127.0.0.1:60200/sony/contentplayer/v100/playinginfo"}
