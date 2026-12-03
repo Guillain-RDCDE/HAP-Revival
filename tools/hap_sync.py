@@ -1200,7 +1200,8 @@ def apply_covers(
                 emit("cover_not_local", album=a)
                 continue
             try:
-                jpeg = report.finder.image(a.look)
+                # The owner's own image (the cover editor), else the archive's.
+                jpeg = a.custom or report.finder.image(a.look)
             except (hap_covers.Offline, hap_covers.Transient, hap_covers.NotFound) as e:
                 emit("cover_album_failed", album=a, error=str(e) or "offline")
                 failed += 1

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-03, the cover editor)
+
+- **Covers, as pictures.** HAP Manager's Covers tab gets **See them as pictures**: the web remote's
+  new **Covers** page shows each album without a cover with the one proposed for it, ticks it with a
+  click, offers other covers and a search for any album (**Change**), and takes the owner's own image
+  dropped, pasted or picked (made a JPEG of at most 1000 px in the browser). Apply goes through the
+  same code as the tab ([`tools/hap_coverdesk.py`](tools/hap_coverdesk.py)). Changes only from the
+  computer running HAP Manager.
+- The check shows its results as they come, and looks three albums up at once (MusicBrainz's one
+  request a second is kept; the archive's index is fetched meanwhile).
+
 ### Changed (2026-12-03, the web remote rebuilt on the phone apps)
 
 - **[`tools/webui.py`](tools/webui.py) is now the phone apps in a browser** ([`tools/web/index.html`](tools/web/index.html)):

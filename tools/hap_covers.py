@@ -44,9 +44,11 @@ import os
 import posixpath
 import re
 import struct
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -64,6 +66,15 @@ from hap_media import is_audio
 USER_AGENT = f"HAP-Revival/{hap_update.VERSION} ( https://github.com/{hap_update.REPO} )"
 MB_SEARCH_URL = "https://musicbrainz.org/ws/2/release-group/"
 CAA_INDEX_URL = "https://coverartarchive.org/release-group/{id}"
+#: The archive's own small front image of a release group (a redirect; 404 when none).
+CAA_THUMB_URL = "https://coverartarchive.org/release-group/{id}/front-250"
+#: Choices offered for one album in the cover editor.
+CANDIDATE_LIMIT = 15
+#: The exact search is enough when it gives this many choices.
+ENOUGH_CANDIDATES = 4
+#: Albums looked up at once. MusicBrainz still gets one request a second (the
+#: limiter is shared); the archive's index, another host, is fetched meanwhile.
+LOOKUP_WORKERS = 3
 #: Seconds before a request is given up. Generous: the archive redirects to archive.org.
 TIMEOUT_SEC = 20.0
 #: At most one request per second to each host (MusicBrainz's rule; the archive gets the same).
@@ -99,6 +110,7 @@ STATUSES = (
     "unsupported",
     "offline",
     "error",
+    "custom",  # a cover the owner gave in the cover editor
 )
 
 
@@ -531,12 +543,19 @@ def album_identity(tags: list[Tags], rel_dir: str) -> AlbumInfo:
     return AlbumInfo(artist or f_artist, album or f_album, any(t.picture for t in tags), source)
 
 
-def search_url(artist: str, album: str) -> str:
+def search_query(artist: str, album: str) -> str:
+    """The exact search: this title by this artist, each as a quoted phrase."""
+
     def phrase(text: str) -> str:
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
-    query = f"releasegroup:{phrase(clean_album(album))} AND artist:{phrase(artist)}"
-    return f"{MB_SEARCH_URL}?query={quote(query)}&fmt=json&limit={SEARCH_LIMIT}"
+    return f"releasegroup:{phrase(clean_album(album))} AND artist:{phrase(artist)}"
+
+
+def search_url(artist: str, album: str) -> str:
+    return (
+        f"{MB_SEARCH_URL}?query={quote(search_query(artist, album))}&fmt=json&limit={SEARCH_LIMIT}"
+    )
 
 
 def credit_names(group: dict) -> list[str]:
@@ -692,13 +711,17 @@ class RateLimiter:
     ):
         self.interval, self.clock, self.sleep = interval, clock, sleep
         self._next = float("-inf")
+        self._lock = threading.Lock()
 
     def wait(self) -> None:
-        now = self.clock()
-        if now < self._next:
-            self.sleep(self._next - now)
-            now = self._next
-        self._next = now + self.interval
+        # Several lookups may run at once (see LOOKUP_WORKERS): each takes its slot
+        # under the lock, then sleeps outside it.
+        with self._lock:
+            now = self.clock()
+            start = max(now, self._next)
+            self._next = start + self.interval
+        if start > now:
+            self.sleep(start - now)
 
 
 class Lookup(NamedTuple):
@@ -734,6 +757,8 @@ class CoverFinder:
         self.limiters: dict[str, RateLimiter] = {}
         self.offline = False
         self._unsaved = 0
+        self._lock = threading.RLock()
+        self._searches: dict[str, list[dict]] = {}
 
     # -- cache
 
@@ -761,19 +786,23 @@ class CoverFinder:
         )
 
     def _remember(self, key: str, look: Lookup) -> None:
-        self.entries[key] = {**look._asdict(), "when": int(self.now())}
-        self._unsaved += 1
-        if self._unsaved >= SAVE_EVERY:
-            self.save()
+        with self._lock:
+            self.entries[key] = {**look._asdict(), "when": int(self.now())}
+            self._unsaved += 1
+            if self._unsaved >= SAVE_EVERY:
+                self.save()
 
     def save(self) -> None:
-        if not self._unsaved:
-            return
-        with contextlib.suppress(OSError):
-            write_json(
-                self.cache_path, {"version": CACHE_VERSION, "albums": self.entries}, atomic=True
-            )
-            self._unsaved = 0
+        with self._lock:
+            if not self._unsaved:
+                return
+            with contextlib.suppress(OSError):
+                write_json(
+                    self.cache_path,
+                    {"version": CACHE_VERSION, "albums": dict(self.entries)},
+                    atomic=True,
+                )
+                self._unsaved = 0
 
     # -- network
 
@@ -781,9 +810,10 @@ class CoverFinder:
         if self.offline:
             raise Offline("offline")
         host = urlsplit(url).hostname or ""
-        limiter = self.limiters.setdefault(
-            host, RateLimiter(MIN_INTERVAL_SEC, self.clock, self.sleep)
-        )
+        with self._lock:
+            limiter = self.limiters.setdefault(
+                host, RateLimiter(MIN_INTERVAL_SEC, self.clock, self.sleep)
+            )
         for pause in (*BACKOFF_SEC, None):
             limiter.wait()
             try:
@@ -836,6 +866,68 @@ class CoverFinder:
         self._remember(key, look)
         return look
 
+    # -- the cover editor: other choices, and a choice made by hand
+
+    def search(self, text: str, limit: int = CANDIDATE_LIMIT) -> list[dict]:
+        """Release groups for free text ("artist album"), best first, for the owner to pick.
+
+        Each: {group, title, artist, year, type, thumb} — `thumb` is the archive's
+        250-pixel front image, which the browser loads itself (404 when it has none).
+        """
+        text = " ".join(text.split())
+        if not text:
+            return []
+        with self._lock:
+            hit = self._searches.get(text)
+        if hit is not None:
+            return hit
+        url = f"{MB_SEARCH_URL}?query={quote(text)}&fmt=json&limit={int(limit)}"
+        groups = self._json(url).get("release-groups") or []
+        out = []
+        for g in groups if isinstance(groups, list) else []:
+            if not isinstance(g, dict) or not g.get("id"):
+                continue
+            names = credit_names(g)
+            gid = str(g["id"])
+            out.append(
+                {
+                    "group": gid,
+                    "title": str(g.get("title") or ""),
+                    "artist": names[0] if names else "",
+                    "year": str(g.get("first-release-date") or "")[:4],
+                    "type": str(g.get("primary-type") or ""),
+                    "thumb": CAA_THUMB_URL.format(id=quote(gid, safe="")),
+                }
+            )
+        with self._lock:
+            self._searches[text] = out
+        return out
+
+    def candidates(self, artist: str, album: str) -> list[dict]:
+        """Other choices for one album: its exact search first, then a looser one."""
+        seen: set[str] = set()
+        out: list[dict] = []
+        queries = []
+        if artist and album:
+            queries.append(search_query(artist, album))
+        queries.append(f"{artist} {clean_album(album)}".strip())
+        for q in queries:
+            for c in self.search(q):
+                if c["group"] not in seen:
+                    seen.add(c["group"])
+                    out.append(c)
+            if len(out) >= ENOUGH_CANDIDATES:
+                break  # a search costs a second of MusicBrainz: the loose one only if needed
+        return out
+
+    def choose(self, group: str, found: str = "") -> Lookup:
+        """The cover of one release group, picked by hand (raises NotFound when it has none)."""
+        index = self._json(CAA_INDEX_URL.format(id=quote(str(group), safe="")))
+        url = front_image_url(index)
+        if not url:
+            raise NotFound(f"no front cover for {group}")
+        return Lookup("match", str(group), found, url)
+
     def image_path(self, look: Lookup) -> Path:
         return self.image_dir / f"{re.sub(r'[^0-9A-Za-z-]', '_', look.group)}.jpg"
 
@@ -876,15 +968,18 @@ class AuditAlbum:
     status: str = ""  # one of STATUSES ('' until checked)
     detail: str = ""  # the candidate's name, the reason, or the unsupported extension
     look: Lookup | None = None
+    custom: bytes | None = None  # a JPEG the owner gave in the cover editor
 
     @property
     def applicable(self) -> bool:
-        """Is there a cover to apply? (found, or uncertain with a candidate's cover)"""
+        """Is there a cover to apply? (found, uncertain with a candidate's, or the owner's)"""
+        if self.custom:
+            return self.status != "unsupported"
         return self.status in ("found", "uncertain") and bool(self.look and self.look.image_url)
 
     @property
     def ticked_by_default(self) -> bool:
-        return self.status == "found" and self.applicable
+        return self.status in ("found", "custom") and self.applicable
 
     @property
     def found(self) -> str:
@@ -1004,20 +1099,25 @@ def audit(
             a.status, a.detail = "error", f"cannot read the tracks on the player ({e})"
         if a.status != "has_art":
             missing.append(a)
-    told_offline = False
-    try:
-        for i, a in enumerate(missing, 1):
-            if should_cancel and should_cancel():
-                break
-            if a.status:  # unsupported or unreadable: nothing to look up
-                emit("cover_result", album=a)
-                continue
+    told_offline = [False]
+    lock = threading.Lock()
+
+    def one(i: int, a: AuditAlbum) -> None:
+        if should_cancel and should_cancel():
+            return
+        if not a.status:  # unsupported or unreadable: nothing to look up
             emit("cover_lookup", i=i, total=len(missing), rel=a.rel)
             look_up(a, finder)
-            if a.status == "offline" and not told_offline:
-                told_offline = True
+        with lock:
+            if a.status == "offline" and not told_offline[0]:
+                told_offline[0] = True
                 emit("covers_offline")
             emit("cover_result", album=a)
+
+    try:
+        with ThreadPoolExecutor(LOOKUP_WORKERS, thread_name_prefix="cover-lookup") as pool:
+            for future in [pool.submit(one, i, a) for i, a in enumerate(missing, 1)]:
+                future.result()
     finally:
         finder.save()
     return missing

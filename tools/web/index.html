@@ -504,6 +504,60 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .fix-row .tx { flex: 1; min-width: 0; }
 .fix-row .tx span { display: block; color: var(--muted); font-size: 12.5px; word-break: break-all; margin-top: 2px; }
 .fix-row .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
+/* ---------- the cover editor (#/covers) ---------- */
+.cov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 6px 0 18px; }
+.cov-head .grow { flex: 1; }
+.cov-sum { font-size: 15px; color: var(--muted); margin: 6px 0 4px; line-height: 1.5; }
+.cov-sum b { color: var(--fg); }
+.cov-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin: 10px 0 4px; }
+.cov-bar i { display: block; height: 100%; background: var(--orange); transition: width .4s; }
+.cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 18px; margin-top: 8px; }
+@media (max-width: 599px) { .cov-head .seg button { padding: 6px 8px; font-size: 12px; } .cov-head .grow { display: none; } }
+@media (max-width: 599px) { .cov-grid { grid-template-columns: 1fr 1fr; gap: 16px 12px; } }
+.cov-card { min-width: 0; position: relative; }
+.cov-art { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; cursor: pointer; background: var(--g, #26262e);
+           box-shadow: 0 8px 22px rgba(0,0,0,.45); outline: 3px solid transparent; outline-offset: 2px; transition: outline-color .15s, transform .15s; }
+.cov-art:hover { transform: translateY(-2px); }
+.cov-card.sel .cov-art { outline-color: var(--orange); }
+.cov-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cov-art .none { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 14px; font-size: 13px; font-weight: 650; color: rgba(255,255,255,.8); }
+.cov-art .none svg { width: 34px; height: 34px; opacity: .7; margin: 0 auto 6px; display: block; }
+.cov-tick { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+            background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.7); color: transparent; font-weight: 900; font-size: 15px; }
+.cov-card.sel .cov-tick { background: var(--orange); border-color: var(--orange); color: #000; }
+.cov-badge { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 800;
+             background: rgba(0,0,0,.65); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.cov-badge.ok { background: #1f8a4c; } .cov-badge.warn { background: #b7791f; } .cov-badge.bad { background: #c53030; } .cov-badge.mine { background: #5b4bd6; }
+.cov-card b { display: block; margin-top: 10px; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cov-card .a { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.cov-card .f { display: block; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; direction: rtl; text-align: left; }
+.cov-card .acts { display: flex; gap: 6px; margin-top: 8px; }
+.cov-card .acts .btn { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.cov-card.done .cov-art { opacity: .75; }
+#cov-pick { position: fixed; inset: 0; z-index: 70; display: none; background: rgba(0,0,0,.6); }
+#cov-pick.open { display: grid; place-items: center; animation: fade .15s; }
+#cov-pick .box { width: min(1000px, 96vw); max-height: 92vh; overflow-y: auto; background: #1b1b22; border-radius: 16px; padding: 22px; position: relative; }
+@media (max-width: 599px) { #cov-pick .box { padding: 16px; border-radius: 12px; } }
+#cov-pick .top { display: flex; gap: 18px; align-items: flex-start; }
+#cov-pick .top .big { width: 180px; height: 180px; border-radius: 8px; overflow: hidden; flex: none; position: relative; background: var(--g, #26262e); }
+#cov-pick .top .big img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 599px) { #cov-pick .top .big { width: 110px; height: 110px; } }
+#cov-pick h3 { font-size: 22px; font-weight: 850; letter-spacing: -.02em; }
+#cov-pick .close { position: absolute; top: 12px; right: 12px; }
+.cov-search { display: flex; gap: 8px; margin: 18px 0 14px; }
+.cov-search input { flex: 1; height: 40px; border-radius: 999px; border: 0; padding: 0 16px; background: #fff; color: #111; font-size: 14.5px; }
+.cov-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.cov-cand { cursor: pointer; border-radius: 8px; padding: 6px; transition: background .15s; }
+.cov-cand:hover { background: var(--card-hi); }
+.cov-cand .img { aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #26262e; position: relative; }
+.cov-cand .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cov-cand.noimg { opacity: .45; cursor: default; }
+.cov-cand.noimg .img::after { content: attr(data-none); position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted); text-align: center; padding: 8px; }
+.cov-cand b { display: block; font-size: 13px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cov-cand span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cov-drop { display: block; margin-top: 18px; border: 2px dashed rgba(255,255,255,.25); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; cursor: pointer; transition: border-color .15s, background .15s; }
+.cov-drop.over { border-color: var(--orange); background: var(--orange-soft); color: var(--fg); }
+.cov-drop svg { width: 32px; height: 32px; margin: 0 auto 6px; display: block; }
 kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.15); }
 </style>
 </head>
@@ -518,6 +572,7 @@ kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 4px; backgrou
       <a href="#/search" data-nav="search"><span data-ico="search"></span><span data-i18n="web.nav.search">Search</span></a>
       <a href="#/library" data-nav="library"><span data-ico="library"></span><span data-i18n="web.nav.library">Library</span></a>
       <a href="#/settings" data-nav="settings"><span data-ico="settings"></span><span data-i18n="web.nav.settings">Settings</span></a>
+      <a href="#/covers" data-nav="covers" id="nav-covers" hidden><span data-ico="image"></span><span data-i18n="web.cov.title">Covers</span></a>
     </div>
     <div class="side-h" data-i18n="web.side.lists">Your music</div>
     <div class="side-lists" id="side-lists"></div>
@@ -691,6 +746,8 @@ const ICONS = {
   add: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
   queue: "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18a3 3 0 1 0 3 3V8h3V6h-5z",
   wrench: "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z",
+  image: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+  upload: "M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z",
   sparkle: "M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z",
 };
 function ic(name, cls) { return '<svg viewBox="0 0 24 24"' + (cls ? ' class="' + cls + '"' : "") + ' aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>'; }
@@ -1200,7 +1257,7 @@ function route(fromNav) {
   view.style.removeProperty("--hero");
   const token = ++navToken;
   const views = {home: viewHome, search: viewSearch, library: viewLibrary, album: viewAlbum, artist: viewArtist,
-                 playlist: viewPlaylist, list: viewList, settings: viewSettings, panel: viewPanel, fix: viewFix};
+                 playlist: viewPlaylist, list: viewList, settings: viewSettings, panel: viewPanel, fix: viewFix, covers: viewCovers};
   stopPanel();
   const keep = $("scroller").scrollTop;
   (views[name] || viewHome)(view, parts.slice(1), token).then(() => {
@@ -1665,6 +1722,7 @@ async function viewSettings(view, args, token) {
     '<div class="set-card"><h3>' + esc(t("web.lib.title")) + "</h3>" +
       '<div class="set-row"><div class="tx"><b>' + esc(t("web.libsrc.title")) + "</b><span>" + esc(libLine) + "</span></div>" +
       '<button class="btn ghost" id="sync-btn" onclick="syncLibrary()"' + (lib.syncing ? " disabled" : "") + ">" + (lib.syncing ? '<span class="spin"></span>' : ic("sync")) + esc(t("web.libsrc.sync")) + "</button></div>" +
+      '<a class="set-row" href="#/covers"><div class="tx"><b>' + esc(t("web.cov.title")) + "</b><span>" + esc(t("web.cov.note")) + "</span></div>" + ic("image") + "</a>" +
       '<a class="set-row" href="#/fix"><div class="tx"><b>' + esc(t("web.fix.tab")) + "</b><span>" + esc(t("web.fix.note")) + "</span></div>" + ic("wrench") + "</a>" +
     "</div>" +
     '<div class="set-card"><h3>' + esc(t("web.bg.title")) + '</h3><div class="set-row"><div class="swatches">' +
@@ -1773,6 +1831,229 @@ async function fixOpen(i, editor, btn) {
   } catch (e) { toast(t("web.err.action", {msg: e.message}), true); }
 }
 
+/* ===== The cover editor (#/covers) =====
+   HAP Manager's Covers tab, as pictures. The server (hap_coverdesk) runs the
+   check and the apply exactly as the tab does; this page shows each album
+   without a cover with the one proposed for it, lets the owner tick, change
+   (other choices, a free search, an image dropped or pasted) and apply. The
+   list streams in while the check runs. Changes only from the computer that
+   runs the server (the files are its files). */
+const COV = {snap: null, filter: "todo", sel: new Set(), known: new Set(), rev: -1, timer: null, pick: null};
+const COV_FILTERS = [
+  ["todo", "web.cov.f.todo", a => a.applicable && !a.applied],
+  ["unsure", "web.cov.f.unsure", a => a.status === "uncertain" && !a.applied],
+  ["none", "web.cov.f.none", a => !a.applicable && !a.applied && a.status !== "unsupported"],
+  ["unsupported", "web.cov.f.unsupported", a => a.status === "unsupported"],
+  ["done", "web.cov.f.done", a => !!a.applied],
+];
+function covBadge(a) {
+  if (a.applied === "done") return '<span class="cov-badge ok">' + esc(t("web.cov.b.done")) + "</span>";
+  if (a.applied === "failed") return '<span class="cov-badge bad">' + esc(t("web.cov.b.failed")) + "</span>";
+  if (a.applied === "not_local") return '<span class="cov-badge bad">' + esc(t("web.cov.b.not_local")) + "</span>";
+  const map = {found: ["ok", "web.cov.b.found"], uncertain: ["warn", "web.cov.b.uncertain"], custom: ["mine", "web.cov.b.custom"],
+               unsupported: ["bad", "web.cov.b.unsupported"]};
+  const m = map[a.status];
+  return m ? '<span class="cov-badge ' + m[0] + '">' + esc(t(m[1])) + "</span>" : "";
+}
+function covReason(a) {
+  if (a.status === "unsupported") return t("web.cov.r.unsupported", {ext: a.detail});
+  return t("web.cov.r." + a.status, {found: a.found, detail: a.detail});
+}
+function covCard(a) {
+  const sel = COV.sel.has(a.id);
+  const art = a.thumb
+    ? '<img loading="lazy" alt="" src="' + esc(a.thumb) + '" onerror="this.remove()">'
+    : '<div class="none"><div>' + ic("image") + esc(covReason(a)) + "</div></div>";
+  return '<div class="cov-card' + (sel ? " sel" : "") + (a.applied ? " done" : "") + '" data-id="' + a.id + '">' +
+    '<div class="cov-art" style="--g:' + grad("f" + a.folder) + '" onclick="covToggle(' + a.id + ')" title="' + esc(a.found || covReason(a)) + '">' + art +
+    (a.applicable && !a.applied ? '<span class="cov-tick">✓</span>' : "") + covBadge(a) + "</div>" +
+    "<b>" + esc(a.album || "—") + '</b><span class="a">' + esc(a.artist || "") + '</span><span class="f" title="' + esc(a.share + " / " + a.folder) + '">' + esc(a.folder) + "</span>" +
+    (COV.snap.can_edit && a.status !== "unsupported" ? '<div class="acts"><button class="btn ghost" onclick="covPick(' + a.id + ')">' + esc(t("web.cov.change")) + "</button></div>" : "") +
+    "</div>";
+}
+async function viewCovers(view, args, token) {
+  view.innerHTML = topbar(t("web.cov.title"), false, "", true) + '<div class="wrap" id="cov"><div class="msg"><span class="spin"></span></div></div>';
+  COV.rev = -1;
+  await covLoad(token, true);
+}
+async function covLoad(token, first) {
+  clearTimeout(COV.timer);
+  if (!live(token) || CURRENT.name !== "covers") return;
+  let d;
+  try { d = await api("/api/covers"); }
+  catch (e) { $("cov").innerHTML = '<div class="msg">' + esc(t("web.lib.error", {msg: e.message})) + "</div>"; return; }
+  if (!live(token)) return;
+  const changed = d.revision !== COV.rev || first;
+  COV.snap = d;
+  // new albums arrive ticked as the tab ticks them; the owner's own ticks are kept
+  for (const a of d.items) {
+    const key = a.share + "/" + a.folder;
+    if (!COV.known.has(key)) { COV.known.add(key); if (a.ticked) COV.sel.add(a.id); }
+    if (!a.applicable || a.applied) COV.sel.delete(a.id);
+  }
+  if (changed) { COV.rev = d.revision; covRender(); }
+  COV.timer = setTimeout(() => covLoad(token), d.job ? 1500 : 8000);
+}
+function covRender() {
+  const d = COV.snap, box = $("cov");
+  if (!box || !d) return;
+  if (!d.available) {
+    box.innerHTML = '<div class="msg"><h3>' + esc(t("web.cov.title")) + "</h3>" + esc(t("web.cov.unavailable." + (d.reason || "no_desk"))) + "</div>";
+    return;
+  }
+  const c = d.counts || {}, o = d.outcome || {};
+  const items = d.items || [];
+  let head = '<h1 class="big" style="margin-top:4px">' + esc(t("web.cov.title")) + "</h1>";
+  if (d.job === "check") {
+    const p = d.progress || {};
+    const pct = p.total ? Math.round(100 * p.i / p.total) : 2;
+    head += '<p class="cov-sum">' + esc(t("web.cov.p." + (p.phase || "listing"), {i: (p.i || 0).toLocaleString(LANG), total: (p.total || 0).toLocaleString(LANG)})) +
+      (items.length ? " · " + esc(t("web.cov.p.listed", {n: items.length})) : "") + '</p><div class="cov-bar"><i style="width:' + pct + '%"></i></div>';
+  } else if (d.job === "apply") {
+    const p = d.progress || {};
+    head += '<p class="cov-sum">' + esc(t("web.cov.p.applying", {i: p.i || 0, total: p.total || 0})) + '</p><div class="cov-bar"><i style="width:' + (p.total ? Math.round(100 * p.i / p.total) : 2) + '%"></i></div>';
+  } else if (d.checked) {
+    head += '<p class="cov-sum">' + t("web.cov.sum", {have: "<b>" + (c.have || 0).toLocaleString(LANG) + "</b>", missing: "<b>" + (c.missing || 0).toLocaleString(LANG) + "</b>"}) + "</p>";
+  } else {
+    head += '<p class="cov-sum">' + esc(t("web.cov.intro")) + "</p>";
+  }
+  if (o.kind === "apply" && !d.job) {
+    head += '<p class="cov-sum">' + esc(o.error ? t("web.cov.o.apply_error", {msg: o.error}) : t("web.cov.o.applied", {albums: o.albums, files: o.files, failed: o.failed})) +
+      (o.backup ? " " + esc(t("web.cov.o.backup", {path: o.backup})) : "") + "</p>";
+  } else if (o.kind === "check" && o.error && !d.job) {
+    head += '<p class="cov-sum">' + esc(t("web.cov.o.check_error", {msg: o.error})) + "</p>";
+  }
+  if (o.offline) head += '<p class="cov-sum">' + esc(t("web.cov.o.offline")) + "</p>";
+  if (!d.can_edit) head += '<p class="cov-sum">' + esc(t("web.cov.read_only")) + "</p>";
+  // actions
+  let acts = '<div class="cov-head">';
+  if (d.can_edit) {
+    acts += d.job ? '<button class="btn ghost" onclick="covPost(\'stop\')">' + ic("close") + esc(t("web.cov.stop")) + "</button>"
+                  : '<button class="btn ' + (d.checked ? "ghost" : "orange") + '" onclick="covPost(\'check\')">' + ic("sync") + esc(t(d.checked ? "web.cov.recheck" : "web.cov.check")) + "</button>";
+    if (d.checked) {
+      const where = localStorage.getItem("hap-revival.covwhere") || d.where || "player";
+      acts += '<span class="grow"></span><div class="seg" title="' + esc(t("web.cov.where_note")) + '">' +
+        ["player", "files", "both"].map(w => '<button class="' + (w === where ? "on" : "") + '" onclick="covWhere(\'' + w + '\')">' + esc(t("web.cov.where." + w)) + "</button>").join("") + "</div>" +
+        '<button class="btn orange" ' + (d.job || !COV.sel.size ? "disabled" : "") + ' onclick="covApply()">' + esc(t("web.cov.apply", {n: COV.sel.size})) + "</button>";
+    }
+  }
+  acts += "</div>";
+  // filters
+  const counts = COV_FILTERS.map(([k, , f]) => [k, items.filter(f).length]);
+  if (!items.some(COV_FILTERS.find(f => f[0] === COV.filter)[2])) {
+    const first = counts.find(([, n]) => n);
+    if (first) COV.filter = first[0];
+  }
+  const filt = COV_FILTERS.find(f => f[0] === COV.filter);
+  let chips = items.length ? '<div class="chips" style="margin-bottom:16px">' + COV_FILTERS.map(([k, label], i) => counts[i][1] ? '<button class="chip' + (k === COV.filter ? " on" : "") + '" onclick="covFilter(\'' + k + '\')">' + esc(t(label)) + " · " + counts[i][1] + "</button>" : "").join("") +
+    (COV.filter === "todo" && d.can_edit ? '<button class="chip" onclick="covAll(true)">' + esc(t("web.cov.all")) + '</button><button class="chip" onclick="covAll(false)">' + esc(t("web.cov.none")) + "</button>" : "") + "</div>" : "";
+  const shown = items.filter(filt[2]);
+  const grid = shown.length ? '<div class="cov-grid">' + shown.map(covCard).join("") + "</div>"
+    : (d.checked && !d.job ? '<div class="msg"><h3>' + esc(t("web.cov.all_good")) + "</h3></div>" : "");
+  const y = $("scroller").scrollTop;
+  $("cov").innerHTML = head + acts + chips + grid;
+  $("scroller").scrollTop = y;
+}
+function covFilter(k) { COV.filter = k; covRender(); }
+function covWhere(w) { localStorage.setItem("hap-revival.covwhere", w); covRender(); }
+function covToggle(id) {
+  const a = COV.snap.items[id];
+  if (!COV.snap.can_edit || !a || !a.applicable || a.applied) { if (a && COV.snap.can_edit && a.status !== "unsupported") covPick(id); return; }
+  if (COV.sel.has(id)) COV.sel.delete(id); else COV.sel.add(id);
+  covRender();
+}
+function covAll(on) {
+  for (const a of COV.snap.items) if (a.applicable && !a.applied) { if (on) COV.sel.add(a.id); else COV.sel.delete(a.id); }
+  covRender();
+}
+async function covPost(action, body) {
+  try {
+    const r = await fetch("/api/covers/" + action, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const key = "web.cov.err." + (d.error || "");
+      throw new Error(I18N.en[key] ? t(key) : (d.error || "HTTP " + r.status));
+    }
+    if (action === "check") { COV.sel.clear(); COV.known.clear(); }
+    covLoad(navToken, true);
+    return d;
+  } catch (e) { toast(e.message, true); return null; }
+}
+async function covApply() {
+  const where = localStorage.getItem("hap-revival.covwhere") || COV.snap.where || "player";
+  const n = COV.sel.size;
+  if (!n || !confirm(t("web.cov.confirm", {n: n, where: t("web.cov.where." + where)}))) return;
+  if (await covPost("apply", {ids: [...COV.sel], where: where})) { COV.filter = "done"; toast(t("web.cov.applying", {n: n})); }
+}
+
+/* --- "Change": other choices, a search, your own image --- */
+function covPick(id) {
+  const a = COV.snap.items[id];
+  COV.pick = id;
+  let el = $("cov-pick");
+  if (!el) { el = document.createElement("div"); el.id = "cov-pick"; el.onclick = (e) => { if (e.target === el) covPickClose(); }; document.body.appendChild(el); }
+  const big = a.thumb ? '<img alt="" src="' + esc(a.thumb) + '" onerror="this.remove()">' : "";
+  el.innerHTML = '<div class="box"><button class="icon-btn close" onclick="covPickClose()">' + ic("close") + "</button>" +
+    '<div class="top"><div class="big" style="--g:' + grad("f" + a.folder) + '">' + big + '</div><div style="min-width:0"><div class="kind muted" style="font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase">' + esc(t("web.cov.pick")) + "</div><h3>" + esc(a.album || "—") + '</h3><p class="muted">' + esc(a.artist || "") + '</p><p class="note" style="margin-top:6px;word-break:break-all">' + esc(a.share + " / " + a.folder) + " · " + esc((a.formats || []).join(", ").toUpperCase()) + "</p>" +
+    (a.found ? '<p class="note" style="margin-top:6px">' + esc(t("web.cov.mb_says", {found: a.found})) + "</p>" : "") + "</div></div>" +
+    '<form class="cov-search" onsubmit="event.preventDefault();covSearch($(\'cov-q\').value)"><input id="cov-q" value="' + esc(((a.artist || "") + " " + (a.album || "")).trim()) + '" placeholder="' + esc(t("web.cov.search_ph")) + '"><button class="btn" type="submit">' + ic("search") + esc(t("web.nav.search")) + "</button></form>" +
+    '<div id="cov-cands"><div class="msg" style="padding:24px"><span class="spin"></span></div></div>' +
+    '<label class="cov-drop" id="cov-drop">' + ic("upload") + esc(t("web.cov.drop")) + '<input type="file" accept="image/*" hidden onchange="covFile(this.files[0])"></label></div>';
+  el.classList.add("open");
+  const drop = $("cov-drop");
+  drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) covFile(f); });
+  covSearch("");
+}
+function covPickClose() { const el = $("cov-pick"); if (el) el.classList.remove("open"); COV.pick = null; }
+async function covSearch(q) {
+  const box = $("cov-cands");
+  if (!box) return;
+  box.innerHTML = '<div class="msg" style="padding:24px"><span class="spin"></span></div>';
+  try {
+    const d = await api("/api/covers/candidates?id=" + COV.pick + "&q=" + encodeURIComponent(q || ""));
+    if (!d.items.length) { box.innerHTML = '<div class="msg" style="padding:24px">' + esc(t("web.cov.no_cands")) + "</div>"; return; }
+    window._cands = d.items;
+    box.innerHTML = '<div class="cov-cands">' + d.items.map((c, i) => '<div class="cov-cand" onclick="covChoose(' + i + ',this)"><div class="img" data-none="' + esc(t("web.cov.no_image")) + '"><img loading="lazy" alt="" src="' + esc(c.thumb) + '" onerror="this.closest(\'.cov-cand\').classList.add(\'noimg\');this.remove()"></div><b>' + esc(c.title) + "</b><span>" + esc([c.artist, c.year, c.type].filter(Boolean).join(" · ")) + "</span></div>").join("") + "</div>";
+  } catch (e) { box.innerHTML = '<div class="msg" style="padding:24px">' + esc(t("web.cov.err.offline")) + " (" + esc(e.message) + ")</div>"; }
+}
+async function covChoose(i, el) {
+  if (el.classList.contains("noimg")) return;
+  const c = window._cands[i], id = COV.pick;
+  el.style.opacity = ".5";
+  if (await covPost("choose", {id: id, group: c.group, found: c.artist + " — " + c.title})) { COV.sel.add(id); covPickClose(); toast(t("web.cov.chosen")); }
+  else el.style.opacity = "";
+}
+/* any image: drawn on a canvas, at most COVER_SIDE pixels, sent as a JPEG */
+const COVER_SIDE = 1000;
+function covFile(file) {
+  if (!file || !file.type.startsWith("image/")) { toast(t("web.cov.err.not_jpeg"), true); return; }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = async () => {
+    const k = Math.min(1, COVER_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const b64 = c.toDataURL("image/jpeg", 0.9).split(",")[1];
+    const id = COV.pick;
+    if (await covPost("custom", {id: id, jpeg: b64})) { COV.sel.add(id); covPickClose(); toast(t("web.cov.mine")); }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(t("web.cov.err.not_jpeg"), true); };
+  img.src = url;
+}
+document.addEventListener("paste", (e) => {
+  if (COV.pick == null) return;
+  const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+  if (item) { e.preventDefault(); covFile(item.getAsFile()); }
+});
+/* the sidebar shows "Covers" where the editor exists (HAP Manager, or a config) */
+async function covAvailable() {
+  try { const d = await api("/api/covers"); $("nav-covers").hidden = !d.available; } catch (e) { /* stays hidden */ }
+}
+
 /* ===== Theme ===== */
 const THEME_KEY = "hap-revival.theme";
 const CUSTOM_COLOR_KEY = "hap-revival.customColor";
@@ -1857,7 +2138,7 @@ async function waitForRestart() {
 /* ===== keyboard ===== */
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "range";
-  if (e.key === "Escape") { if (sheetOpen) closeSheet(); else closeFull(); return; }
+  if (e.key === "Escape") { if (COV.pick != null) covPickClose(); else if (sheetOpen) closeSheet(); else closeFull(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === " " || e.key === "k") { e.preventDefault(); togglePlay(); }
   else if (e.key === "ArrowRight" && e.shiftKey) { e.preventDefault(); hapCall("next"); }
@@ -1903,6 +2184,7 @@ renderSide();
 (async () => {
   await Promise.all([refresh(), pollLibrary()]);
   loadPlaylists();
+  covAvailable();
   route();
 })();
 checkUpdate(false);

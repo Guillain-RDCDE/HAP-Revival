@@ -461,7 +461,10 @@ class App:
         b_check = ttk.Button(row, command=self.on_covers_check)
         self._reg(b_check, "gui.btn.covers_check")
         b_check.pack(side="left")
-        self.covers_summary = ttk.Label(row, justify="left", wraplength=640)
+        b_visual = ttk.Button(row, command=self.on_covers_visual)
+        self._reg(b_visual, "gui.btn.covers_visual")
+        b_visual.pack(side="left", padx=(6, 0))
+        self.covers_summary = ttk.Label(row, justify="left", wraplength=560)
         self.covers_summary.pack(side="left", padx=10)
 
         frame = ttk.Frame(tab)
@@ -1431,7 +1434,9 @@ class App:
         import webui
 
         try:
-            server, thread = webui.start_server(self.host_var.get().strip())
+            server, thread = webui.start_server(
+                self.host_var.get().strip(), config_path=CONFIG_PATH
+            )
         except OSError as e:
             messagebox.showerror(self._T("gui.app_title"), self._T("gui.remote.failed", err=e))
             return
@@ -1440,6 +1445,25 @@ class App:
         self.remote_var.set(self._T("gui.remote.running", here=here, phone=phone))
         self.remote_btn.configure(text=self._T("gui.remote.stop"))
         self.remote_open_btn.configure(state="normal")
+
+    def on_covers_visual(self) -> None:
+        """The cover editor, in the browser: the albums and their covers as pictures.
+
+        Tk cannot show a JPEG without an image library; a browser shows them all. The
+        editor runs inside the web remote (started here if it is not running yet) and
+        takes over the check this tab already made, if any.
+        """
+        if self._remote is None:
+            self._persist()
+            self.on_remote()
+            if self._remote is None:
+                return
+        import webui
+
+        if webui.HAPHandler.desk is not None and self._cover_report is not None:
+            webui.HAPHandler.desk.adopt(self._cover_report)
+        here = self._remote_urls(self._remote[0].server_address[1])[0]
+        webbrowser.open(here.rstrip("/") + "/#/covers")
 
     def on_remote_open(self) -> None:
         if self._remote is not None:

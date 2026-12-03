@@ -43,6 +43,9 @@ Rebuilt on 2026-12-03 on the model of the phone apps: same screens, same library
 - **The player's settings**: the sound settings (DSEE, DSD remastering, gapless, normalisation,
   oversampling), the sleep timer, the volume on a player that has one, favourites, standby and
   wake-up, and the player's own front panel with its keys.
+- **Covers, as pictures** (with HAP Manager): the albums without a cover, each with the one found
+  for it, other choices, a search, your own image dropped or pasted, then Apply. See
+  [`12-music-sync.md`](12-music-sync.md#album-covers-musicbrainz).
 - **Keyboard on a computer**: Space play/pause, Shift+→ / Shift+← next / previous, `/` search,
   `L` favourite, `F` full screen.
 - Six languages, four backgrounds (cover ambience, cover colour, dark, your colour), remembered.

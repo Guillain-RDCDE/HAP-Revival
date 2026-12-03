@@ -42,6 +42,10 @@ def ui(device, monkeypatch):
     HAPHandler.library = hap_library.Library(host, port=port, timeout=10)
     HAPHandler.push = None
     HAPHandler.copy = None
+    HAPHandler.desk = None
+    # Each test gets its own: a mock on a recycled port must not inherit cached state.
+    monkeypatch.setattr(HAPHandler, "state_cache", webui.StateCache())
+    monkeypatch.setattr(HAPHandler, "last_played", None)
     monkeypatch.setattr(webui, "HARVEST", webui.HarvestState())
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), HAPHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -773,3 +777,93 @@ def test_a_connection_serves_several_requests(ui):
         assert conn.getresponse().status == 200
     finally:
         conn.close()
+
+
+# ---------- the cover editor's routes ----------
+
+
+class FakeDesk:
+    revision = 7
+
+    def __init__(self):
+        self.calls = []
+
+    def snapshot(self):
+        return {"available": True, "items": [{"id": 0}], "revision": self.revision}
+
+    def candidates(self, index, text):
+        if index == 9:
+            raise webui.hap_coverdesk.DeskError("offline")
+        return [{"group": "g", "q": text, "id": index}]
+
+    def image(self, index):
+        if index:
+            raise webui.hap_coverdesk.DeskError("no_cover")
+        return b"\xff\xd8\xffjpeg"
+
+    def start_check(self, refresh):
+        self.calls.append(("check", refresh))
+
+    def stop(self):
+        self.calls.append(("stop",))
+
+    def choose(self, index, group, found):
+        self.calls.append(("choose", index, group, found))
+
+    def set_custom(self, index, jpeg):
+        if jpeg == b"bad":
+            raise webui.hap_coverdesk.DeskError("not_jpeg")
+        self.calls.append(("custom", index, jpeg))
+
+    def start_apply(self, ids, where):
+        self.calls.append(("apply", ids, where))
+        return len(ids)
+
+
+def test_cover_editor_routes(ui, monkeypatch):
+    import base64
+
+    assert json.loads(get(ui, "/api/covers")[2]) == {
+        "available": False,
+        "reason": "no_desk",
+        "items": [],
+    }
+    desk = FakeDesk()
+    monkeypatch.setattr(HAPHandler, "desk", desk)
+    snap = json.loads(get(ui, "/api/covers")[2])
+    assert snap["available"] and snap["can_edit"], "the test client is this machine"
+    found = json.loads(get(ui, "/api/covers/candidates?id=0&q=dummy")[2])
+    assert found["items"][0]["q"] == "dummy"
+    assert get(ui, "/api/covers/candidates?id=9")[0] == 502
+    assert get(ui, "/api/covers/candidates?id=x")[0] == 400
+    status, headers, body = get(ui, "/api/covers/image?id=0")
+    assert (
+        status == 200 and headers["Content-Type"] == "image/jpeg" and body.startswith(b"\xff\xd8")
+    )
+    assert get(ui, "/api/covers/image?id=1")[0] == 404
+    assert post(ui, "/api/covers/check", {"refresh": True}) == (200, {"ok": True, "revision": 7})
+    post(ui, "/api/covers/stop")
+    post(ui, "/api/covers/choose", {"id": 2, "group": "rg", "found": "A — B"})
+    jpeg = base64.b64encode(b"\xff\xd8\xff").decode()
+    post(ui, "/api/covers/custom", {"id": 3, "jpeg": jpeg})
+    assert post(ui, "/api/covers/custom", {"id": 3, "jpeg": "%%%"})[0] == 400
+    bad = base64.b64encode(b"bad").decode()
+    assert post(ui, "/api/covers/custom", {"id": 3, "jpeg": bad}) == (400, {"error": "not_jpeg"})
+    status, payload = post(ui, "/api/covers/apply", {"ids": [1, 2], "where": "files"})
+    assert status == 200 and payload["started"] == 2
+    assert desk.calls == [
+        ("check", True),
+        ("stop",),
+        ("choose", 2, "rg", "A — B"),
+        ("custom", 3, b"\xff\xd8\xff"),
+        ("apply", [1, 2], "files"),
+    ]
+
+
+def test_covers_change_only_from_this_machine(ui, monkeypatch):
+    monkeypatch.setattr(HAPHandler, "desk", FakeDesk())
+    monkeypatch.setattr(webui, "is_local_client", lambda address: False)
+    assert post(ui, "/api/covers/apply", {"ids": [1]})[0] == 403
+    assert post(ui, "/api/covers/check")[0] == 403
+    assert json.loads(get(ui, "/api/covers")[2])["can_edit"] is False
+    assert get(ui, "/api/covers")[0] == 200, "looking is fine from a phone"

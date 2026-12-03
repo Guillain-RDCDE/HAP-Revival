@@ -54,6 +54,8 @@ Not here:
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import contextlib
 import gzip
 import json
@@ -69,6 +71,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import hap_coverdesk
 import hap_update
 import hap_weblib
 
@@ -631,6 +634,8 @@ class HAPHandler(BaseHTTPRequestHandler):
     copy: hap_weblib.LibraryCopy | None = None
     covers = hap_weblib.CoverCache()
     state_cache = StateCache()
+    # The cover editor's session (hap_coverdesk), on HAP Manager's settings file.
+    desk: hap_coverdesk.CoverDesk | None = None
     restart_pending = False  # set by an applied update; `main` restarts after serving
 
     # Silence the default request logging
@@ -1039,6 +1044,44 @@ class HAPHandler(BaseHTTPRequestHandler):
                 return
         self.send_error(404)
 
+    # ---------- the cover editor ----------
+
+    def _need_desk(self) -> hap_coverdesk.CoverDesk:
+        if self.desk is None:
+            raise BadRequest("no cover editor here")
+        return self.desk
+
+    def _serve_covers(self, query: str) -> None:
+        if self.desk is None:
+            self._send_json(200, {"available": False, "reason": "no_desk", "items": []})
+            return
+        snap = self.desk.snapshot()
+        snap["can_edit"] = is_local_client(self.client_address[0])
+        self._send_json(200, snap)
+
+    def _serve_cover_candidates(self, query: str) -> None:
+        args = urllib.parse.parse_qs(query)
+        try:
+            desk = self._need_desk()
+            index = int(args.get("id", ["-1"])[0])
+            found = desk.candidates(index, args.get("q", [""])[0])
+        except (BadRequest, ValueError) as e:
+            self._send_json(400, {"error": str(e)})
+            return
+        except hap_coverdesk.DeskError as e:
+            self._send_json(502, {"error": str(e)})
+            return
+        self._send_json(200, {"items": found})
+
+    def _serve_cover_image(self, query: str) -> None:
+        args = urllib.parse.parse_qs(query)
+        try:
+            jpeg = self._need_desk().image(int(args.get("id", ["-1"])[0]))
+        except (BadRequest, ValueError, hap_coverdesk.DeskError):
+            self.send_error(404)
+            return
+        self._send_bytes(200, "image/jpeg", jpeg, {"Cache-Control": "private, max-age=3600"})
+
     GET_ROUTES: dict[str, Callable[[HAPHandler, str], None]] = {
         "/": _serve_index,
         "/index.html": _serve_index,
@@ -1051,6 +1094,9 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/panel/screen": _serve_panel_screen,
         "/api/fix": _serve_fix,
         "/api/cover": _serve_cover,
+        "/api/covers": _serve_covers,
+        "/api/covers/candidates": _serve_cover_candidates,
+        "/api/covers/image": _serve_cover_image,
     }
 
     # ---------- POST ----------
@@ -1144,6 +1190,44 @@ class HAPHandler(BaseHTTPRequestHandler):
         started = HARVEST.start(self.library)
         return {"started": started, "running": HARVEST.running}
 
+    def _desk_for_change(self) -> hap_coverdesk.CoverDesk:
+        # Covers are written into the owner's files and onto the player: from the
+        # computer running this, not from any phone on the network.
+        if not is_local_client(self.client_address[0]):
+            raise Forbidden("only from this machine")
+        return self._need_desk()
+
+    def _post_covers(self, action: Callable[[hap_coverdesk.CoverDesk], Any]) -> dict:
+        desk = self._desk_for_change()
+        try:
+            extra = action(desk)
+        except hap_coverdesk.DeskError as e:
+            raise BadRequest(str(e)) from e
+        return {"ok": True, **(extra or {}), "revision": desk.revision}
+
+    def _post_covers_check(self, params: dict) -> dict:
+        return self._post_covers(lambda d: d.start_check(bool(params.get("refresh"))))
+
+    def _post_covers_stop(self, params: dict) -> dict:
+        return self._post_covers(lambda d: d.stop())
+
+    def _post_covers_choose(self, params: dict) -> dict:
+        index, group = int(params["id"]), str(params["group"])
+        return self._post_covers(lambda d: d.choose(index, group, str(params.get("found", ""))))
+
+    def _post_covers_custom(self, params: dict) -> dict:
+        index = int(params["id"])
+        try:
+            jpeg = base64.b64decode(str(params["jpeg"]), validate=True)
+        except (binascii.Error, ValueError) as e:
+            raise BadRequest("jpeg must be base64") from e
+        return self._post_covers(lambda d: d.set_custom(index, jpeg))
+
+    def _post_covers_apply(self, params: dict) -> dict:
+        ids = [int(i) for i in params.get("ids") or []]
+        where = str(params.get("where", "player"))
+        return self._post_covers(lambda d: {"started": d.start_apply(ids, where)})
+
     def _post_library_sync(self, params: dict) -> dict:
         if self.copy is None:
             raise BadRequest("no catalogue copy for this player")
@@ -1189,6 +1273,11 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/update/apply": _post_update_apply,
         "/api/library/harvest": _post_harvest,
         "/api/library/sync": _post_library_sync,
+        "/api/covers/check": _post_covers_check,
+        "/api/covers/stop": _post_covers_stop,
+        "/api/covers/choose": _post_covers_choose,
+        "/api/covers/custom": _post_covers_custom,
+        "/api/covers/apply": _post_covers_apply,
         "/api/set-favorite": _post_set_favorite,
         "/api/playlist/remove": _post_playlist_remove,
         "/api/playlist/move": _post_playlist_move,
@@ -1222,6 +1311,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=hap_notify.DEFAULT_LISTEN_PORT,
         help="Local UDP port to receive notifications on "
         f"(default {hap_notify.DEFAULT_LISTEN_PORT}).",
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="HAP Manager's settings (hap_sync.json), for the Covers page "
+        "(default: the one next to the tools).",
     )
     return parser
 
@@ -1258,6 +1354,7 @@ def start_server(
     port: int = DEFAULT_HTTP_PORT,
     tries: int = 10,
     push: bool = True,
+    config_path: Path | None = None,
 ) -> tuple[RemoteServer, threading.Thread]:
     """Serve the web remote for `ip` on a background thread (HAP Manager's Player tab).
 
@@ -1271,6 +1368,7 @@ def start_server(
     HAPHandler.copy.start_sync()
     HAPHandler.copy.start_periodic()
     HAPHandler.covers = hap_weblib.CoverCache(folder=hap_weblib.cover_folder(ip))
+    HAPHandler.desk = hap_coverdesk.CoverDesk(config_path)
     HARVEST.load_cached(ip)
     HAPHandler.push = None
     if push:
@@ -1344,6 +1442,7 @@ def main(argv: list[str] | None = None) -> int:
         HAPHandler.copy.start_sync()
         HAPHandler.copy.start_periodic()
         HAPHandler.covers = hap_weblib.CoverCache(folder=hap_weblib.cover_folder(args.ip))
+        HAPHandler.desk = hap_coverdesk.CoverDesk(args.config)
     HARVEST.load_cached(args.ip)
     if HARVEST.data:
         print(f"Library search index loaded from cache: {HARVEST.data.get('counts', {})}")

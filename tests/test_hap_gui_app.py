@@ -284,7 +284,7 @@ def test_the_phone_remote_starts_and_stops(app, monkeypatch):
 
     started = []
     monkeypatch.setattr(
-        webui, "start_server", lambda ip: started.append(ip) or (FakeServer(), None)
+        webui, "start_server", lambda ip, **k: started.append(ip) or (FakeServer(), None)
     )
     opened = []
     monkeypatch.setattr(webbrowser_module(), "open", lambda url: opened.append(url))
@@ -300,6 +300,44 @@ def test_the_phone_remote_starts_and_stops(app, monkeypatch):
     app.on_remote()
     assert FakeServer.stopped and app.remote_var.get() == ""
     assert app.remote_btn.cget("text") == "Start the remote"
+
+
+def test_covers_as_pictures_open_the_editor_with_the_last_check(app, monkeypatch):
+    import webui
+
+    class FakeServer:
+        server_address = ("127.0.0.1", 8082)
+
+        def shutdown(self):
+            pass
+
+        def server_close(self):
+            pass
+
+    class Desk:
+        adopted = None
+
+        def adopt(self, report):
+            Desk.adopted = report
+
+    kwargs = {}
+
+    def start(ip, **k):
+        kwargs.update(k)
+        return FakeServer(), None
+
+    monkeypatch.setattr(webui, "start_server", start)
+    monkeypatch.setattr(webui.HAPHandler, "desk", Desk())
+    opened = []
+    monkeypatch.setattr(webbrowser_module(), "open", lambda url: opened.append(url))
+    app.host_var.set("10.0.0.9")
+    app._cover_report = "the last check"
+    app.on_covers_visual()
+    assert opened == ["http://127.0.0.1:8082/#/covers"]
+    assert Desk.adopted == "the last check" and "config_path" in kwargs
+    app.on_covers_visual()  # the remote is running: not started twice
+    assert len(opened) == 2
+    app.on_remote()
 
 
 def webbrowser_module():

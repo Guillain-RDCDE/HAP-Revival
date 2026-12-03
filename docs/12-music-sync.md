@@ -162,6 +162,18 @@ python tools/hap_sync.py covers                          # check, list, then ask
 python tools/hap_sync.py covers --apply files --yes      # no questions
 ```
 
+**See them as pictures** *(2026-12-03)*. The list says what was found in words; the button
+**See them as pictures** next to **Check covers** opens the same albums in your browser, as a grid:
+each album with the cover proposed for it, ticked or not with a click, and a **Change** button for
+the ones MusicBrainz got wrong or did not find. **Change** shows other covers for that album (and a
+search box for other words), and takes any image of your own: drop it, paste it (Ctrl+V / ⌘V) or
+pick the file; the page turns it into a JPEG of at most 1000 pixels. Then choose where and click
+**Apply**, exactly as in the tab. The page is the web remote's **Covers** page
+([`13-control-app.md`](13-control-app.md)); covers can be changed only from the computer running
+HAP Manager, since they go into its files. Results appear while the check runs, and three albums
+are looked up at once (MusicBrainz still gets one request a second; the archive's index, another
+site, is fetched meanwhile).
+
 **What the check does.** It reads the first tracks of every album folder (yours, or the HAP's over
 the share when the album is only there) and counts the ones whose files already hold a picture. For
 each album without one, it reads the artist and the album from the tags (album artist first), or from
