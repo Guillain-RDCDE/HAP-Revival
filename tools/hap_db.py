@@ -49,8 +49,10 @@ import os
 import re
 import sqlite3
 import sys
+import threading
 import time
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -83,6 +85,9 @@ DOWNLOAD_TIMEOUT_SEC = 300.0
 # while it was being read. A third round only happens when the library changed
 # under the download, which is the case the loop exists for.
 MAX_SYNC_ROUNDS = 3
+
+#: Ranges fetched at once for the catalogue file (see DatabaseClient.fetch).
+DOWNLOAD_STREAMS = 2
 
 CACHE_DIR = USER_CACHE_DIR
 
@@ -142,6 +147,8 @@ class DatabaseClient:
     timeout: float = DEFAULT_TIMEOUT_SEC
     download_timeout: float = DOWNLOAD_TIMEOUT_SEC
     client_id: str = DEFAULT_CLIENT_ID
+    #: Byte ranges downloaded side by side (1: one plain GET).
+    streams: int = DOWNLOAD_STREAMS
     _uuid: str | None = None
 
     def uuid_short(self) -> str:
@@ -182,27 +189,90 @@ class DatabaseClient:
         return self._call("downloadByDiff", serial, version, db_type)
 
     def fetch(self, location: str, dest: Path) -> tuple[int, float]:
-        """GET `location` into `dest`, through a `.part` file. Returns (bytes, seconds)."""
+        """GET `location` into `dest`, through a `.part` file. Returns (bytes, seconds).
+
+        In `streams` byte ranges side by side when the player offers ranges (it
+        does: `Accept-Ranges: bytes`), which measured 13.5 s instead of 15.2 s for
+        61 MB on 2026-12-03 — the player's own disk is the limit beyond two. One
+        plain stream otherwise.
+        """
         if not location:
             raise DatabaseSyncError("the player gave no location")
         part = dest.with_name(dest.name + ".part")
         part.parent.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
-        size = 0
         try:
-            with http_open(location, timeout=self.download_timeout) as resp, part.open("wb") as f:
-                expected = resp.headers.get("Content-Length")
-                while chunk := resp.read(1 << 16):
-                    f.write(chunk)
-                    size += len(chunk)
+            size = self._fetch_ranges(location, part) if self.streams > 1 else None
+            if size is None:
+                size = self._fetch_whole(location, part)
         except (HTTPError, URLError, OSError, http.client.HTTPException) as e:
             part.unlink(missing_ok=True)
             raise DatabaseSyncError(f"download of {location} failed: {e}") from e
-        if expected is not None and int(expected) != size:
+        except DatabaseSyncError:
             part.unlink(missing_ok=True)
-            raise DatabaseSyncError(f"{location}: got {size} of {expected} bytes")
+            raise
         os.replace(part, dest)
         return size, time.monotonic() - started
+
+    def _fetch_whole(self, location: str, part: Path) -> int:
+        size = 0
+        with http_open(location, timeout=self.download_timeout) as resp, part.open("wb") as f:
+            expected = resp.headers.get("Content-Length")
+            while chunk := resp.read(1 << 16):
+                f.write(chunk)
+                size += len(chunk)
+        if expected is not None and int(expected) != size:
+            raise DatabaseSyncError(f"{location}: got {size} of {expected} bytes")
+        return size
+
+    def _fetch_ranges(self, location: str, part: Path) -> int | None:
+        """The file in `streams` ranges into `part`; None when the server has no ranges."""
+        probe = _ranged(location, "bytes=0-0")
+        with http_open(probe, timeout=self.timeout) as resp:
+            resp.read()
+            match = re.fullmatch(r"bytes 0-0/(\d+)", resp.headers.get("Content-Range", ""))
+            if resp.status != 206 or match is None:
+                return None
+        total = int(match.group(1))
+        if total < (1 << 20):
+            return None  # small: one request is quicker than several
+        step = -(-total // self.streams)
+        spans = [(lo, min(lo + step, total) - 1) for lo in range(0, total, step)]
+        with part.open("wb") as f:
+            f.truncate(total)
+        errors: list[BaseException] = []
+
+        def get(span: tuple[int, int]) -> None:
+            lo, hi = span
+            req = _ranged(location, f"bytes={lo}-{hi}")
+            try:
+                with http_open(req, timeout=self.download_timeout) as resp, part.open("r+b") as f:
+                    if resp.status != 206:
+                        raise DatabaseSyncError(
+                            f"{location}: range {lo}-{hi} answered {resp.status}"
+                        )
+                    f.seek(lo)
+                    got = 0
+                    while chunk := resp.read(1 << 16):
+                        f.write(chunk)
+                        got += len(chunk)
+                if got != hi - lo + 1:
+                    raise DatabaseSyncError(f"{location}: range {lo}-{hi} got {got} bytes")
+            except BaseException as e:  # reported below, in the caller's thread
+                errors.append(e)
+
+        threads = [threading.Thread(target=get, args=(span,), daemon=True) for span in spans]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        if errors:
+            raise errors[0]
+        return total
+
+
+def _ranged(url: str, span: str) -> urllib.request.Request:
+    return urllib.request.Request(url, headers={"Range": span})  # noqa: S310 - opened only by http_open
 
 
 # ---------------------------------------------------------------- the local copy
@@ -326,19 +396,30 @@ class SyncResult:
     download_seconds: float = 0.0
     applied: int = 0
     rounds: int = 0
+    #: True when the player moved on during the download and another full copy
+    #: was not fetched (`max_full`): the copy is a few plays behind, not broken.
+    behind: bool = False
 
 
-def sync(client: DatabaseClient, path: Path, progress=None) -> SyncResult:
+def sync(
+    client: DatabaseClient, path: Path, progress=None, max_full: int | None = None
+) -> SyncResult:
     """Bring the cached copy at `path` up to date with the player.
 
     The app's loop (CommonControl.updateLocalDatabase), plus one confirming call
     after a download, so a library that changed while the file was being read is
     caught: "all" replaces the file, "diff"/"diffAuto" are replayed onto it (and a
     diff that cannot be replayed falls back to a full copy), "none" ends it.
+
+    `max_full` caps the full downloads of one call. The player offers no diff in
+    practice (its history file is empty, seen 2026-12-03), so a track that ends
+    during a 15 s download would cost a second 61 MB copy just for a play count;
+    with `max_full=1` the copy stays that little behind (`behind`) until next time.
     """
     say = progress or (lambda _msg: None)
     out = SyncResult(kind="", serial=NO_SERIAL, version=NO_VERSION)
     force_full = False
+    fulls = 0
     for _ in range(MAX_SYNC_ROUNDS):
         out.rounds += 1
         serial, version = (NO_SERIAL, NO_VERSION) if force_full else local_state(path)
@@ -349,6 +430,10 @@ def sync(client: DatabaseClient, path: Path, progress=None) -> SyncResult:
         if kind == "none":
             break
         if kind == "all":
+            if max_full is not None and fulls >= max_full:
+                out.behind = True
+                break
+            fulls += 1
             say(f"full copy: {location}")
             tmp = path.with_name(path.name + ".new")
             size, secs = client.fetch(location, tmp)

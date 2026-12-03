@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   92-minute harvest before search). Without a copy, the REST API answers as before.
 - `hap_db.Catalog` gains the apps' home lists (`newly_added`, `recently_played`, `most_played`,
   `hi_res`), `artist`, `artist_tracks` and `search`.
+- **Faster everywhere** (measured on a Z1ES over Wi-Fi, details in
+  [`research/notes/2026-12-03-remote-performance.md`](research/notes/2026-12-03-remote-performance.md)):
+  a refresh of the player's state 224 → 38 ms (only what changes on its own is re-read, the rest
+  side by side); album grids start from the library copy's own thumbnails, as Sony's app does,
+  and covers are kept on disk (a page of tiles 2.0 → 0.3–0.6 s); the remote's own plays and
+  favourites are written into the copy instead of downloading the 61 MB catalogue again (the
+  player offers no diff); one full download per sync at most, syncs after edits merged; the
+  catalogue in two ranges side by side (15.0 → 13.1 s); gzip and kept-open connections between
+  the browser and the server (the page 348 → 106 kB).
 - New routes: `/api/library/status`, `/api/library/home/<section>`, single albums, artists and
   tracks, `/api/library/artists/<id>/tracks`, `POST /api/library/sync`, `/api/cover` (covers from
   the player, cached; only the player's own URLs). The now-playing state carries the album id and

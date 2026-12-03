@@ -448,3 +448,70 @@ def test_cli_sync_against_the_stand_in(player, tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(hap_db, "DatabaseClient", on_stand_in)
     assert hap_db.main(["127.0.0.1", "--port", port, "--db", str(cache), "sync"]) == 0
     assert "none: serial 20191008090815, version 100" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- faster, fewer downloads
+
+
+def test_a_library_that_moves_during_the_download_is_not_fetched_twice(player, tmp_path):
+    """The player offers no diff: a play during the 15 s download means "all" again."""
+    real_fetch = player.client.fetch
+
+    def fetch_then_play(location, dest):
+        got = real_fetch(location, dest)
+        build_catalog(player.full.with_name("next.db"), version=101)
+        player.full.with_name("next.db").replace(player.full)  # a track ended meanwhile
+        return got
+
+    player.client.fetch = fetch_then_play
+    capped = hap_db.sync(player.client, tmp_path / "a.db", max_full=1)
+    assert capped.behind and capped.version == 100 and capped.downloaded_bytes > 0
+    build_catalog(player.full.with_name("next.db"), version=100)
+    player.full.with_name("next.db").replace(player.full)
+    again = hap_db.sync(player.client, tmp_path / "b.db")
+    assert not again.behind and again.rounds == 3, "uncapped: the second copy is fetched"
+
+
+@pytest.fixture
+def ranged_server(tmp_path):
+    """A file server that honours Range, as the player's does."""
+    blob = bytes(range(256)) * 9000  # 2.3 MB
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_a):
+            pass
+
+        def do_GET(self):
+            rng = self.headers.get("Range")
+            seen.append(rng)
+            if self.path.endswith("/plain") or rng is None:
+                body, code = blob, 200
+            else:
+                lo, hi = (int(x) for x in rng.split("=")[1].split("-"))
+                body, code = blob[lo : hi + 1], 206
+            self.send_response(code)
+            if code == 206:
+                self.send_header("Content-Range", f"bytes {lo}-{hi}/{len(blob)}")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}", blob, seen
+    server.shutdown()
+    server.server_close()
+
+
+def test_the_catalogue_comes_down_in_ranges_side_by_side(ranged_server, tmp_path):
+    base, blob, seen = ranged_server
+    client = hap_db.DatabaseClient("127.0.0.1", streams=2)
+    size, _secs = client.fetch(base + "/db", tmp_path / "x.db")
+    assert size == len(blob) and (tmp_path / "x.db").read_bytes() == blob
+    assert seen[0] == "bytes=0-0" and len(seen) == 3, "a probe, then two ranges"
+    seen.clear()
+    client.fetch(base + "/plain", tmp_path / "y.db")
+    assert (tmp_path / "y.db").read_bytes() == blob, "no ranges: one plain GET"
+    assert seen == ["bytes=0-0", None]
+    assert not (tmp_path / "y.db.part").exists()

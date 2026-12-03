@@ -16,6 +16,11 @@ The REST harvest of the same library took 92 minutes
 ([2026-08-29](2026-08-29-contentdb-was-never-dead.md)). Updates afterwards are a small diff file
 replayed onto the copy.
 
+> **Correction (2026-12-03).** In practice the player offers no diff: a copy 40 versions behind
+> got `all`, and the player's `hdd_history.db` had empty `FTF080`/`FTF081` tables. Every change
+> costs the whole file again. What the web remote does about it:
+> [2026-12-03-remote-performance.md](2026-12-03-remote-performance.md).
+
 ## 1. The May bug, found in our own captures
 
 The URIs actually sent on 2026-05-25, from `research/captures/call-database-*.json`:

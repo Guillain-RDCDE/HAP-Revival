@@ -30,8 +30,16 @@ Rebuilt on 2026-12-03 on the model of the phone apps: same screens, same library
   before.
 - **Play like on the apps.** An album or a playlist plays as the queue, from its start or from the
   track you tap; the track playing is marked wherever it appears.
-- **Covers everywhere**, fetched from the player once and kept by the server; the page behind an
-  album takes the colour of its cover, the whole app the colour of what is playing.
+- **Covers everywhere.** Lists and grids start from the 46-pixel thumbnail the library copy
+  holds for each album (instant, as in Sony's app), and big tiles then get the full cover, fetched
+  from the player once and kept on disk by the server. The page behind an album takes the colour
+  of its cover, the whole app the colour of what is playing.
+- **Light on the player.** A refresh asks only for what changes on its own (what is playing, the
+  power state), side by side; the rest is re-read when it changes. The plays and favourites made
+  from the remote go straight into the library copy, so *Recently played*, *Most played* and the
+  favourites stay current without downloading the catalogue again: the player offers no diff,
+  every download is the whole 61 MB. Measurements:
+  [`2026-12-03-remote-performance.md`](../research/notes/2026-12-03-remote-performance.md).
 - **The player's settings**: the sound settings (DSEE, DSD remastering, gapless, normalisation,
   oversampling), the sleep timer, the volume on a player that has one, favourites, standby and
   wake-up, and the player's own front panel with its keys.
@@ -110,8 +118,8 @@ The library behind the screens ([`tools/hap_weblib.py`](../tools/hap_weblib.py))
 | `/api/library/<albums\|artists\|tracks>/<id>` | one item (copy only) |
 | `/api/library/artists/<id>/tracks` | every track of an artist, album by album (copy only) |
 | `/api/library/search?q=` | artists, albums, tracks; instant on the copy |
-| `POST /api/library/sync` | bring the copy up to date now (also done at start-up and after an edit) |
-| `/api/cover?u=<player cover URL>&a=<album id>` | a cover, fetched from the player once and kept in memory (two at a time, so the controls never queue behind artwork); only URLs on the player itself are fetched; the copy's 46-pixel thumbnail if the player has none |
+| `POST /api/library/sync` | bring the copy up to date now (also at start-up, every 2 hours, and 8 s after the last playlist edit) |
+| `/api/cover?u=<player cover URL>&a=<album id>` | a cover, fetched from the player once and kept in memory and on disk (`~/.hap-revival/covers/`, four at a time, so the controls never queue behind artwork); only URLs on the player itself are fetched; the copy's 46-pixel thumbnail if the player has none |
 
 The service worker deliberately does **not** cache device state or control
 actions — those always go to the network. It only caches the icon set so the app

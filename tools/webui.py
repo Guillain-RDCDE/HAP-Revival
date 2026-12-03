@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import gzip
 import json
 import socket
 import sqlite3
@@ -63,6 +64,7 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -172,7 +174,11 @@ def _now_playing_payload(hap: HAP) -> dict:
 
 def _system_payload(hap: HAP) -> dict:
     info = hap.system_info()
-    return {"model": info.model, "version": info.version, "power": hap.power_status()}
+    return {"model": info.model, "version": info.version}
+
+
+def _power_payload(hap: HAP) -> dict:
+    return {"power": hap.power_status()}
 
 
 def _sound_payload(hap: HAP) -> dict:
@@ -207,32 +213,121 @@ def _volume_payload(hap: HAP) -> dict:
     }
 
 
+#: One player call each. `system` and `power` are merged into `system` in the
+#: answer, the shape the page has always read.
 STATE_SECTIONS: dict[str, Callable[[HAP], dict]] = {
     "now_playing": _now_playing_payload,
     "system": _system_payload,
+    "power": _power_payload,
     "sound": _sound_payload,
     "sleep_timer": _sleep_payload,
     "volume": _volume_payload,
 }
 
+#: How long a section read from the player may be served again, in seconds
+#: (None: for as long as the server runs). Measured on a Z1ES (2026-12-03): six
+#: calls in a row cost ~190 ms per refresh; what changes on its own is only what
+#: is playing and the power state. The rest changes when someone changes it —
+#: through this remote (the cache is dropped then) or on the front panel or
+#: another app (seen within the TTL, or at once when the player pushes).
+STATE_TTL: dict[str, float | None] = {
+    "now_playing": 0,
+    "power": 0,
+    "system": None,  # model and firmware
+    "sound": 30,
+    "sleep_timer": 10,
+    "volume": 0,  # but see FIXED_VOLUME
+}
 
-def build_state(hap: HAP) -> dict:
-    """Everything the page shows, in one round of calls.
+#: The player's calls run side by side: it overlaps them (one call 40 ms, four at
+#: once 58 ms), where a sequence pays each round trip.
+_STATE_POOL = ThreadPoolExecutor(max_workers=len(STATE_SECTIONS), thread_name_prefix="state")
+
+
+class StateCache:
+    """The sections of `/api/state`, each reused for its `STATE_TTL`.
+
+    A player without a volume stage (the Z1ES answers -1) is not asked again.
+    Failures are never cached. Thread-safe: requests run on their own threads.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._items: dict[str, tuple[float, dict]] = {}
+        self._owner: tuple[str, int] | None = None
+
+    def invalidate(self, *keys: str) -> None:
+        """Forget `keys` (all sections when none is given)."""
+        with self._lock:
+            for key in keys or list(self._items):
+                self._items.pop(key, None)
+
+    def _fresh(self, key: str, now: float) -> dict | None:
+        hit = self._items.get(key)
+        if hit is None:
+            return None
+        ttl = STATE_TTL.get(key, 0)
+        if key == "volume" and hit[1].get("maxVolume", -1) <= 0:
+            ttl = None  # no volume stage: it will not grow one
+        if ttl is None or now - hit[0] < ttl:
+            return hit[1]
+        return None
+
+    def build(self, hap: HAP) -> dict:
+        now = time.monotonic()
+        with self._lock:
+            if self._owner != (hap.ip, hap.port):
+                self._items.clear()
+                self._owner = (hap.ip, hap.port)
+            cached = {k: v for k in STATE_SECTIONS if (v := self._fresh(k, now)) is not None}
+        todo = [k for k in STATE_SECTIONS if k not in cached]
+        fetched = fetch_sections(hap, todo)
+        with self._lock:
+            for key, value in fetched.items():
+                if "error" not in value:
+                    self._items[key] = (now, value)
+        return _assemble({**cached, **fetched})
+
+
+def fetch_sections(hap: HAP, keys: list[str]) -> dict[str, dict]:
+    """Read `keys` from the player at once; a failing section carries `error`."""
+
+    def one(key: str) -> dict:
+        try:
+            return STATE_SECTIONS[key](hap)
+        except HAPError as e:
+            return {"error": str(e)}
+
+    if len(keys) <= 1:
+        return {k: one(k) for k in keys}
+    return dict(zip(keys, _STATE_POOL.map(one, keys), strict=True))
+
+
+def _assemble(sections: dict[str, dict]) -> dict:
+    payload = {k: v for k, v in sections.items() if k != "power"}
+    if "error" in payload.get("now_playing", {}):
+        payload["now_playing"].setdefault("state", "STOPPED")
+    power = sections.get("power", {})
+    system = dict(payload.get("system", {}))
+    if "power" in power:
+        system["power"] = power["power"]
+    elif "error" in power and "error" not in system:
+        system["error"] = power["error"]
+    payload["system"] = system
+    return payload
+
+
+def build_state(hap: HAP, cache: StateCache | None = None) -> dict:
+    """Everything the page shows, in one round of calls (side by side).
 
     Each section is best-effort: if one call fails the others are still
     returned, with the failure under that section's `error`, so the UI stays
     usable while a feature the player lacks (volume on a Z1ES) is simply
-    absent.
+    absent. With a `cache`, sections that cannot have changed are not re-read.
     """
-    payload: dict = {}
-    for key, fetch in STATE_SECTIONS.items():
-        try:
-            payload[key] = fetch(hap)
-        except HAPError as e:
-            payload[key] = {"error": str(e)}
-            if key == "now_playing":
-                payload[key]["state"] = "STOPPED"
-    return payload
+    if cache is not None:
+        return cache.build(hap)
+    return _assemble(fetch_sections(hap, list(STATE_SECTIONS)))
 
 
 class PushWatcher:
@@ -257,6 +352,9 @@ class PushWatcher:
         self.generation = 0
         self.active = False
         self.last_error: str | None = None
+        #: Called with each event, after the generation moved (the server drops
+        #: its cached settings there: a change made on the front panel shows at once).
+        self.on_event: Callable[[hap_notify.NotifyEvent], None] | None = None
         self._condition = threading.Condition()
         self._thread: threading.Thread | None = None
 
@@ -276,7 +374,9 @@ class PushWatcher:
                 notifier.open()
                 self.active = True
                 self.last_error = None
-                for _event in notifier.events():
+                for event in notifier.events():
+                    if self.on_event is not None:
+                        self.on_event(event)
                     self._bump()
             except (hap_notify.NotifyError, OSError) as exc:
                 self.last_error = str(exc)
@@ -487,9 +587,41 @@ def copy_answer(cat: hap_db.Catalog, parts: list[str], offset: int, limit: int) 
     return sub() if sub else None
 
 
+#: What an action changes, so the next `/api/state` reads it again at once.
+ACTION_INVALIDATES: dict[str, tuple[str, ...]] = {
+    "/api/set-sound": ("sound",),
+    "/api/set-sleep-timer": ("sleep_timer",),
+    "/api/set-volume": ("volume",),
+    "/api/mute-toggle": ("volume",),
+    # Waking up or going to sleep changes everything the player answers.
+    "/api/standby": ("sound", "sleep_timer", "volume", "system"),
+    "/api/wake": ("sound", "sleep_timer", "volume", "system"),
+}
+
+
+#: Compressed when the browser accepts it: the page (350 kB, with every language)
+#: and the library's JSON shrink to a fifth. Images are compressed already.
+COMPRESSIBLE = ("text/", "application/json", "application/manifest+json")
+COMPRESS_MIN_BYTES = 1400
+
+
+def should_compress(content_type: str, body: bytes, accept_encoding: str) -> bool:
+    encodings = {e.split(";")[0].strip().lower() for e in accept_encoding.split(",")}
+    return (
+        len(body) >= COMPRESS_MIN_BYTES
+        and "gzip" in encodings
+        and content_type.startswith(COMPRESSIBLE)
+    )
+
+
 class HAPHandler(BaseHTTPRequestHandler):
     """Serves the page, /api/state (GET), /api/events (GET, long-poll), the
     library and fix lookups, and /api/<action> (POST)."""
+
+    # Connections are kept open between requests: a page asks for dozens of
+    # covers and lists, and on a phone each new connection costs a Wi-Fi round
+    # trip. Every answer carries its Content-Length, which HTTP/1.1 needs.
+    protocol_version = "HTTP/1.1"
 
     hap: HAP  # set on the class before serving
     push: PushWatcher | None = None  # set on the class before serving
@@ -498,6 +630,7 @@ class HAPHandler(BaseHTTPRequestHandler):
     # None, or not ready yet, means the REST API answers, as before.
     copy: hap_weblib.LibraryCopy | None = None
     covers = hap_weblib.CoverCache()
+    state_cache = StateCache()
     restart_pending = False  # set by an applied update; `main` restarts after serving
 
     # Silence the default request logging
@@ -515,10 +648,15 @@ class HAPHandler(BaseHTTPRequestHandler):
     def _send_bytes(
         self, status: int, content_type: str, body: bytes, extra: dict[str, str] | None = None
     ) -> None:
+        headers = dict(extra or {})
+        if should_compress(content_type, body, self.headers.get("Accept-Encoding", "")):
+            body = gzip.compress(body, compresslevel=5, mtime=0)
+            headers["Content-Encoding"] = "gzip"
+            headers["Vary"] = "Accept-Encoding"
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        for k, v in (extra or {}).items():
+        for k, v in headers.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -581,7 +719,29 @@ class HAPHandler(BaseHTTPRequestHandler):
         )
 
     def _serve_state(self, query: str) -> None:
-        self._send_json(200, build_state(self.hap))
+        state = build_state(self.hap, self.state_cache)
+        self._note_play(state.get("now_playing", {}))
+        self._send_json(200, state)
+
+    #: The last track seen playing, so a play is counted once (class-wide: one player);
+    #: 0 once something was seen with nothing playing from the disk.
+    last_played: int | None = None
+
+    def _note_play(self, np: dict) -> None:
+        """A new track playing from the disk: count it in the copy, as the player does."""
+        uri = str(np.get("uri") or "")
+        if np.get("state") != "PLAYING" or not uri.startswith("audio:track?id="):
+            if HAPHandler.last_played is None and "error" not in np:
+                HAPHandler.last_played = 0
+            return
+        track = int(uri.split("=", 1)[1])
+        if track == HAPHandler.last_played:
+            return
+        first = HAPHandler.last_played is None
+        HAPHandler.last_played = track
+        # What was already playing when the server started is in the copy already.
+        if self.copy is not None and not first:
+            self.copy.record_play(track)
 
     def _serve_update(self, query: str) -> None:
         force = "force" in urllib.parse.parse_qs(query)
@@ -915,6 +1075,7 @@ class HAPHandler(BaseHTTPRequestHandler):
             simple = SIMPLE_ACTIONS.get(path)
             if simple is not None:
                 simple(self.hap, params)
+                self.state_cache.invalidate(*ACTION_INVALIDATES.get(path, ()))
                 payload: dict = {"ok": True}
             else:
                 special = self.POST_ROUTES.get(path)
@@ -1000,7 +1161,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         if self.library is not None:
             self.library.forget_playlists()  # its track counts just changed
         if self.copy is not None:
-            self.copy.start_sync()  # the copy follows the player's edit
+            self.copy.request_sync()  # once the edits stop: each sync is a full copy
         return {"ok": True, "version": version}
 
     def _post_playlist_remove(self, params: dict) -> dict:
@@ -1015,9 +1176,11 @@ class HAPHandler(BaseHTTPRequestHandler):
         if not (np.uri and np.uri.startswith("audio:track?id=")):
             raise BadRequest("favorite only works on HDD tracks")
         track_id = int(np.uri.split("=", 1)[1])
-        self.hap.set_favorite(track_id, str(params.get("value", "favorite")))
+        value = str(params.get("value", "favorite"))
+        self.hap.set_favorite(track_id, value)
         if self.copy is not None:
-            self.copy.start_sync()
+            self.copy.mark_favorite(track_id, value)  # no 61 MB download for one mark
+        self.state_cache.invalidate("now_playing")
         return {"ok": True}
 
     POST_ROUTES: dict[str, Callable[[HAPHandler, dict], dict]] = {
@@ -1084,6 +1247,10 @@ class RemoteServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def _forget_settings(_event: hap_notify.NotifyEvent) -> None:
+    HAPHandler.state_cache.invalidate("sound", "sleep_timer", "volume")
+
+
 def start_server(
     ip: str,
     *,
@@ -1102,11 +1269,14 @@ def start_server(
     HAPHandler.library = hap_library.Library(ip)
     HAPHandler.copy = hap_weblib.LibraryCopy(ip)
     HAPHandler.copy.start_sync()
+    HAPHandler.copy.start_periodic()
+    HAPHandler.covers = hap_weblib.CoverCache(folder=hap_weblib.cover_folder(ip))
     HARVEST.load_cached(ip)
     HAPHandler.push = None
     if push:
         with contextlib.suppress(OSError):
             HAPHandler.push = PushWatcher(ip)
+            HAPHandler.push.on_event = _forget_settings
             HAPHandler.push.start()
     last: OSError | None = None
     for candidate in range(port, port + max(1, tries)):
@@ -1172,6 +1342,8 @@ def main(argv: list[str] | None = None) -> int:
         # from it in milliseconds. The mock has no `database` service: REST there.
         HAPHandler.copy = hap_weblib.LibraryCopy(args.ip)
         HAPHandler.copy.start_sync()
+        HAPHandler.copy.start_periodic()
+        HAPHandler.covers = hap_weblib.CoverCache(folder=hap_weblib.cover_folder(args.ip))
     HARVEST.load_cached(args.ip)
     if HARVEST.data:
         print(f"Library search index loaded from cache: {HARVEST.data.get('counts', {})}")
@@ -1186,6 +1358,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Push notifications disabled; the UI will poll every 3s.")
     else:
         HAPHandler.push = PushWatcher(args.ip, listen_port=args.notify_port)
+        HAPHandler.push.on_event = _forget_settings
         HAPHandler.push.start()
 
     server = RemoteServer((args.bind, args.port), HAPHandler)

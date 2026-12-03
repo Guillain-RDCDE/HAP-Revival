@@ -700,3 +700,76 @@ def test_a_broken_copy_answers_an_error_not_a_crash(copy_ui, monkeypatch):
     monkeypatch.setattr(webui.hap_db.Catalog, "recently_played", broken)
     status, _, body = get(copy_ui, "/api/library/home/recent")
     assert status == 502 and "PROPAA0E" in json.loads(body)["error"]
+
+
+def test_a_new_track_playing_is_counted_once_in_the_copy(copy_ui, monkeypatch):
+    plays = []
+    monkeypatch.setattr(HAPHandler.copy, "record_play", plays.append)
+    monkeypatch.setattr(HAPHandler, "last_played", None)
+    handler = HAPHandler.__new__(HAPHandler)
+
+    def seen(uri, state="PLAYING"):
+        handler._note_play({"uri": uri, "state": state})
+
+    seen("audio:track?id=1")  # playing when the server started: already counted
+    seen("audio:track?id=1")
+    seen("audio:track?id=2")
+    seen("audio:track?id=2", "PAUSED_PLAYBACK")
+    seen("audio:track?id=2")
+    seen("radio:x")
+    seen("audio:track?id=3")
+    assert plays == [2, 3]
+    monkeypatch.setattr(HAPHandler, "last_played", None)
+    seen("", "STOPPED")
+    seen("audio:track?id=4")
+    assert plays == [2, 3, 4], "nothing was playing at start: the first track counts"
+
+
+def test_a_favourite_goes_into_the_copy_without_a_download(copy_ui, monkeypatch):
+    marks, syncs = [], []
+    monkeypatch.setattr(HAPHandler.copy, "mark_favorite", lambda t, v: marks.append((t, v)))
+    monkeypatch.setattr(HAPHandler.copy, "start_sync", lambda: syncs.append(1))
+    monkeypatch.setattr(HAPHandler.copy, "request_sync", lambda: syncs.append(1))
+    track = next(t for t in mock_hap.DEMO_TRACKS if not t.streaming)
+    post(copy_ui, "/api/play-track", {"track_id": track.id})
+    status, _ = post(copy_ui, "/api/set-favorite", {"value": "favorite"})
+    assert status == 200 and marks == [(track.id, "favorite")] and syncs == []
+
+
+def test_a_playlist_edit_asks_for_one_sync_later(copy_ui, monkeypatch):
+    asked = []
+    monkeypatch.setattr(HAPHandler.copy, "request_sync", lambda: asked.append(1))
+    monkeypatch.setattr(HAPHandler.hap, "remove_from_playlist", lambda *a, **k: 3)
+    status, payload = post(copy_ui, "/api/playlist/remove", {"playlist_id": 1, "position": 0})
+    assert status == 200 and payload["version"] == 3 and asked == [1]
+
+
+def test_text_answers_are_gzipped_for_browsers_that_ask(ui):
+    import gzip
+
+    status, headers, body = get(ui, "/", {"Accept-Encoding": "gzip, deflate"})
+    assert status == 200 and headers["Content-Encoding"] == "gzip"
+    page = gzip.decompress(body).decode("utf-8")
+    assert "<html" in page and len(body) < len(page.encode()) / 2
+    plain = get(ui, "/")[1]
+    assert "Content-Encoding" not in plain
+    assert "Content-Encoding" not in get(ui, "/pwa/icon-192.png", {"Accept-Encoding": "gzip"})[1]
+    assert not webui.should_compress("application/json", b"x" * 10, "gzip"), "too small"
+    assert not webui.should_compress("application/json", b"x" * 5000, "br"), "not asked"
+
+
+def test_a_connection_serves_several_requests(ui):
+    import http.client
+
+    host, port = ui.removeprefix("http://").split(":")
+    conn = http.client.HTTPConnection(host, int(port), timeout=10)
+    try:
+        for path in ("/api/state", "/api/library/status", "/nothing", "/api/state"):
+            conn.request("GET", path)
+            resp = conn.getresponse()
+            resp.read()
+            assert resp.status in (200, 404) and resp.version == 11
+        conn.request("POST", "/api/pause", body=b"{}", headers={"Content-Type": "application/json"})
+        assert conn.getresponse().status == 200
+    finally:
+        conn.close()

@@ -158,6 +158,8 @@ h2.sec { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .cv { position: relative; overflow: hidden; background: var(--g, #26262e); flex: none; }
 .cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
 .cv img.ok { opacity: 1; }
+.cv img.th { transition: opacity .15s; }
+.cv img.th.soft { filter: blur(2px); transform: scale(1.04); }
 .cv { container-type: inline-size; }
 .cv .ini { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 850; font-size: 40cqi; color: rgba(255,255,255,.85); }
 .cv .ini svg { width: 42cqi; height: 42cqi; }
@@ -736,21 +738,28 @@ function quality(c) {
 }
 function qBadge(q, big) { return q ? '<span class="q' + (q.hi ? " hi" : "") + (big ? " big" : "") + '">' + esc(q.label) + "</span>" : ""; }
 
-/* covers: through the server (cached, one origin), a gradient underneath */
+/* covers, as Sony's own app does it: lists and grids start from the 46-pixel
+   thumbnail in the library copy (local, instant: no player traffic), and only
+   tiles big enough to show the difference then ask the player for the full
+   cover, which fades in over it. Everything goes through the server (cached, one
+   origin); a gradient sits underneath while nothing has arrived. */
 function coverSrc(a) {
-  if (!a) return "";
-  const u = a.image && a.image.url;
-  const id = a.albumid != null ? a.albumid : "";
-  if (u) return "/api/cover?u=" + encodeURIComponent(u) + "&a=" + id;
-  if (S.lib.source === "database" && id !== "") return "/api/cover?a=" + id;
-  return "";
+  const u = a && a.image && a.image.url;
+  if (!u) return "";
+  return "/api/cover?u=" + encodeURIComponent(u) + "&a=" + (a.albumid != null ? a.albumid : "");
 }
-function cv(a, cls, extra, style) {
-  const src = coverSrc(a);
+function thumbSrc(a) {
+  return a && a.albumid != null && S.lib.source === "database" ? "/api/cover?a=" + a.albumid : "";
+}
+function cv(a, cls, extra, style, small) {
+  const thumb = thumbSrc(a);
+  const full = small && thumb ? "" : coverSrc(a);
   const seed = a ? (a.albumid != null ? "a" + a.albumid : a.name) : "x";
-  const ini = (!src && a && a.name) ? '<span class="ini">' + esc(a.name.trim().charAt(0).toUpperCase()) + "</span>" : "";
+  const ini = (!thumb && !full && a && a.name) ? '<span class="ini">' + esc(a.name.trim().charAt(0).toUpperCase()) + "</span>" : "";
+  const img = (src, more) => '<img decoding="async" alt=""' + (more || "") + ' src="' + esc(src) + '" onload="this.classList.add(\'ok\')" onerror="this.remove()">';
   return '<div class="cv' + (cls ? " " + cls : "") + '" style="--g:' + grad(seed) + ";" + (style || "") + '"' + (extra || "") + ">" + ini +
-         (src ? '<img loading="lazy" decoding="async" alt="" src="' + esc(src) + '" onload="this.classList.add(\'ok\')" onerror="this.remove()">' : "") + "</div>";
+         (thumb ? img(thumb, full ? ' class="th soft"' : ' class="th"') : "") +
+         (full ? img(full, ' loading="lazy"') : "") + "</div>";
 }
 function avatar(name, cls) {
   return '<div class="cv' + (cls ? " " + cls : "") + '" style="--g:' + grad("r" + name) + '"><span class="ini">' + esc((name || "?").trim().charAt(0).toUpperCase()) + "</span></div>";
@@ -946,6 +955,8 @@ function apply(d) {
   // the track changed: learn about it, then re-mark the page
   const uri = np.uri || "";
   if (uri !== lastUri) {
+    // the server counts the play in its copy: the shelves built on plays are stale
+    if (lastUri) { delete S.home.recent; delete S.home.most; }
     lastUri = uri;
     learnTrack(np);
     markPlaying();
@@ -1025,6 +1036,7 @@ async function toggleFavorite() {
   if (!isHdd(S.np)) return;
   const fav = S.np.favorite_type === "favorite";
   S.np.favorite_type = fav ? "normal" : "favorite";
+  delete S.home.favorites;
   apply(S.state);
   if (await hapCall("set-favorite", {value: fav ? "normal" : "favorite"})) toast(t(fav ? "web.fav.removed" : "web.fav.added"));
 }
@@ -1259,7 +1271,7 @@ function trackRow(tr, i, ctx) {
   }
   return '<div class="tr' + (ctx.cover ? " withcv" : "") + (ctx.compact ? " compact" : "") + '" data-t="' + tr.trackid + '" data-i="' + i + '" onclick="rowPlay(this)">' +
     '<div class="no"><span class="num" data-n="' + (ctx.cover ? i + 1 : n) + '">' + (ctx.cover ? i + 1 : n) + '</span><span class="pl">' + ic("play") + "</span></div>" +
-    (ctx.cover ? cv(tr.album, "", "") : "") +
+    (ctx.cover ? cv(tr.album, "", "", "", true) : "") +
     '<div class="nm"><b>' + esc(tr.name || "—") + "</b>" + (sub.length || fav ? "<span>" + (fav ? '<span class="heart">' + ic("heartf") + "</span>" : "") + sub.join(" · ") + "</span>" : "") + "</div>" +
     (edit || (showQ ? qBadge(q) : "<span></span>")) +
     '<div class="du">' + fmt(tr.duration) + "</div></div>";
