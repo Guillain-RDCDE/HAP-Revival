@@ -138,12 +138,11 @@
     <string name="about_version">HAP Revival %1$s</string>
     <string name="about_text">Open-source remote for the Sony HAP-Z1ES and HAP-S1, made by their owners after Sony\'s app went away. Not affiliated with Sony.</string>
     <string name="about_source">Source code and documentation</string>
-    <string name="connect_title">Find your player</string>
-    <string name="connect_subtitle">Your phone and the HAP must be on the same network.</string>
-    <string name="connect_searching">Searching the network…</string>
-    <string name="connect_found">Players found</string>
-    <string name="connect_none">No player found yet.</string>
-    <string name="connect_manual">Or enter its address</string>
+    <string name="connect_searching">Looking for your player…</string>
+    <string name="connect_none">No player found.</string>
+    <string name="connect_none_hint">Is it on, on the same Wi-Fi?</string>
+    <string name="connect_more">Other options</string>
+    <string name="connect_manual">Its address</string>
     <string name="connect_ip_hint">IP address, e.g. 192.168.1.28</string>
     <string name="connect_connect">Connect</string>
     <string name="connect_not_local">Only addresses on your local network are allowed.</string>

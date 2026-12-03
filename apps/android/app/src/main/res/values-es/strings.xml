@@ -137,12 +137,11 @@
     <string name="about_version">HAP Revival %1$s</string>
     <string name="about_text">Mando libre para los Sony HAP-Z1ES y HAP-S1, hecho por sus propietarios tras la retirada de la app de Sony. Sin relación con Sony.</string>
     <string name="about_source">Código fuente y documentación</string>
-    <string name="connect_title">Encuentra tu reproductor</string>
-    <string name="connect_subtitle">El teléfono y el HAP deben estar en la misma red.</string>
-    <string name="connect_searching">Buscando en la red…</string>
-    <string name="connect_found">Reproductores encontrados</string>
-    <string name="connect_none">Aún no se ha encontrado ningún reproductor.</string>
-    <string name="connect_manual">O introduce su dirección</string>
+    <string name="connect_searching">Buscando tu reproductor…</string>
+    <string name="connect_none">No se encontró ningún reproductor.</string>
+    <string name="connect_none_hint">¿Está encendido y en la misma Wi-Fi?</string>
+    <string name="connect_more">Otras opciones</string>
+    <string name="connect_manual">Su dirección</string>
     <string name="connect_ip_hint">Dirección IP, p. ej. 192.168.1.28</string>
     <string name="connect_connect">Conectar</string>
     <string name="connect_not_local">Solo se permiten direcciones de la red local.</string>

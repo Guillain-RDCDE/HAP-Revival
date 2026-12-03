@@ -2787,122 +2787,42 @@
         }
       }
     },
-    "connect.found": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Players on your network"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Platines sur votre réseau"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Player in deinem Netzwerk"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproductores en tu red"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lettori nella tua rete"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネットワーク上のプレーヤー"
-          }
-        }
-      }
-    },
-    "connect.localNetwork": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your device will ask to let HAP Revival find devices on your local network: tap Allow, or it can't reach the player."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Votre appareil va demander d'autoriser HAP Revival à trouver des appareils sur le réseau local : touchez Autoriser, sinon il ne pourra pas joindre la platine."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Gerät fragt gleich, ob HAP Revival Geräte im lokalen Netzwerk finden darf: Tippe auf „Erlauben“, sonst erreicht die App den Player nicht."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu dispositivo pedirá que HAP Revival pueda buscar dispositivos en la red local: toca Permitir o no podrá llegar al reproductor."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il dispositivo chiederà se HAP Revival può trovare dispositivi sulla rete locale: tocca Consenti, altrimenti non potrà raggiungere il lettore."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HAP Revivalがローカルネットワーク上のデバイスを探す許可を求められます。「許可」をタップしないとプレーヤーに接続できません。"
-          }
-        }
-      }
-    },
     "connect.manual": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter its address"
+            "value": "Its address"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saisir son adresse"
+            "value": "Son adresse"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adresse eingeben"
+            "value": "Seine Adresse"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribir su dirección"
+            "value": "Su dirección"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inserisci l'indirizzo"
+            "value": "Il suo indirizzo"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アドレスを入力"
+            "value": "アドレス"
           }
         }
       }
@@ -2947,46 +2867,6 @@
         }
       }
     },
-    "connect.manual.hint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The player shows it under Settings › Network Settings › View Network Status."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La platine l'affiche dans Réglages › Réglages réseau › Afficher l'état du réseau."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Player zeigt sie unter Einstellungen › Netzwerkeinstellungen › Netzwerkstatus anzeigen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El reproductor la muestra en Ajustes › Ajustes de red › Ver estado de la red."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il lettore la mostra in Impostazioni › Impostazioni di rete › Visualizza stato rete."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プレーヤーの 設定 › ネットワーク設定 › ネットワーク状態を表示 で確認できます。"
-          }
-        }
-      }
-    },
     "connect.manual.placeholder": {
       "localizations": {
         "en": {
@@ -3027,42 +2907,122 @@
         }
       }
     },
-    "connect.none": {
+    "connect.more": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None found yet. Is the player on, and on the same Wi-Fi? You can also type its address below."
+            "value": "Other options"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune pour l'instant. La platine est-elle allumée, sur le même Wi-Fi ? Vous pouvez aussi saisir son adresse ci-dessous."
+            "value": "Autres options"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keiner gefunden. Ist der Player an und im selben WLAN? Du kannst auch unten seine Adresse eingeben."
+            "value": "Weitere Optionen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ninguno por ahora. ¿Está encendido y en la misma Wi-Fi? También puedes escribir su dirección abajo."
+            "value": "Otras opciones"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuno per ora. Il lettore è acceso e sulla stessa Wi-Fi? Puoi anche digitarne l'indirizzo qui sotto."
+            "value": "Altre opzioni"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだ見つかりません。電源と同じWi-Fiへの接続を確認してください。下にアドレスを入力することもできます。"
+            "value": "その他のオプション"
+          }
+        }
+      }
+    },
+    "connect.none": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No player found."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune chaîne trouvée."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Player gefunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ningún reproductor."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun lettore trovato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーが見つかりません。"
+          }
+        }
+      }
+    },
+    "connect.noneHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is it on, on the same Wi-Fi?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est-elle allumée, sur le même Wi-Fi ?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ist er an und im selben WLAN?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Está encendido y en la misma Wi-Fi?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È acceso e sulla stessa Wi-Fi?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電源が入っていて、同じWi-Fiに接続されていますか？"
           }
         }
       }
@@ -3112,77 +3072,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Looking for your HAP…"
+            "value": "Looking for your player…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recherche de votre HAP…"
+            "value": "Recherche de votre chaîne…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suche nach deinem HAP …"
+            "value": "Suche nach deinem Player …"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscando tu HAP…"
+            "value": "Buscando tu reproductor…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ricerca del tuo HAP…"
+            "value": "Ricerca del tuo lettore…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "HAPを検索中…"
-          }
-        }
-      }
-    },
-    "connect.tagline": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A remote for your Sony HAP-Z1ES and HAP-S1, built by owners, for owners."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une télécommande pour votre Sony HAP-Z1ES et HAP-S1, faite par des propriétaires, pour des propriétaires."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine Fernbedienung für deinen Sony HAP-Z1ES und HAP-S1 – von Besitzern für Besitzer."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un mando para tu Sony HAP-Z1ES y HAP-S1, hecho por propietarios para propietarios."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un telecomando per il tuo Sony HAP-Z1ES e HAP-S1, fatto da proprietari per proprietari."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sony HAP-Z1ES / HAP-S1 のためのリモコン。オーナーによる、オーナーのためのアプリです。"
+            "value": "プレーヤーを検索中…"
           }
         }
       }

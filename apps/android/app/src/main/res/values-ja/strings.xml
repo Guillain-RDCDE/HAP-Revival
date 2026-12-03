@@ -137,12 +137,11 @@
     <string name="about_version">HAP Revival %1$s</string>
     <string name="about_text">Sony HAP-Z1ES／HAP-S1用のオープンソースのリモコン。Sonyのアプリ終了後に所有者たちが作りました。Sonyとは無関係です。</string>
     <string name="about_source">ソースコードとドキュメント</string>
-    <string name="connect_title">プレーヤーを探す</string>
-    <string name="connect_subtitle">スマートフォンとHAPは同じネットワークにある必要があります。</string>
-    <string name="connect_searching">ネットワークを検索中…</string>
-    <string name="connect_found">見つかったプレーヤー</string>
-    <string name="connect_none">まだプレーヤーが見つかりません。</string>
-    <string name="connect_manual">またはアドレスを入力</string>
+    <string name="connect_searching">プレーヤーを検索中…</string>
+    <string name="connect_none">プレーヤーが見つかりません。</string>
+    <string name="connect_none_hint">電源が入っていて、同じWi-Fiに接続されていますか？</string>
+    <string name="connect_more">その他のオプション</string>
+    <string name="connect_manual">アドレス</string>
     <string name="connect_ip_hint">IPアドレス（例: 192.168.1.28）</string>
     <string name="connect_connect">接続</string>
     <string name="connect_not_local">ローカルネットワーク上のアドレスのみ使用できます。</string>

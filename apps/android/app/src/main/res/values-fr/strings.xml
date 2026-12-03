@@ -137,12 +137,11 @@
     <string name="about_version">HAP Revival %1$s</string>
     <string name="about_text">Télécommande libre pour les Sony HAP-Z1ES et HAP-S1, faite par leurs propriétaires après le retrait de l\'appli Sony. Sans lien avec Sony.</string>
     <string name="about_source">Code source et documentation</string>
-    <string name="connect_title">Trouver votre lecteur</string>
-    <string name="connect_subtitle">Le téléphone et le HAP doivent être sur le même réseau.</string>
-    <string name="connect_searching">Recherche sur le réseau…</string>
-    <string name="connect_found">Lecteurs trouvés</string>
-    <string name="connect_none">Aucun lecteur trouvé pour l\'instant.</string>
-    <string name="connect_manual">Ou saisissez son adresse</string>
+    <string name="connect_searching">Recherche de votre chaîne…</string>
+    <string name="connect_none">Aucune chaîne trouvée.</string>
+    <string name="connect_none_hint">Est-elle allumée, sur le même Wi-Fi ?</string>
+    <string name="connect_more">Autres options</string>
+    <string name="connect_manual">Son adresse</string>
     <string name="connect_ip_hint">Adresse IP, ex. 192.168.1.28</string>
     <string name="connect_connect">Se connecter</string>
     <string name="connect_not_local">Seules les adresses du réseau local sont acceptées.</string>

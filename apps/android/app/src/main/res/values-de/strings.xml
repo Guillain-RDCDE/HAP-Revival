@@ -137,12 +137,11 @@
     <string name="about_version">HAP Revival %1$s</string>
     <string name="about_text">Freie Fernbedienung für Sony HAP-Z1ES und HAP-S1, von ihren Besitzern gemacht, nachdem Sonys App verschwand. Nicht mit Sony verbunden.</string>
     <string name="about_source">Quellcode und Dokumentation</string>
-    <string name="connect_title">Player finden</string>
-    <string name="connect_subtitle">Telefon und HAP müssen im selben Netzwerk sein.</string>
-    <string name="connect_searching">Netzwerk wird durchsucht…</string>
-    <string name="connect_found">Gefundene Player</string>
-    <string name="connect_none">Noch kein Player gefunden.</string>
-    <string name="connect_manual">Oder Adresse eingeben</string>
+    <string name="connect_searching">Suche nach deinem Player …</string>
+    <string name="connect_none">Kein Player gefunden.</string>
+    <string name="connect_none_hint">Ist er an und im selben WLAN?</string>
+    <string name="connect_more">Weitere Optionen</string>
+    <string name="connect_manual">Seine Adresse</string>
     <string name="connect_ip_hint">IP-Adresse, z. B. 192.168.1.28</string>
     <string name="connect_connect">Verbinden</string>
     <string name="connect_not_local">Nur Adressen im lokalen Netzwerk sind erlaubt.</string>

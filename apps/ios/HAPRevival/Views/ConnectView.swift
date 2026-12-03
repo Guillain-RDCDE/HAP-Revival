@@ -2,6 +2,11 @@ import HAPKit
 import SwiftUI
 
 /// First launch, or after "Change player": find the HAP on the network.
+///
+/// One thing at a time, no jargon: the record spins while it looks; a player
+/// found is one big button with its name; nothing found is one sentence and
+/// "Search again". Typing an address and the demo are behind "Other options".
+/// (iOS asks for local-network access by itself, with the app's own sentence.)
 struct ConnectView: View {
     @Environment(AppModel.self) private var model
     @State private var found: [DiscoveredPlayer] = []
@@ -9,57 +14,99 @@ struct ConnectView: View {
     @State private var manualHost = ""
     @State private var checking = false
     @State private var manualError: String?
+    @State private var showMore = false
     @FocusState private var manualFocused: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 28) {
-                hero
-                    .padding(.top, 40)
+        VStack(spacing: 0) {
+            Spacer(minLength: 40)
+            PulsingRecord(active: searching)
+                .frame(width: 170, height: 170)
+            Text("HAP Revival")
+                .font(.system(size: 34, weight: .heavy))
+                .padding(.top, 22)
+            status
+                .frame(minHeight: 150, alignment: .top)
+                .padding(.top, 26)
+            Spacer()
+            Button {
+                showMore = true
+            } label: {
+                Text("connect.more")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("connect.more")
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 8)
+        .background {
+            ZStack {
+                Theme.background
+                RadialGradient(colors: [Theme.ember.opacity(0.35), .clear], center: .top, startRadius: 0, endRadius: 420)
+            }
+            .ignoresSafeArea()
+        }
+        .animation(.spring(duration: 0.4), value: found)
+        .animation(.easeInOut(duration: 0.25), value: searching)
+        .task { await discover() }
+        .sheet(isPresented: $showMore) { more }
+    }
 
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("connect.found").font(.system(size: 17, weight: .bold))
-                        Spacer()
-                        if searching {
-                            ProgressView().tint(Theme.ember)
-                        } else {
-                            Button("connect.searchAgain") { Task { await discover() } }
-                                .font(.system(size: 13, weight: .semibold))
-                        }
+    /// What the search says: looking, the players found, or nothing.
+    @ViewBuilder private var status: some View {
+        if !found.isEmpty {
+            VStack(spacing: 12) {
+                ForEach(found) { player in
+                    Button {
+                        Haptics.success()
+                        model.connect(to: player.host)
+                    } label: {
+                        Label(player.model, systemImage: "hifispeaker.2.fill")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(Theme.onAccent)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 18)
+                            .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    if found.isEmpty {
-                        Text(searching ? "connect.searching" : "connect.none")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.secondaryText)
-                            .padding(.vertical, 6)
-                    }
-                    ForEach(found) { player in
-                        Button {
-                            Haptics.success()
-                            model.connect(to: player.host)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "hifispeaker.2.fill")
-                                    .font(.system(size: 20))
-                                    .foregroundStyle(Theme.onAccent)
-                                    .frame(width: 44, height: 44)
-                                    .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 10))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(player.model).font(.system(size: 16, weight: .semibold))
-                                    Text(player.host).font(.system(size: 12).monospaced()).foregroundStyle(Theme.secondaryText)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(Theme.tertiaryText)
-                            }
-                            .padding(12)
-                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(PressScaleStyle())
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
+                    .buttonStyle(PressScaleStyle())
+                    .transition(.scale.combined(with: .opacity))
                 }
+            }
+        } else if searching {
+            Text("connect.searching")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Theme.secondaryText)
+        } else {
+            VStack(spacing: 14) {
+                Text("connect.none")
+                    .font(.system(size: 19, weight: .bold))
+                Text("connect.noneHint")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.secondaryText)
+                    .multilineTextAlignment(.center)
+                Button {
+                    Task { await discover() }
+                } label: {
+                    Text("connect.searchAgain")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(PressScaleStyle())
+                .padding(.top, 6)
+            }
+        }
+    }
 
+    /// "Other options": the address by hand, or the demo.
+    private var more: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("connect.manual").font(.system(size: 17, weight: .bold))
                     HStack {
@@ -88,45 +135,19 @@ struct ConnectView: View {
                     if let manualError {
                         Text(manualError).font(.system(size: 12)).foregroundStyle(.red)
                     }
-                    Text("connect.manual.hint")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.tertiaryText)
                 }
-
                 DemoEntry()
+                Spacer()
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 30)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background {
-            ZStack {
-                Theme.background
-                RadialGradient(colors: [Theme.ember.opacity(0.35), .clear], center: .top, startRadius: 0, endRadius: 420)
+            .padding(20)
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { showMore = false } label: { Image(systemName: "xmark") }
+                }
             }
-            .ignoresSafeArea()
         }
-        .animation(.spring(duration: 0.4), value: found)
-        .task { await discover() }
-    }
-
-    private var hero: some View {
-        VStack(spacing: 16) {
-            PulsingRecord(active: searching)
-                .frame(width: 150, height: 150)
-            Text("HAP Revival")
-                .font(.system(size: 34, weight: .heavy))
-            Text("connect.tagline")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.center)
-            // iOS asks for Local Network access as soon as the search starts:
-            // say beforehand why, in one sentence.
-            Label("connect.localNetwork", systemImage: "wifi")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.tertiaryText)
-                .multilineTextAlignment(.center)
-        }
+        .presentationDetents([.medium])
     }
 
     private func discover() async {
@@ -147,6 +168,7 @@ struct ConnectView: View {
         manualError = nil
         if await PlayerDiscovery.identify(host: host, via: .manual, timeout: 8) != nil {
             Haptics.success()
+            showMore = false
             model.connect(to: host)
         } else {
             Haptics.error()
