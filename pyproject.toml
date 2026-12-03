@@ -41,7 +41,8 @@ max-complexity = 12
 
 [tool.ruff.lint.isort]
 known-first-party = [
-    "hap_catalog", "hap_client", "hap_common", "hap_companion", "hap_covers", "hap_embed", "hap_fixit",
+    "hap_catalog", "hap_client", "hap_common", "hap_companion", "hap_covers", "hap_db", "hap_embed",
+    "hap_fixit",
     "hap_library", "hap_media", "hap_notify", "hap_png", "hap_screen", "hap_sync",
     "i18n", "library_audit", "library_browser", "mock_hap", "smb_doctor", "webui",
     "check_links", "discover", "call", "make_pwa_icons", "smoke_live", "hap_intercept",

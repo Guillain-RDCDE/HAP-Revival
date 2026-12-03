@@ -21,7 +21,7 @@ The APK decompile agent claimed:
 
 Likely explanation: the agent read `httpHost = "http://<ip>:60200/"` and assumed the per-service suffix constants were `"avContent"` etc.; it did not verify the actual `API_SERVICES_<x>` constant values, which presumably hold `"sony/avContent"` or similar. The lesson: **never trust APK-derived URLs without a 200-response test**.
 
-## New service: `database` (live-confirmed 2026-05-25)
+## New service: `database` (live-confirmed 2026-05-25, full download 2026-12-02)
 
 `POST /sony/database` is reachable. Responds to `checkSameDatabase` with `[3, "illegal Argument"]` when called with empty params — confirms the method+service exist. Full shape per APK:
 
@@ -29,7 +29,7 @@ Likely explanation: the agent read `httpHost = "http://<ip>:60200/"` and assumed
 {"method":"checkSameDatabase","params":[{"uri":"database:<short_uuid>?dbType=hdd&dbSerial=<n>&originalVersion=<n>"}],"id":1,"version":"1.0"}
 ```
 
-The `<short_uuid>` is the device UDN minus the `uuid:` prefix. The `downloadByDiff` method is the *network* path to a full library DB export. **Superseded for client-building (2026-06-02):** the identical library SQLite was read directly off the HDD's `/data` partition and its schema confirmed — so a client can be built/validated against the real DB today. `downloadByDiff` remains an unsolved network-sync curiosity (empty `location`) but is **no longer a blocker**. See [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md) + [`db-schema/`](db-schema/).
+The `<short_uuid>` is the device UDN minus the `uuid:` prefix. **`downloadByDiff` works (live 2026-12-02):** it returns the URL of the whole library SQLite (`hdd_browse.db`, 61 MB, ~15 s) or of a small diff file. The "empty `location`" of 2026-05 came from URIs that had lost `<short_uuid>?dbType` in the shell before they were sent; with `?dbType=hdd` in the URI it answers at once. See [`notes/2026-12-02-database-download.md`](notes/2026-12-02-database-download.md) and [`../tools/hap_db.py`](../tools/hap_db.py).
 
 ## How to read this catalog
 
@@ -404,7 +404,8 @@ Master record of methods validated live against the HAP-Z1ES on firmware 19404R,
 | `avContent` | `getContentInfo` | 1.1 | `[{uri:"audio:track?id=N"}]` | `{title, coverArtUrl, backgroundColorR/G/B/A}` (subset of getPlayingContentInfo — track URIs only) |
 | `avContent` | `setPlayContent` | 1.1 | `[{positionSec:N}]` | `{result:[]}` — seeks to N seconds in current track |
 | `avContent` | `createPlayingListAndQuickPlay` | 1.0 | `[{uri:"audio:track?id=N", listIndex:0, listCount:1, playbackControlMode:"folder"}]` | `{playbackControlMode, uri:"audio:playinglist?id=<new>"}` — primary HDD play primitive; a one-track queue until filled with `createPlaylist` (`playingListId`) |
-| `database` | `checkSameDatabase` | 1.0 | `[{uri:"database:<short_uuid>?dbType=hdd&dbSerial=N&originalVersion=M"}]` | `{isSameVersion:bool, isSameName:bool, type:""}` |
+| `database` | `checkSameDatabase` | 1.0 | `[{uri:"database:<short_uuid>?dbType=hdd&dbSerial=S&originalVersion=V"}]` | `{isSameVersion:bool, isSameName:bool, type:"all"\|"diff"\|"diffAuto"\|"none"}` — live 2026-12-02 (`type:""` means `dbType` is missing from the URI) |
+| `database` | `downloadByDiff` | 1.0 | same URI; first call `dbSerial=0&originalVersion=-1`, then `FTF0FF` rows 1 and 0 of the copy | `{dbType:"hdd", type:"all", location:".../sony/database/storage/hdd_browse.db"}` (whole SQLite, 61 MB), `type:"diff"` → `.../hdd_history.db` (~64 KB, statements to replay), `type:"none"` → `location:""` — live 2026-12-02, [`notes/2026-12-02-database-download.md`](notes/2026-12-02-database-download.md). `dbType=radio&dbSerial=&originalVersion=-1` → `.../netradio_browse.db` |
 
 **Note on `getRichMetaInfo`**: tested 4 shape variants (`{uri}`, `{uri,types:[]}`, `{uri,types:["all"]}`, `{uri:"",types}`) — 3 returned `[1,"Any"]`. A fourth shape with `{uri,target:""}` triggered an HTTP **500 Internal Server Error** ("internal server error") — the device crashed internally on that param combination. Notable robustness concern. Method remains 🟡 pending APK re-read or mitmproxy capture.
 
@@ -416,7 +417,7 @@ Master record of methods validated live against the HAP-Z1ES on firmware 19404R,
 
 ## 🟡 Confirmed exists but params still unknown after live test
 
-- `database.downloadByDiff` — endpoint accepted, but returned `{dbType:"", type:"all", location:""}` with empty `location` across all tested variants (`dbSerial=0/1, originalVersion=0/1, no version params`). Likely needs a preflight handshake or a different `dbType` value. **No longer a blocker** — the same library DB is now available directly off the disk (see [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)); this remains an open network-sync curiosity only.
+- ~~`database.downloadByDiff`~~ — **solved 2026-12-02**, see the table above. The May tests sent `database:=hdd&…` (UDN and `?dbType` lost in the shell), and the player answers that with `{dbType:"", type:"all", location:""}`.
 - `avContent.getRichMetaInfo` — Sony shape from APK is complex; our simple `[{uri}]` returned `[1, "Any"]`. Needs APK re-read for the full param object.
 - `system.setSleepTimer`, `avContent.setBufferTime`, `setRepeatType`, `setShuffleType`, `setAudioMute`, `setSoundSettings`, `setAudioInput` — shapes known from APK but UNTESTED (deliberately, to avoid side effects on user listening).
 
@@ -453,4 +454,4 @@ The Android APK ships a 79 KB SQLite (`assets/demo_browse.db`) with the **comple
 
 Full PROP-code dictionary (~60 codes decoded) in [`research/notes/2026-05-25-database-service-and-db-schema.md`](notes/2026-05-25-database-service-and-db-schema.md).
 
-**Implication**: a client can mirror the entire HAP library into a local SQLite using this exact schema and browse it offline. We no longer need `downloadByDiff` to do it — the real DB was read directly off the disk (2026-06-02, [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)), which both unblocks the library browser and confirms this schema is correct. A live network sync via `downloadByDiff` would still be nice-to-have, but it is no longer on the critical path.
+**Implication**: a client can mirror the entire HAP library into a local SQLite using this exact schema and browse it offline. We no longer need `downloadByDiff` to do it — the real DB was read directly off the disk (2026-06-02, [`../docs/09-disk-layout.md`](../docs/09-disk-layout.md)), which both unblocks the library browser and confirms this schema is correct. Since 2026-12-02 the same file comes over the network in ~15 s with `downloadByDiff`, no disk removal needed ([`notes/2026-12-02-database-download.md`](notes/2026-12-02-database-download.md)).
