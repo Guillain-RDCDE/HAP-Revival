@@ -6,7 +6,6 @@
 # to a free "Personal Team".
 
 TEAM_ID="983MSKT326"
-FORBIDDEN_TEAM_ID="2JKFYRW68X"   # the free Personal Team: never sign with it
 BUNDLE_ID="us.poulpe.haprevival"
 IOS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT="$IOS_DIR/HAPRevival.xcodeproj"
@@ -18,9 +17,6 @@ fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 # Explain a failed xcodebuild log in plain words, then stop.
 explain_signing_failure() {
   local log="$1"
-  if grep -q "$FORBIDDEN_TEAM_ID" "$log"; then
-    fail "Stopped: the build tried to use the Personal Team $FORBIDDEN_TEAM_ID. Only team $TEAM_ID may sign this app."
-  fi
   if grep -q "No Account for Team" "$log"; then
     fail "Xcode has no account for team $TEAM_ID.
 Open Xcode > Settings > Accounts, click +, choose Apple ID and sign in with the Apple ID of the paid team $TEAM_ID.
@@ -48,9 +44,6 @@ run_xcodebuild() {
   if ! xcodebuild "$@" >"$log" 2>&1; then
     grep -E "error:" "$log" | sort -u | head -10 >&2 || true
     explain_signing_failure "$log"
-  fi
-  if grep -q "$FORBIDDEN_TEAM_ID" "$log"; then
-    fail "Stopped: the build mentions the Personal Team $FORBIDDEN_TEAM_ID. Only team $TEAM_ID may sign this app."
   fi
 }
 

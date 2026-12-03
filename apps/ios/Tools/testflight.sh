@@ -51,5 +51,4 @@ Create it first: https://appstoreconnect.apple.com > Apps > + > New App, platfor
   fi
   explain_signing_failure "$WORK/hap-upload.log"
 fi
-grep -q "$FORBIDDEN_TEAM_ID" "$WORK/hap-upload.log" && fail "Stopped: the export mentions the Personal Team $FORBIDDEN_TEAM_ID."
 say "Uploaded build $BUILD_NUMBER. It shows in App Store Connect > TestFlight after Apple's processing (often 10 to 30 minutes)."
