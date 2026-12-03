@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (2026-12-03, the web remote rebuilt on the phone apps)
+
+- **[`tools/webui.py`](tools/webui.py) is now the phone apps in a browser** ([`tools/web/index.html`](tools/web/index.html)):
+  Home (quick picks, *Recently played*, *Recently added*, *Your favourites*, *Most played*,
+  *Hi-Res & DSD*, playlists), Search, Library, an album, an artist, a playlist with editing, and a
+  full-screen player. A phone gets tabs, a mini player and a player that slides up; a computer gets
+  a sidebar, a player bar and, on a wide screen, the player always open with the rest of the album.
+  Covers everywhere, the page behind an album in the colour of its cover, keyboard shortcuts.
+- **The library comes from the player's own database**, as on the apps: the server downloads the
+  catalogue at start-up ([`tools/hap_weblib.py`](tools/hap_weblib.py), on top of `hap_db`), keeps
+  it current, and answers every screen and every search from it in milliseconds (measured on an
+  80 000-track library: 2-20 ms a screen, 70 ms a search, against 40-90 s for a REST listing and a
+  92-minute harvest before search). Without a copy, the REST API answers as before.
+- `hap_db.Catalog` gains the apps' home lists (`newly_added`, `recently_played`, `most_played`,
+  `hi_res`), `artist`, `artist_tracks` and `search`.
+- New routes: `/api/library/status`, `/api/library/home/<section>`, single albums, artists and
+  tracks, `/api/library/artists/<id>/tracks`, `POST /api/library/sync`, `/api/cover` (covers from
+  the player, cached; only the player's own URLs). The now-playing state carries the album id and
+  the place in the queue. `webui.py --demo` uses the apps' bigger demo library when the repository
+  has it.
+
 ## [hap-sync-v1.0.0] — 2026-12-03
 
 Everything since `hap-sync-v0.6.0` (2026-11-29). **HAP Sync and HAP List are now one program,

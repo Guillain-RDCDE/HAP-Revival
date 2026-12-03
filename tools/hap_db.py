@@ -626,6 +626,78 @@ class Catalog:
         items = [{"genreid": r["id"], "name": r["name"]} for r in rows]
         return self._page(items, offset, limit, total)
 
+    # ---- what the apps' home screen and search are made of
+    #
+    # The player computes its automatic lists (Newly Added, Most Played, Recently
+    # Played) over REST, and a cold request takes minutes on a large library. The
+    # copy has what they are made of: the play count (PROP3046), the play order
+    # (PROPAA0E, set with each play) and the track id, which grows with each import
+    # (the schema has no date added). Same queries as the Android app's LibraryReader.
+
+    def _tracks_where(self, tail: str, args: tuple = ()) -> list[dict]:
+        return [self._track(r) for r in self._rows(self._TRACK_SQL + tail, args)]
+
+    def newly_added(self, limit: int = 200) -> list[dict]:
+        """The newest imports first."""
+        return self._tracks_where("ORDER BY t.PROP3601 DESC LIMIT ?", (int(limit),))
+
+    def recently_played(self, limit: int = 100) -> list[dict]:
+        """The most recently played first; empty when the copy holds no play order."""
+        return self._tracks_where(
+            "WHERE t.PROPAA0E > 0 ORDER BY t.PROPAA0E DESC LIMIT ?", (int(limit),)
+        )
+
+    def most_played(self, limit: int = 100) -> list[dict]:
+        """Played at least once, the most played first."""
+        return self._tracks_where(
+            "WHERE t.PROP3046 > 0 ORDER BY t.PROP3046 DESC, t.PROPAA0E DESC LIMIT ?",
+            (int(limit),),
+        )
+
+    def hi_res(self, limit: int = 500) -> list[dict]:
+        """Above 48 kHz or 16 bits (DSD included), the newest imports first."""
+        return self._tracks_where(
+            "WHERE t.PROP3048 > 48000 OR t.PROP10DE > 16 ORDER BY t.PROP3601 DESC LIMIT ?",
+            (int(limit),),
+        )
+
+    def artist(self, artist_id: int) -> dict | None:
+        rows = self._rows(self._ARTIST_SQL + "WHERE r.PROP3601 = ?", (int(artist_id),))
+        return self._artist(rows[0]) if rows else None
+
+    def artist_tracks(self, artist_id: int, limit: int = 1000) -> list[dict]:
+        """Every track of one artist, album by album, in album order."""
+        return self._tracks_where(
+            "WHERE t.PROP7052 = ? ORDER BY a.PROP6844, a.PROP7065, t.PROPB2BB, t.PROP10A3, "
+            "t.PROP2053 LIMIT ?",
+            (int(artist_id), int(limit)),
+        )
+
+    def search(self, query: str, limit: int = 40) -> dict[str, list[dict]]:
+        """Artists, albums and tracks whose name holds `query` (case-insensitive).
+
+        Instant on the copy, where the REST API has no search at all. An album also
+        matches by its artist, a track by its artist, as in the apps.
+        """
+        text = query.replace("%", "").replace("_", "").strip()
+        if not text:
+            return {"artists": [], "albums": [], "tracks": []}
+        like = f"%{text}%"
+        n = int(limit)
+        artists = self._rows(self._ARTIST_SQL + "WHERE r.PROP7020 LIKE ? LIMIT ?", (like, n))
+        albums = self._rows(
+            self._ALBUM_SQL + "WHERE a.PROP7020 LIKE ? OR a.PROP7055 LIKE ? "
+            "ORDER BY a.PROP7065 LIMIT ?",
+            (like, like, n),
+        )
+        return {
+            "artists": [self._artist(r) for r in artists],
+            "albums": [self._album(r) for r in albums],
+            "tracks": self._tracks_where(
+                "WHERE t.PROP7020 LIKE ? OR r.PROP7020 LIKE ? LIMIT ?", (like, like, n)
+            ),
+        }
+
     def thumbnail(self, album_id: int) -> bytes | None:
         """The album's small cover (a 46×46 JPEG on firmware 19404R), or None."""
         row = self.db.execute(

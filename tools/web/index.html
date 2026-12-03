@@ -2,11 +2,11 @@
 <html lang="__LANG__">
 <head>
 <meta charset="utf-8" />
-<title data-i18n="web.title">HAP-Revival — control</title>
+<title data-i18n="web.title">HAP-Revival</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <!-- PWA: installable on iPhone/iPad home screen via Safari → Share → "Add to Home Screen" -->
 <link rel="manifest" href="/manifest.webmanifest" />
-<meta name="theme-color" content="#0e0e10" />
+<meta name="theme-color" content="#0b0b0f" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,557 +14,617 @@
 <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png" />
 <style>
+/* ===================================================================
+   HAP-Revival web remote. The same app as the phone apps: Home, Search,
+   Library, an album, an artist, playlists and a full-screen player; on a
+   wide screen a sidebar, the page, and the player always open on the
+   right. Everything is in this one file; the server fills the __X__ holes.
+   =================================================================== */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #0e0e10; --fg: #f0f0f0; --muted: #aaa;
+  --bg: #0b0b0f;
+  --bg2: #15151c;
+  --card: rgba(255,255,255,0.055);
+  --card-hi: rgba(255,255,255,0.10);
+  --line: rgba(255,255,255,0.08);
+  --fg: #f4f4f6;
+  --muted: #a3a3ad;
+  --dim: #6f6f7a;
+  --orange: #ff7a3d;
+  --orange-soft: rgba(255,122,61,0.14);
   --accent: rgb(__ACCENT_R__, __ACCENT_G__, __ACCENT_B__);
-  --accent-soft: rgba(__ACCENT_R__, __ACCENT_G__, __ACCENT_B__, 0.35);
-  --card-bg: rgba(20,20,24,0.55); --hover: rgba(255,255,255,0.12);
+  --hero: rgb(__ACCENT_R__, __ACCENT_G__, __ACCENT_B__);
   --cover-url: __INITIAL_COVER_URL__;
   --custom-bg: #1a1f2c;
-  --text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  --radius: 10px;
+  --side: 248px;
+  --rail: 0px;
+  --bar: 88px;
+  --tabs: 0px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
 }
-/* When the background is bright, swap to dark text + light glass cards so the
-   UI stays legible. The `bg-is-light` class is set/cleared in JS based on the
-   computed luminance of the dominant background color (cover accent / custom
-   color / etc.). */
-html.bg-is-light {
-  --fg: #111;
-  --muted: #444;
-  --card-bg: rgba(255,255,255,0.45);
-  --hover: rgba(0,0,0,0.08);
-  --text-shadow: 0 1px 3px rgba(255,255,255,0.4);
-}
-html { background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif; min-height: 100vh; overflow-x: hidden; }
-/* body MUST stay transparent — otherwise it covers body::before (the ambient bg
-   layer below sits at z-index:-2, which puts it behind body's own background). */
-body { background: transparent; color: var(--fg); display: flex; flex-direction: column; align-items: center; padding: 24px 16px; position: relative; min-height: 100vh; }
+html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+input, select { font: inherit; color: inherit; }
+svg { width: 24px; height: 24px; fill: currentColor; flex: none; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+::selection { background: var(--orange); color: #000; }
 
-/* Ambient cover background: heavily blurred cover, scaled up, behind everything.
-   This is what gives the "diffuse colors from the album art" feeling.
-   Tuning notes: blur too high or opacity too low + dark overlay = invisible.
-   With muted covers, saturation boost matters most. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: -15vh -15vw;
-  background-image: var(--cover-url);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  filter: blur(60px) saturate(1.8) brightness(1.05);
-  opacity: 1.0;
-  z-index: -2;
-  transition: opacity 0.6s ease, background-color 0.4s ease;
-  /* Fallback solid color if no cover yet */
-  background-color: var(--accent);
+/* ---------- ambient background (the cover, blurred, behind everything) ---------- */
+#ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+#ambient::before {
+  content: ""; position: absolute; inset: -20%;
+  background: var(--cover-url) center/cover no-repeat;
+  filter: blur(90px) saturate(1.4); opacity: .42; transform: scale(1.1);
+  transition: background-image .8s ease;
 }
-/* Light vignette only — preserve as much color as possible while keeping
-   text readable. Top kept transparent, bottom only slightly darker. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at center, rgba(14,14,16,0) 0%, rgba(14,14,16,0.1) 70%, rgba(14,14,16,0.35) 100%);
-  z-index: -1;
-  pointer-events: none;
-  transition: background 0.4s ease;
+#ambient::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 30% 0%, transparent 0%, rgba(11,11,15,.55) 55%, var(--bg) 100%); }
+html[data-theme="dark"] #ambient { display: none; }
+html[data-theme="cover-solid"] #ambient::before { background: var(--accent); filter: none; opacity: .28; }
+html[data-theme="custom"] #ambient::before { background: var(--custom-bg); filter: none; opacity: .55; }
+
+/* ---------- the frame ---------- */
+#app {
+  position: relative; z-index: 1; height: 100%;
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr) var(--rail);
+  grid-template-rows: minmax(0, 1fr) var(--bar);
+  grid-template-areas: "side main rail" "bar bar bar";
+  gap: 8px; padding: 8px;
+}
+@media (min-width: 1280px) { :root { --rail: 340px; } }
+@media (max-width: 899px) {
+  :root { --side: 0px; --bar: 0px; --tabs: 62px; }
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+         grid-template-areas: "main"; padding: 0; gap: 0; }
+  #side, #rail, #bar { display: none !important; }
+}
+.panel { background: rgba(18,18,24,.72); backdrop-filter: blur(30px) saturate(1.2); -webkit-backdrop-filter: blur(30px) saturate(1.2);
+         border-radius: 12px; border: 1px solid var(--line); }
+@media (max-width: 899px) { #main.panel { background: transparent; border: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* ---------- sidebar ---------- */
+#side { grid-area: side; display: flex; flex-direction: column; overflow: hidden; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 20px 20px 14px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; }
+.brand img { width: 30px; height: 30px; border-radius: 8px; }
+.nav { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px; }
+.nav a { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 8px; color: var(--muted); font-weight: 650; font-size: 14.5px; transition: color .15s, background .15s; }
+.nav a:hover { color: var(--fg); background: var(--card); }
+.nav a.on { color: var(--fg); background: var(--card-hi); }
+.side-h { margin: 18px 22px 6px; font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.side-lists { flex: 1; overflow-y: auto; padding: 0 10px 10px; }
+.side-lists a { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 8px; color: var(--muted); font-size: 14px; }
+.side-lists a:hover { background: var(--card); color: var(--fg); }
+.side-lists a.on { color: var(--fg); background: var(--card-hi); }
+.side-lists .ico { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; flex: none; }
+.side-lists .ico svg { width: 18px; height: 18px; }
+.side-lists span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.device { margin: 8px 10px 10px; padding: 12px; border-radius: 10px; background: var(--card); display: flex; align-items: center; gap: 10px; }
+.device .dot { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 10px #3ddc84; flex: none; }
+.device .dot.off { background: var(--orange); box-shadow: 0 0 10px var(--orange); }
+.device .dot.lost { background: #e5484d; box-shadow: 0 0 10px #e5484d; }
+.device .txt { flex: 1; min-width: 0; font-size: 12.5px; }
+.device .txt b { display: block; font-size: 13.5px; }
+.device .txt span { color: var(--muted); }
+.icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: color .15s, background .15s, transform .1s; }
+.icon-btn:hover { color: var(--fg); background: var(--card-hi); }
+.icon-btn:active { transform: scale(.92); }
+.icon-btn svg { width: 22px; height: 22px; }
+.icon-btn.on { color: var(--orange); }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+
+/* ---------- the page ---------- */
+#main { grid-area: main; overflow: hidden; position: relative; }
+#scroller { height: 100%; overflow-y: auto; overflow-x: hidden; scroll-behavior: auto; overscroll-behavior: contain; }
+@media (max-width: 899px) { #scroller { padding-bottom: calc(var(--tabs) + 74px + var(--safe-b)); } }
+#view { min-height: 100%; padding: 0 0 40px; }
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 12px 18px; min-height: 60px;
+          transition: background .2s; }
+.topbar.solid { background: rgba(14,14,19,.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.topbar .ttl { font-weight: 750; font-size: 17px; opacity: 0; transition: opacity .2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar.solid .ttl { opacity: 1; }
+.round { width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.45); display: grid; place-items: center; flex: none; }
+.round:hover { background: rgba(0,0,0,.7); }
+.round svg { width: 22px; height: 22px; }
+.wrap { padding: 0 24px; }
+@media (max-width: 599px) { .wrap { padding: 0 16px; } .topbar { padding: 10px 12px; } }
+
+h1.big { font-size: clamp(28px, 4vw, 40px); font-weight: 850; letter-spacing: -.035em; line-height: 1.05; }
+h2.sec { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 34px 0 14px; gap: 10px; }
+.sec-head a { color: var(--muted); font-weight: 650; font-size: 13.5px; white-space: nowrap; }
+.sec-head a:hover { color: var(--fg); text-decoration: underline; }
+.muted { color: var(--muted); }
+.note { color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+/* chips */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { padding: 7px 14px; border-radius: 999px; background: var(--card-hi); font-size: 13.5px; font-weight: 650; display: inline-flex; align-items: center; gap: 8px; transition: background .15s, color .15s; }
+.chip:hover { background: rgba(255,255,255,.17); }
+.chip.on { background: var(--fg); color: #000; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; }
+.chip .dot.off { background: var(--orange); }
+
+/* quality badge */
+.q { display: inline-block; padding: 2px 7px; border-radius: 5px; border: 1.5px solid var(--dim); color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; line-height: 1.35; }
+.q.hi { border-color: var(--orange); color: var(--orange); background: var(--orange-soft); }
+.q.big { font-size: 13px; padding: 4px 10px; border-radius: 7px; }
+
+/* covers */
+.cv { position: relative; overflow: hidden; background: var(--g, #26262e); flex: none; }
+.cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
+.cv img.ok { opacity: 1; }
+.cv { container-type: inline-size; }
+.cv .ini { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 850; font-size: 40cqi; color: rgba(255,255,255,.85); }
+.cv .ini svg { width: 42cqi; height: 42cqi; }
+
+/* home: quick grid */
+.hello { padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 20px; }
+@media (max-width: 599px) { .quick { grid-template-columns: 1fr 1fr; gap: 8px; } }
+.qt { display: flex; align-items: center; gap: 0; height: 64px; border-radius: 7px; overflow: hidden; background: var(--card-hi); position: relative; transition: background .15s; }
+.qt:hover { background: rgba(255,255,255,.17); }
+.qt .cv { width: 64px; height: 64px; }
+.qt b { padding: 0 12px; font-size: 14px; font-weight: 750; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qt .pbtn { position: absolute; right: 10px; opacity: 0; transform: translateY(4px); transition: .2s; width: 40px; height: 40px; }
+.qt:hover .pbtn { opacity: 1; transform: none; }
+@media (max-width: 599px) { .qt { height: 56px; } .qt .cv { width: 56px; height: 56px; } .qt b { font-size: 12.5px; padding: 0 8px; } .qt .pbtn { display: none; } }
+
+/* shelves */
+.shelf { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 180px); gap: 18px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+         margin: 0 -24px; padding: 0 24px 6px; scrollbar-width: none; }
+.shelf::-webkit-scrollbar { display: none; }
+@media (max-width: 599px) { .shelf { grid-auto-columns: 140px; gap: 14px; margin: 0 -16px; padding: 0 16px 6px; } }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 22px 18px; }
+@media (max-width: 599px) { .grid { grid-template-columns: 1fr 1fr; gap: 18px 14px; } }
+.tile { display: block; scroll-snap-align: start; min-width: 0; padding: 10px; margin: -10px; border-radius: 10px; transition: background .2s; position: relative; }
+.tile:hover { background: var(--card); }
+.tile .cv { width: 100%; aspect-ratio: 1; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.tile.round-cv .cv { border-radius: 50%; }
+.tile b { display: block; margin-top: 10px; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile span.s { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .q { position: absolute; left: 18px; top: 18px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.tile .pbtn { position: absolute; right: 18px; bottom: 62px; opacity: 0; transform: translateY(8px); transition: .2s; }
+.tile:hover .pbtn { opacity: 1; transform: none; }
+@media (hover: none) { .tile .pbtn, .qt .pbtn { display: none; } }
+.pbtn { width: 48px; height: 48px; border-radius: 50%; background: var(--orange); color: #000; display: grid; place-items: center; box-shadow: 0 8px 22px rgba(0,0,0,.45); transition: transform .12s, filter .15s; }
+.pbtn:hover { transform: scale(1.06) !important; filter: brightness(1.08); }
+.pbtn:active { transform: scale(.95) !important; }
+.pbtn svg { width: 26px; height: 26px; }
+.pbtn.xl { width: 58px; height: 58px; }
+.pbtn.xl svg { width: 30px; height: 30px; }
+
+/* hero (album, artist, playlist, list) */
+.hero { position: relative; padding: 70px 24px 26px; margin-top: -60px; display: flex; gap: 26px; align-items: flex-end;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--hero) 75%, #000) 0%, color-mix(in srgb, var(--hero) 30%, transparent) 100%); }
+.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -180px; height: 180px; pointer-events: none;
+               background: linear-gradient(180deg, color-mix(in srgb, var(--hero) 30%, transparent), transparent); }
+.hero .cv { width: 232px; height: 232px; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.hero.artist .cv { border-radius: 50%; }
+.hero .meta { min-width: 0; }
+.hero .kind { font-size: 12.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; opacity: .85; }
+.hero h1 { font-size: clamp(30px, 5.2vw, 72px); font-weight: 900; letter-spacing: -.04em; line-height: 1.02; margin: 8px 0 14px; word-break: break-word;
+           display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hero .by { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: rgba(255,255,255,.82); }
+.hero .by a { font-weight: 750; color: #fff; }
+.hero .by a:hover { text-decoration: underline; }
+.hero .by .av { width: 24px; height: 24px; border-radius: 50%; }
+@media (max-width: 699px) {
+  .hero { flex-direction: column; align-items: center; text-align: center; padding: 64px 16px 18px; gap: 18px; }
+  .hero .cv { width: min(62vw, 250px); height: min(62vw, 250px); }
+  .hero h1 { font-size: 26px; margin: 6px 0 10px; }
+  .hero .by { justify-content: center; }
+  .hero .kind { display: none; }
+}
+.actions { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; padding: 22px 24px 10px; }
+.actions .grow { flex: 1; }
+@media (max-width: 599px) { .actions { padding: 14px 16px 6px; } }
+
+/* track rows */
+.tracks { padding: 6px 12px 0; position: relative; z-index: 1; }
+@media (max-width: 599px) { .tracks { padding: 4px 4px 0; } }
+.thead { display: grid; grid-template-columns: 40px minmax(0,1fr) auto 70px; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px;
+         color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.thead span:last-child { text-align: right; }
+@media (max-width: 599px) { .thead { display: none; } }
+.disc { padding: 18px 12px 6px; color: var(--muted); font-size: 13px; font-weight: 750; display: flex; gap: 10px; align-items: center; }
+.tr { display: grid; grid-template-columns: 40px minmax(0,1fr) auto 70px; gap: 12px; align-items: center; padding: 7px 12px; border-radius: 7px; cursor: pointer; transition: background .12s; min-height: 56px; }
+.tr:hover { background: var(--card-hi); }
+.tr.withcv { grid-template-columns: 40px 44px minmax(0,1fr) auto 70px; }
+.tr.compact { grid-template-columns: 44px minmax(0,1fr) auto; }
+.tr.compact .no, .tr.compact > span:empty { display: none; }
+.tr .no { color: var(--muted); font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; position: relative; }
+.tr .no .pl { display: none; }
+.tr:hover .no .num { visibility: hidden; }
+.tr:hover .no .pl { display: grid; place-items: center; position: absolute; inset: -4px 0; color: var(--fg); }
+.tr .no .pl svg { width: 20px; height: 20px; }
+.tr .cv { width: 44px; height: 44px; border-radius: 5px; }
+.tr .nm { min-width: 0; }
+.tr .nm b { display: block; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr .nm span { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.tr .nm span a:hover { color: var(--fg); text-decoration: underline; }
+.tr .du { color: var(--muted); font-size: 13.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.tr.now .nm b { color: var(--orange); }
+.tr .ed { display: flex; gap: 2px; }
+.tr .ed .icon-btn { width: 32px; height: 32px; }
+.tr .heart { color: var(--orange); }
+.tr .heart svg { width: 16px; height: 16px; display: inline-block; vertical-align: -2px; margin-right: 4px; }
+@media (max-width: 599px) {
+  .tr { grid-template-columns: 30px minmax(0,1fr) auto; gap: 10px; padding: 6px 10px; }
+  .tr.withcv { grid-template-columns: 48px minmax(0,1fr) auto; }
+  .tr.withcv .no { display: none; }
+  .tr .cv { width: 48px; height: 48px; }
+  .tr .du { display: none; }
+  .tr .no { font-size: 14px; }
+}
+/* the playing equaliser */
+.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
+.eq i { width: 3px; background: var(--orange); border-radius: 1px; animation: eq 1s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; } .eq i:nth-child(4) { animation-delay: -.15s; }
+.eq.paused i { animation-play-state: paused; height: 4px !important; }
+@keyframes eq { 0%,100% { height: 3px; } 50% { height: 14px; } }
+
+/* lists (artists, playlists, settings) */
+.rows { display: flex; flex-direction: column; gap: 2px; }
+.row { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 8px; transition: background .12s; cursor: pointer; min-height: 60px; }
+.row:hover { background: var(--card-hi); }
+.row .cv { width: 52px; height: 52px; border-radius: 6px; }
+.row.artist .cv { border-radius: 50%; }
+.row .tx { flex: 1; min-width: 0; }
+.row .tx b { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .tx span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+/* search */
+.searchbox { position: relative; max-width: 520px; flex: 1; }
+.searchbox svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #333; width: 22px; height: 22px; }
+.searchbox input { width: 100%; height: 46px; border-radius: 999px; border: 0; outline: 0; padding: 0 44px 0 46px; background: #fff; color: #111; font-size: 15px; font-weight: 550; }
+.searchbox input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.searchbox .clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #333; }
+.searchbox .clear svg { position: static; transform: none; width: 18px; height: 18px; }
+.browse { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+@media (max-width: 599px) { .browse { grid-template-columns: 1fr 1fr; gap: 12px; } }
+.bt { position: relative; aspect-ratio: 1.75; border-radius: 9px; overflow: hidden; padding: 14px; font-weight: 850; font-size: 19px; letter-spacing: -.02em; transition: transform .15s; }
+.bt:hover { transform: scale(1.02); }
+.bt svg { position: absolute; right: -10px; bottom: -10px; width: 86px; height: 86px; transform: rotate(22deg); opacity: .6; }
+@media (max-width: 599px) { .bt { font-size: 16px; } .bt svg { width: 64px; height: 64px; } }
+.top-res { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 899px) { .top-res { grid-template-columns: 1fr; } }
+.topcard { display: block; padding: 20px; border-radius: 10px; background: var(--card); transition: background .15s; position: relative; min-height: 220px; }
+.topcard:hover { background: var(--card-hi); }
+.topcard .cv { width: 96px; height: 96px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.topcard.artist .cv { border-radius: 50%; }
+.topcard b { display: block; font-size: 30px; font-weight: 850; letter-spacing: -.03em; margin: 18px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topcard .pbtn { position: absolute; right: 20px; bottom: 20px; }
+
+/* messages, empty states, skeletons */
+.msg { padding: 60px 24px; text-align: center; color: var(--muted); line-height: 1.55; max-width: 560px; margin: 0 auto; }
+.msg h3 { color: var(--fg); font-size: 20px; margin-bottom: 8px; }
+.msg .btn { margin-top: 18px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 999px; font-weight: 750; font-size: 14px; background: var(--fg); color: #000; transition: transform .1s, filter .15s; }
+.btn:hover { filter: brightness(.92); }
+.btn:active { transform: scale(.97); }
+.btn.ghost { background: transparent; color: var(--fg); border: 1.5px solid rgba(255,255,255,.35); }
+.btn.ghost:hover { border-color: var(--fg); }
+.btn.orange { background: var(--orange); color: #000; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn svg { width: 18px; height: 18px; }
+.sk { background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.11) 50%, rgba(255,255,255,.05) 100%); background-size: 300% 100%; animation: sk 1.4s linear infinite; border-radius: 8px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+.sentinel { height: 1px; }
+.spin { width: 22px; height: 22px; border: 2.5px solid rgba(255,255,255,.2); border-top-color: var(--orange); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* standby card */
+.sleeping { margin-top: 22px; padding: 22px; border-radius: 12px; background: linear-gradient(135deg, rgba(255,122,61,.16), rgba(255,255,255,.04)); display: flex; align-items: center; gap: 18px; }
+.sleeping svg { width: 40px; height: 40px; color: var(--orange); }
+.sleeping .tx { flex: 1; }
+.sleeping b { display: block; font-size: 17px; margin-bottom: 4px; }
+
+/* settings */
+.set-card { background: var(--card); border-radius: 12px; padding: 6px 18px; margin-bottom: 18px; }
+.set-card h3 { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 16px 0 6px; }
+.set-row { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+.set-card h3 + .set-row { border-top: 0; }
+.set-row .tx { flex: 1; min-width: 0; }
+.set-row .tx b { display: block; font-weight: 650; font-size: 15px; }
+.set-row .tx span { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 3px; }
+.seg { display: inline-flex; background: rgba(0,0,0,.35); border-radius: 999px; padding: 3px; flex: none; }
+.seg button { padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.seg button.on { background: var(--fg); color: #000; }
+.seg button:disabled { opacity: .4; }
+select.sel { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--fg); }
+input[type=color] { width: 40px; height: 32px; border: 0; background: none; cursor: pointer; }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.sw { width: 64px; text-align: center; font-size: 11.5px; color: var(--muted); }
+.sw i { display: block; width: 64px; height: 44px; border-radius: 8px; margin-bottom: 6px; border: 2px solid transparent; }
+.sw.on i { border-color: var(--orange); }
+.sw.on { color: var(--fg); }
+
+/* range sliders */
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; width: 100%; height: 20px; cursor: pointer; --p: 0%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), rgba(255,255,255,.25) var(--p)); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.25); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--fg); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -4.5px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity .15s; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; opacity: 0; }
+input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb, input[type=range].always::-webkit-slider-thumb { opacity: 1; }
+input[type=range]:hover::-moz-range-thumb, input[type=range].always::-moz-range-thumb { opacity: 1; }
+input[type=range]:hover::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--orange) var(--p), rgba(255,255,255,.25) var(--p)); }
+input[type=range]:disabled { opacity: .4; cursor: default; }
+
+/* ---------- desktop player bar ---------- */
+#bar { grid-area: bar; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(320px, 2fr) minmax(180px, 1fr); align-items: center; gap: 14px; padding: 0 14px; }
+.np-mini { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.np-mini .cv { width: 58px; height: 58px; border-radius: 6px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.np-mini .tx { min-width: 0; }
+.np-mini .tx b { display: block; font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-mini .tx a:hover { text-decoration: underline; }
+.np-mini .tx span { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.transport { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.transport .btns { display: flex; align-items: center; gap: 14px; }
+.playbtn { width: 38px; height: 38px; border-radius: 50%; background: var(--fg); color: #000; display: grid; place-items: center; transition: transform .1s; }
+.playbtn:hover { transform: scale(1.06); }
+.playbtn:active { transform: scale(.94); }
+.playbtn svg { width: 24px; height: 24px; }
+.seekrow { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 640px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.seekrow span { width: 42px; flex: none; }
+.seekrow span:first-child { text-align: right; }
+.bar-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.bar-right .vol { width: 110px; }
+
+/* ---------- right rail (wide screens): the player always open ---------- */
+#rail { grid-area: rail; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+#rail .from { font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+#rail .from a { color: var(--fg); text-transform: none; letter-spacing: 0; font-size: 14.5px; display: block; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rail .from a:hover { text-decoration: underline; }
+#rail .cv { width: 100%; aspect-ratio: 1; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.55); cursor: pointer; }
+#rail .ti { display: flex; align-items: flex-start; gap: 8px; }
+#rail .ti .tx { flex: 1; min-width: 0; }
+#rail .ti b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+#rail .ti span { display: block; color: var(--muted); margin-top: 4px; }
+#rail .ti span a:hover { color: var(--fg); text-decoration: underline; }
+#rail .facts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.upnext { background: var(--card); border-radius: 10px; padding: 14px 8px 8px; }
+.upnext h4 { font-size: 14.5px; font-weight: 750; padding: 0 8px 8px; }
+.upnext .tr { grid-template-columns: 28px minmax(0,1fr) auto; padding: 5px 8px; min-height: 46px; }
+.upnext .tr .du { display: block; }
+
+/* ---------- phone: tab bar + mini player ---------- */
+#tabs, #mini { display: none; }
+@media (max-width: 899px) {
+  #tabs { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+          height: calc(var(--tabs) + var(--safe-b)); padding-bottom: var(--safe-b);
+          background: linear-gradient(180deg, rgba(11,11,15,.6) 0%, rgba(11,11,15,.97) 45%); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  #tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 650; color: var(--muted); }
+  #tabs a.on { color: var(--fg); }
+  #tabs svg { width: 25px; height: 25px; }
+  #mini { display: flex; position: fixed; left: 8px; right: 8px; bottom: calc(var(--tabs) + var(--safe-b) + 4px); z-index: 21; height: 60px;
+          border-radius: 10px; align-items: center; gap: 10px; padding: 0 6px 0 7px; overflow: hidden; cursor: pointer;
+          background: color-mix(in srgb, var(--accent) 45%, #18181f); box-shadow: 0 8px 26px rgba(0,0,0,.5); transition: background .6s; }
+  #mini.hidden { display: none; }
+  #mini .cv { width: 46px; height: 46px; border-radius: 5px; }
+  #mini .tx { flex: 1; min-width: 0; }
+  #mini .tx b { display: block; font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mini .tx span { display: block; font-size: 12.5px; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mini .icon-btn { color: var(--fg); width: 42px; height: 42px; }
+  #mini .icon-btn svg { width: 27px; height: 27px; }
+  #mini .line { position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: rgba(255,255,255,.2); border-radius: 1px; overflow: hidden; }
+  #mini .line i { display: block; height: 100%; width: 0; background: #fff; }
 }
 
-/* ===== Theme overrides (data-theme on <html>) =====
-   !important kept on every override so no specificity surprise can shadow them
-   (the body::before rule above uses CSS variables which can otherwise win
-   when set inline on documentElement). */
-
-/* "cover-solid" — single solid color = the RGB the HAP extracts from the cover.
-   Disables the blurred image, keeps the accent color as the flat background. */
-html[data-theme="cover-solid"] body::before {
-  background-image: none !important;
-  background-color: var(--accent) !important;
-  filter: none !important;
-  opacity: 1 !important;
+/* ---------- full-screen player (phone sheet / desktop theatre) ---------- */
+#full { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; overflow: hidden;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, #0b0b0f) 0%, #0b0b0f 92%); }
+#full.open { display: flex; animation: up .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+#full .bgimg { position: absolute; inset: -15%; background: var(--cover-url) center/cover; filter: blur(80px) saturate(1.3); opacity: .35; pointer-events: none; }
+#full .inner { position: relative; flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 560px; margin: 0 auto;
+               padding: calc(10px + env(safe-area-inset-top, 0px)) 24px calc(18px + var(--safe-b)); min-height: 0; }
+#full .head { display: flex; align-items: center; gap: 8px; }
+#full .head .icon-btn { color: var(--fg); }
+#full .head .mid { flex: 1; text-align: center; min-width: 0; }
+#full .head .mid small { display: block; font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+#full .head .mid a { display: block; font-weight: 750; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#full .art { flex: 1; min-height: 0; display: grid; place-items: center; padding: 22px 0; }
+#full .art .cv { width: min(100%, 52vh); aspect-ratio: 1; border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.6); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+#full.paused .art .cv { transform: scale(.92); }
+#full .ti { display: flex; align-items: center; gap: 10px; }
+#full .ti .tx { flex: 1; min-width: 0; }
+#full .ti b { display: block; font-size: 24px; font-weight: 850; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#full .ti span { display: block; font-size: 16px; color: rgba(255,255,255,.75); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#full .ti span a:hover { text-decoration: underline; }
+#full .ti .icon-btn { color: var(--fg); width: 44px; height: 44px; }
+#full .ti .icon-btn.on { color: var(--orange); }
+#full .ti .icon-btn svg { width: 28px; height: 28px; }
+#full .seek { margin-top: 16px; }
+#full .times { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; margin-top: 2px; }
+#full .ctl { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 8px; }
+#full .ctl .icon-btn { width: 52px; height: 52px; color: var(--fg); }
+#full .ctl .icon-btn svg { width: 34px; height: 34px; }
+#full .ctl .icon-btn.small svg { width: 26px; height: 26px; }
+#full .ctl .icon-btn.small { color: rgba(255,255,255,.8); }
+#full .ctl .icon-btn.on { color: var(--orange); }
+#full .ctl .big { width: 74px; height: 74px; border-radius: 50%; background: #fff; color: #000; display: grid; place-items: center; transition: transform .1s; }
+#full .ctl .big:active { transform: scale(.94); }
+#full .ctl .big svg { width: 40px; height: 40px; }
+#full .facts { display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: rgba(255,255,255,.75); flex-wrap: wrap; }
+#full .facts .grow { flex: 1; }
+#full .volrow { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: rgba(255,255,255,.75); }
+#full input[type=range]::-webkit-slider-thumb { opacity: 1; }
+#full input[type=range]::-moz-range-thumb { opacity: 1; }
+/* desktop theatre: cover left, everything else right */
+@media (min-width: 900px) {
+  #full .inner { max-width: 1180px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); grid-template-rows: auto minmax(0, 1fr);
+                 column-gap: 60px; padding: 24px 48px 40px; }
+  #full .head { grid-column: 1 / -1; }
+  #full .art { grid-row: 2; padding: 30px 0; }
+  #full .art .cv { width: min(100%, 64vh); }
+  #full .side { grid-row: 2; align-self: center; }
+  #full .ti b { font-size: 32px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 }
-html[data-theme="cover-solid"] body::after { background: none !important; }
 
-/* "dark" — pure dark, no ambient at all. */
-html[data-theme="dark"] body::before {
-  background-image: none !important;
-  background-color: var(--bg) !important;
-  filter: none !important;
-  opacity: 1 !important;
-}
-html[data-theme="dark"] body::after { background: none !important; }
-
-/* "custom" — single solid color picked by the user via the color picker. */
-html[data-theme="custom"] body::before {
-  background-image: none !important;
-  background-color: var(--custom-bg) !important;
-  filter: none !important;
-  opacity: 1 !important;
-}
-html[data-theme="custom"] body::after { background: none !important; }
-
-/* Minimal mode: hide the title bar (header) and the bottom footer so only
-   the now-playing card + the gear are visible. The card alone is enough
-   info; everything else is meta. */
-html.minimal header,
-html.minimal footer { display: none; }
-header { text-align: center; margin-bottom: 24px; }
-header h1 { font-size: 18px; font-weight: 500; letter-spacing: 0.04em; opacity: 0.85; text-shadow: var(--text-shadow); }
-header .device { font-size: 12px; color: var(--muted); margin-top: 4px; text-shadow: var(--text-shadow); }
-footer { text-shadow: var(--text-shadow); }
-main { width: 100%; max-width: 520px; }
-.card {
-  background: var(--card-bg);
-  border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 16px;
-  backdrop-filter: blur(28px) saturate(1.2);
-  -webkit-backdrop-filter: blur(28px) saturate(1.2);
-  border: 1px solid rgba(255,255,255,0.06);
-  box-shadow: 0 8px 32px rgba(0,0,0,0.35);
-  transition: background 0.4s ease;
-}
-#now-playing { display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 360px; }
-.cover {
-  width: 240px;
-  height: 240px;
-  border-radius: 12px;
-  background: #222 no-repeat center/cover;
-  box-shadow:
-    0 10px 40px rgba(0,0,0,0.6),
-    0 0 60px 0 var(--accent-soft);
-  transition: background-image 0.6s ease, box-shadow 0.8s ease;
-}
-.cover.placeholder::before { content: "♪"; display: flex; align-items: center; justify-content: center; height: 100%; font-size: 80px; color: #444; }
-.meta { text-align: center; }
-.meta .title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
-.meta .artist { font-size: 15px; opacity: 0.85; }
-.meta .album { font-size: 13px; opacity: 0.6; margin-top: 4px; }
-.meta .tech { font-size: 11px; color: var(--muted); margin-top: 8px; letter-spacing: 0.05em; }
-.state-tag { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; background: var(--accent); color: white; opacity: 0.8; margin-bottom: 8px; }
-.state-tag.STOPPED { background: #555; }
-.state-tag.PAUSED { background: #c80; }
-.state-tag.PLAYING { background: var(--accent); }
-.progress-wrap { width: 100%; }
-.progress-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; cursor: pointer; overflow: hidden; }
-.progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s ease; }
-.progress-times { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; }
-.controls { display: flex; justify-content: center; gap: 8px; }
-.btn { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 12px 20px; font-size: 14px; cursor: pointer; transition: background 0.15s; min-width: 56px; }
-.btn:hover, .btn:focus-visible { background: var(--hover); outline: 0; }
-.btn.primary { background: var(--accent); color: white; font-weight: 600; padding: 14px 28px; }
-.btn.danger:hover { background: #a00; }
-.settings { font-size: 12px; }
-.settings table { width: 100%; }
-.settings td { padding: 4px 0; }
-.settings td.k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10px; }
-.settings td.v { text-align: right; font-weight: 500; }
-
-/* ===== Front panel ===== */
-.panel-note { margin: 10px 0 8px; }
-/* 480x272 is the real panel. Scaled to the card, pixelated so the device's own
-   font stays crisp rather than being smoothed into mush by the browser. */
-.panel-screen { width: 100%; max-width: 480px; aspect-ratio: 480 / 272; display: block;
-  margin: 0 auto 12px; border-radius: 6px; background: #000; image-rendering: pixelated; }
-.panel-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-  max-width: 320px; margin: 0 auto; }
-.pk { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 10px;
-  padding: 14px 0; font-size: 15px; cursor: pointer; }
-.pk:hover { background: var(--hover); }
-.pk.primary { background: var(--accent); color: #fff; font-weight: 600; }
-.pk:disabled { opacity: 0.4; cursor: default; }
-
-/* ===== Library browser ===== */
-.library { font-size: 13px; }
-.lib-head { display: flex; align-items: center; justify-content: space-between; }
-.lib-title { text-transform: uppercase; letter-spacing: 0.08em; font-size: 10px; color: var(--muted); }
-.lib-toggle { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer; }
-.lib-toggle:hover { background: var(--hover); }
-.lib-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
-.lib-tab { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
-.lib-tab:hover, .lib-tab.on { background: var(--accent); color: #fff; }
-.lib-search { width: 100%; box-sizing: border-box; background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; margin-bottom: 8px; }
-.lib-search:focus { outline: 2px solid var(--accent-soft); }
-.lib-crumbs { font-size: 11px; color: var(--muted); margin-bottom: 6px; min-height: 14px; }
-.lib-crumbs button { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 11px; padding: 0; }
-/* Capped so a 78 000-track library cannot make the page scroll forever. */
-.lib-list { max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.lib-row { display: flex; align-items: baseline; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--hover); cursor: pointer; }
-.lib-row:hover { background: var(--hover); }
-.lib-row .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lib-row .s { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.lib-row.playing .n { color: var(--accent); font-weight: 600; }
-.lib-row .ed { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 4px; }
-.lib-row .ed:hover { color: var(--fg); }
-.lib-crumbs .play-all { text-decoration: none; color: var(--accent); margin-left: 8px; }
-.lib-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.lib-more { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 8px 16px; font-size: 12px; cursor: pointer; align-self: flex-start; }
-.lib-more:hover { background: var(--hover); }
-.lib-msg { color: var(--muted); padding: 10px 4px; font-size: 12px; }
-.lib-row.fix { cursor: default; align-items: flex-start; }
-.lib-row.fix .n { display: flex; flex-direction: column; gap: 2px; }
-.fix-det { color: var(--muted); font-size: 11px; }
-.fix-btn { background: var(--card-bg); color: var(--fg); border: 0; border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; margin-left: 4px; }
-.fix-btn:hover { background: var(--accent); color: #fff; }
-footer { color: var(--muted); font-size: 11px; margin-top: 32px; text-align: center; }
-footer a { color: var(--muted); text-decoration: underline; }
-.error { background: #422; color: #f88; padding: 12px; border-radius: 8px; font-size: 13px; }
-/* A newer release: one line, one button. Hidden until /api/update says so. */
-.update-banner { display: none; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(46,160,67,0.16); border: 1px solid rgba(46,160,67,0.45); border-radius: 12px; padding: 10px 14px; font-size: 13px; margin-bottom: 16px; }
+/* ---------- sheets (sound, sleep) and toast ---------- */
+#scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: none; }
+#scrim.open { display: block; animation: fade .2s; }
+@keyframes fade { from { opacity: 0; } }
+.sheet { position: fixed; z-index: 61; left: 50%; bottom: 0; transform: translate(-50%, 105%); width: min(100%, 520px); max-height: 86vh; overflow-y: auto;
+         background: #1b1b22; border-radius: 16px 16px 0 0; padding: 10px 20px calc(20px + var(--safe-b)); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.sheet.open { transform: translate(-50%, 0); }
+@media (min-width: 900px) { .sheet { bottom: 50%; border-radius: 16px; transform: translate(-50%, 50%) scale(.96); opacity: 0; pointer-events: none; transition: .2s; }
+                            .sheet.open { transform: translate(-50%, 50%); opacity: 1; pointer-events: auto; } }
+.sheet .grab { width: 38px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.25); margin: 0 auto 14px; }
+.sheet h3 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
+.sheet .opt { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 14px 6px; border-bottom: 1px solid var(--line); font-size: 15.5px; font-weight: 600; }
+.sheet .opt.on { color: var(--orange); }
+.sheet .opt:last-child { border-bottom: 0; }
+#toast { position: fixed; z-index: 80; left: 50%; bottom: calc(var(--bar) + 26px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+         background: #f4f4f6; color: #000; font-weight: 650; font-size: 14px; padding: 11px 18px; border-radius: 9px; box-shadow: 0 10px 30px rgba(0,0,0,.4); transition: .25s; max-width: calc(100% - 32px); text-align: center; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.err { background: #e5484d; color: #fff; }
+@media (max-width: 899px) { #toast { bottom: calc(var(--tabs) + 84px + var(--safe-b)); } }
+.update-banner { display: none; margin: 14px 24px 0; padding: 12px 16px; border-radius: 10px; background: var(--orange-soft); border: 1px solid rgba(255,122,61,.45); align-items: center; gap: 12px; font-size: 14px; }
 .update-banner.show { display: flex; }
-.update-banner .grow { flex: 1; min-width: 160px; }
-.update-banner .btn { padding: 8px 14px; font-size: 13px; text-decoration: none; }
+.update-banner .grow { flex: 1; }
 
-/* ===== Settings panel ===== */
-.gear-wrap { position: fixed; top: 16px; right: 16px; z-index: 100; }
-.gear-btn {
-  background: var(--card-bg);
-  color: var(--fg);
-  border: 0;
-  border-radius: 999px;
-  width: 36px; height: 36px;
-  font-size: 18px;
-  cursor: pointer;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  transition: background 0.15s, transform 0.3s;
-  display: flex; align-items: center; justify-content: center;
-}
-.gear-btn:hover { background: var(--hover); }
-.gear-btn.open { transform: rotate(60deg); }
-.settings-panel {
-  position: absolute;
-  top: 44px; right: 0;
-  width: 300px;
-  max-height: 85vh;
-  overflow-y: auto;
-  background: rgba(20,20,24,0.92);
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 12px;
-  padding: 12px;
-  backdrop-filter: blur(28px) saturate(1.2);
-  -webkit-backdrop-filter: blur(28px) saturate(1.2);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
-  display: none;
-  font-size: 13px;
-}
-.settings-panel + .settings-panel-section,
-.settings-panel section + section {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255,255,255,0.06);
-}
-.settings-panel.open { display: block; }
-.settings-panel h3 {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-.theme-option {
-  display: flex; align-items: center;
-  padding: 8px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.12s;
-  gap: 10px;
-  border: 1px solid transparent;
-}
-.theme-option:hover { background: var(--hover); }
-.theme-option.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-.theme-option input[type=radio] { accent-color: var(--accent); cursor: pointer; }
-.theme-option label { cursor: pointer; flex: 1; }
-.theme-debug {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255,255,255,0.08);
-  font-size: 10px;
-  color: var(--muted);
-  text-align: center;
-}
-.theme-option input[type=color] {
-  width: 28px; height: 28px;
-  border: 0; padding: 0;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-/* === Settings rows (sound / playback / favorite) === */
-.set-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 6px 0; gap: 12px; font-size: 12px;
-}
-.set-row .k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; flex: 1; }
-.set-row select, .set-row input[type=range] {
-  color: var(--fg); background: rgba(0,0,0,0.25);
-  border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;
-  padding: 3px 6px; font-size: 12px;
-}
-.set-row select { min-width: 110px; }
-.set-row input[type=range] { width: 130px; accent-color: var(--accent); }
-html.bg-is-light .set-row select, html.bg-is-light .set-row input[type=range] {
-  background: rgba(255,255,255,0.6); border-color: rgba(0,0,0,0.1);
-}
-/* Two-state pill toggle */
-.pill-toggle {
-  display: inline-flex; background: rgba(0,0,0,0.25); border-radius: 999px;
-  padding: 2px; border: 1px solid rgba(255,255,255,0.08);
-}
-.pill-toggle button {
-  background: transparent; color: var(--muted); border: 0;
-  padding: 4px 10px; font-size: 11px; border-radius: 999px;
-  cursor: pointer; transition: background 0.15s, color 0.15s;
-}
-.pill-toggle button.active { background: var(--accent); color: white; font-weight: 600; }
-html.bg-is-light .pill-toggle { background: rgba(255,255,255,0.6); border-color: rgba(0,0,0,0.1); }
-/* Three-button row for favorite */
-.fav-row { display: flex; gap: 6px; }
-.fav-row button {
-  flex: 1; background: rgba(0,0,0,0.25); color: var(--fg);
-  border: 1px solid rgba(255,255,255,0.08);
-  padding: 6px 0; font-size: 14px; border-radius: 8px; cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-.fav-row button:disabled { opacity: 0.35; cursor: not-allowed; }
-.fav-row button.active { background: var(--accent); color: white; }
-html.bg-is-light .fav-row button { background: rgba(255,255,255,0.5); border-color: rgba(0,0,0,0.1); }
-.set-note { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
-/* Section dividers inside the settings panel */
-.settings-panel section { margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
-.settings-panel section h3 {
-  font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
-}
+/* front panel */
+.panel-screen { width: 100%; max-width: 560px; image-rendering: pixelated; background: #000; border-radius: 8px; display: block; margin: 0 auto 18px; min-height: 120px; }
+.panel-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 420px; margin: 0 auto; }
+.pk { height: 52px; border-radius: 10px; background: var(--card-hi); font-weight: 750; font-size: 15px; transition: background .15s, transform .1s; }
+.pk:hover { background: rgba(255,255,255,.18); }
+.pk:active { transform: scale(.96); }
+.pk.primary { background: var(--orange); color: #000; }
+.pk:disabled { opacity: .45; }
+.fix-row { padding: 12px 6px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+.fix-row .tx { flex: 1; min-width: 0; }
+.fix-row .tx span { display: block; color: var(--muted); font-size: 12.5px; word-break: break-all; margin-top: 2px; }
+.fix-row .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
+kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.15); }
 </style>
 </head>
 <body>
-<div class="gear-wrap">
-  <button class="gear-btn" id="gear-btn" onclick="toggleSettings()" title="Settings" aria-label="Settings">⚙</button>
-  <div class="settings-panel" id="settings-panel">
-    <h3 data-i18n="web.lang.title">Language</h3>
-    <div class="set-row">
-      <select id="lang-sel" onchange="setLang(this.value)" style="min-width:100%"></select>
+<div id="ambient"></div>
+<div id="app">
+  <!-- sidebar (wide screens) -->
+  <nav id="side" class="panel">
+    <a class="brand" href="#/home"><img src="/pwa/icon-192.png" alt=""><span>HAP Revival</span></a>
+    <div class="nav">
+      <a href="#/home" data-nav="home"><span data-ico="home"></span><span data-i18n="web.nav.home">Home</span></a>
+      <a href="#/search" data-nav="search"><span data-ico="search"></span><span data-i18n="web.nav.search">Search</span></a>
+      <a href="#/library" data-nav="library"><span data-ico="library"></span><span data-i18n="web.nav.library">Library</span></a>
+      <a href="#/settings" data-nav="settings"><span data-ico="settings"></span><span data-i18n="web.nav.settings">Settings</span></a>
     </div>
-
-    <section>
-    <h3 data-i18n="web.bg.title">Background</h3>
-    <div class="theme-option" id="opt-ambient">
-      <input type="radio" name="theme" id="t-ambient" value="ambient" onchange="setTheme('ambient')">
-      <label for="t-ambient" data-i18n="web.bg.ambient">Ambient cover</label>
+    <div class="side-h" data-i18n="web.side.lists">Your music</div>
+    <div class="side-lists" id="side-lists"></div>
+    <div class="device" id="device-card">
+      <i class="dot" id="dev-dot"></i>
+      <div class="txt"><b id="dev-model">HAP</b><span id="device-info" data-i18n="web.connecting">connecting…</span></div>
+      <button class="icon-btn" id="dev-power" onclick="powerToggle()" data-i18n-title="web.ctrl.standby" title="Standby"><span data-ico="power"></span></button>
     </div>
-    <div class="theme-option" id="opt-cover-solid">
-      <input type="radio" name="theme" id="t-cover-solid" value="cover-solid" onchange="setTheme('cover-solid')">
-      <label for="t-cover-solid" data-i18n="web.bg.cover_solid">Solid (from cover)</label>
+  </nav>
+
+  <!-- the page -->
+  <main id="main" class="panel">
+    <div id="scroller">
+      <div class="update-banner" id="update-banner">
+        <span class="grow" id="update-text"></span>
+        <a class="btn ghost" id="update-notes" href="#" target="_blank" rel="noopener" data-i18n="web.update.notes">What's new</a>
+        <button class="btn orange" id="update-btn" onclick="applyUpdate()" data-i18n="web.update.btn">Update</button>
+      </div>
+      <div id="view"></div>
     </div>
-    <div class="theme-option" id="opt-dark">
-      <input type="radio" name="theme" id="t-dark" value="dark" onchange="setTheme('dark')">
-      <label for="t-dark" data-i18n="web.bg.dark">Dark</label>
+  </main>
+
+  <!-- right rail (very wide screens): the player, always open -->
+  <aside id="rail" class="panel"></aside>
+
+  <!-- player bar (wide screens) -->
+  <footer id="bar" class="panel">
+    <div class="np-mini">
+      <div class="cv" id="bar-cv" onclick="openFull()"></div>
+      <div class="tx"><b><a id="bar-title" href="#/home">—</a></b><span id="bar-artist"></span></div>
+      <button class="icon-btn" id="bar-fav" onclick="toggleFavorite()" data-i18n-title="web.fav.title.favorite" title="Favourite"><span data-ico="heart"></span></button>
     </div>
-    <div class="theme-option" id="opt-custom">
-      <input type="radio" name="theme" id="t-custom" value="custom" onchange="setTheme('custom')">
-      <label for="t-custom" data-i18n="web.bg.custom">Custom</label>
-      <input type="color" id="custom-color" value="#1a1f2c" oninput="setCustomColor(this.value)">
+    <div class="transport">
+      <div class="btns">
+        <button class="icon-btn" id="bar-sleep" onclick="openSheet('sleep')" data-i18n-title="web.playback.sleep" title="Sleep timer"><span data-ico="moon"></span></button>
+        <button class="icon-btn" onclick="hapCall('previous')" data-i18n-title="web.ctrl.previous" title="Previous"><span data-ico="prev"></span></button>
+        <button class="playbtn" id="btn-play" onclick="togglePlay()" data-i18n-title="web.ctrl.play" title="Pause/resume"><span data-ico="play"></span></button>
+        <button class="icon-btn" onclick="hapCall('next')" data-i18n-title="web.ctrl.next" title="Next"><span data-ico="next"></span></button>
+        <button class="icon-btn" onclick="openSheet('sound')" data-i18n-title="web.sound.title" title="Sound"><span data-ico="tune"></span></button>
+      </div>
+      <div class="seekrow"><span id="t-position">0:00</span><input type="range" id="seek-bar" class="seek" min="0" max="1000" value="0" data-i18n-title="web.seek_hint" title="Seek"><span id="t-duration">0:00</span></div>
     </div>
-    <div class="theme-debug" id="theme-debug">current: ambient</div>
-    </section>
-
-    <section>
-      <h3 data-i18n="web.display.title">Display</h3>
-      <div class="set-row">
-        <span class="k" data-i18n="web.display.minimal">Minimal mode</span>
-        <span class="pill-toggle" id="disp-minimal">
-          <button data-v="on" data-i18n="common.on" onclick="setMinimal('on')">on</button>
-          <button data-v="off" data-i18n="common.off" onclick="setMinimal('off')">off</button>
-        </span>
-      </div>
-      <div class="set-note" data-i18n="web.display.minimal_note">Hides the header (title + device info) and the footer. The now-playing card and the gear stay.</div>
-    </section>
-
-    <section>
-      <h3 data-i18n="web.sound.title">Sound</h3>
-      <div class="set-row">
-        <span class="k" data-i18n="web.sound.dsee">DSEE</span>
-        <span class="pill-toggle" id="snd-dsee">
-          <button data-v="auto" data-i18n="common.auto" onclick="setSound('dsee','auto')">auto</button>
-          <button data-v="off" data-i18n="common.off" onclick="setSound('dsee','off')">off</button>
-        </span>
-      </div>
-      <div class="set-note" data-i18n="web.sound.dsee_note">Sony's upscaler. Auto tries to rebuild high frequencies lost in MP3/AAC. Off keeps the signal bit-perfect.</div>
-      <div class="set-row">
-        <span class="k" data-i18n="web.sound.dsd">DSD remastering</span>
-        <span class="pill-toggle" id="snd-dsdRemastering">
-          <button data-v="on" data-i18n="common.on" onclick="setSound('dsdRemastering','on')">on</button>
-          <button data-v="off" data-i18n="common.off" onclick="setSound('dsdRemastering','off')">off</button>
-        </span>
-      </div>
-      <div class="set-note" data-i18n="web.sound.dsd_note">Converts PCM (FLAC/WAV) to DSD before the DAC. Some hear it as smoother; off keeps the file's native format.</div>
-      <div class="set-row">
-        <span class="k" data-i18n="web.sound.gapless">Gapless</span>
-        <span class="pill-toggle" id="snd-gaplessPlayback">
-          <button data-v="auto" data-i18n="common.auto" onclick="setSound('gaplessPlayback','auto')">auto</button>
-          <button data-v="off" data-i18n="common.off" onclick="setSound('gaplessPlayback','off')">off</button>
-        </span>
-      </div>
-      <div class="set-note" data-i18n="web.sound.gapless_note">Removes the silence between consecutive tracks. Auto follows album metadata; off always inserts ~0.1 s.</div>
-      <div class="set-row">
-        <span class="k" data-i18n="web.sound.volnorm">Volume normalize</span>
-        <span class="pill-toggle" id="snd-volumeNormalization">
-          <button data-v="auto" data-i18n="common.auto" onclick="setSound('volumeNormalization','auto')">auto</button>
-          <button data-v="off" data-i18n="common.off" onclick="setSound('volumeNormalization','off')">off</button>
-        </span>
-      </div>
-      <div class="set-note" data-i18n="web.sound.volnorm_note">Evens out loudness between tracks using ReplayGain tags. Useful for shuffled playback across albums.</div>
-      <div class="set-row">
-        <span class="k" data-i18n="web.sound.oversampling">Oversampling</span>
-        <span class="pill-toggle" id="snd-oversampling">
-          <button data-v="precision" data-i18n="web.val.precision" onclick="setSound('oversampling','precision')">precision</button>
-          <button data-v="normal" data-i18n="web.val.normal" onclick="setSound('oversampling','normal')">normal</button>
-        </span>
-      </div>
-      <div class="set-note" data-i18n="web.sound.oversampling_note">DAC reconstruction filter shape. Precision = sharper cutoff (more accurate). Normal = softer (smoother to some).</div>
-    </section>
-
-    <section>
-      <h3 data-i18n="web.playback.title">Playback</h3>
-      <div class="set-row">
-        <span class="k" data-i18n="web.playback.volume">Volume</span>
-        <input type="range" id="vol-slider" min="0" max="100" value="50" oninput="onVolumeChange(this.value)" disabled>
-      </div>
-      <div class="set-note" id="vol-note" data-i18n="web.playback.volume_note">HAP-Z1ES has no internal amp — volume is fixed (controlled by your preamp / external amp).</div>
-      <div class="set-row">
-        <span class="k" data-i18n="web.playback.sleep">Sleep timer</span>
-        <select id="sleep-sel" onchange="onSleepChange(this.value)">
-          <option value="off" data-i18n="common.off">Off</option>
-        </select>
-      </div>
-      <div class="set-note" data-i18n="web.playback.sleep_note">Turns the HAP off after the selected duration. Useful for falling asleep to music.</div>
-    </section>
-
-    <section>
-      <h3 data-i18n="web.current.title">Current track</h3>
-      <div class="set-row">
-        <span class="k" data-i18n="web.current.favorite">Favorite</span>
-        <div class="fav-row" id="fav-row">
-          <button data-v="favorite" onclick="setFavorite('favorite')" data-i18n-title="web.fav.title.favorite" title="Mark as favorite">♥</button>
-          <button data-v="normal" onclick="setFavorite('normal')" data-i18n-title="web.fav.title.clear" title="Clear favorite / dislike">—</button>
-          <button data-v="dislike" onclick="setFavorite('dislike')" data-i18n-title="web.fav.title.dislike" title="Mark as dislike">👎</button>
-        </div>
-      </div>
-      <div class="set-note" id="fav-note" data-i18n="web.current.favorite_note">Marks the current track in the HAP library. Buttons disable when playing a non-HDD source (Spotify, radio).</div>
-    </section>
-
-    <section>
-      <h3 data-i18n="web.about.title">About</h3>
-      <div class="set-row">
-        <span class="k" id="about-version">HAP-Revival __VERSION__</span>
-        <button class="btn" id="update-check-btn" onclick="checkUpdate(true)" data-i18n="web.update.check">Check for updates</button>
-      </div>
-      <div class="set-note" id="update-note"></div>
-    </section>
-  </div>
+    <div class="bar-right">
+      <span id="bar-q"></span>
+      <span id="bar-vol" style="display:none;align-items:center;gap:4px"><button class="icon-btn" onclick="hapCall('mute-toggle')"><span data-ico="vol"></span></button><input type="range" class="vol" id="bar-vol-r" min="0" max="74" value="0"></span>
+      <button class="icon-btn" onclick="openFull()" data-i18n-title="web.np.full" title="Full screen"><span data-ico="expand"></span></button>
+    </div>
+  </footer>
 </div>
-<header>
-  <h1>HAP-Revival</h1>
-  <div class="device" id="device-info" data-i18n="web.connecting">connecting…</div>
-</header>
-<main>
-  <div class="update-banner" id="update-banner">
-    <span class="grow" id="update-text"></span>
-    <a class="btn" id="update-notes" href="#" target="_blank" rel="noopener" data-i18n="web.update.notes">What's new</a>
-    <button class="btn primary" id="update-btn" onclick="applyUpdate()" data-i18n="web.update.btn">Update</button>
-  </div>
-  <div class="card" id="now-playing">
-    <div class="cover placeholder" id="cover"></div>
-    <div class="meta">
-      <div class="state-tag" id="state">…</div>
-      <div class="title" id="title">—</div>
-      <div class="artist" id="artist"></div>
-      <div class="album" id="album"></div>
-      <div class="tech" id="tech"></div>
+
+<!-- phone: mini player + tabs -->
+<div id="mini" class="hidden" onclick="openFull()">
+  <div class="cv" id="mini-cv"></div>
+  <div class="tx"><b id="mini-title">—</b><span id="mini-artist"></span></div>
+  <button class="icon-btn" id="mini-fav" onclick="event.stopPropagation();toggleFavorite()"><span data-ico="heart"></span></button>
+  <button class="icon-btn" id="mini-play" onclick="event.stopPropagation();togglePlay()"><span data-ico="play"></span></button>
+  <div class="line"><i id="mini-line"></i></div>
+</div>
+<nav id="tabs">
+  <a href="#/home" data-nav="home"><span data-ico="home"></span><span data-i18n="web.nav.home">Home</span></a>
+  <a href="#/search" data-nav="search"><span data-ico="search"></span><span data-i18n="web.nav.search">Search</span></a>
+  <a href="#/library" data-nav="library"><span data-ico="library"></span><span data-i18n="web.nav.library">Library</span></a>
+  <a href="#/settings" data-nav="settings"><span data-ico="settings"></span><span data-i18n="web.nav.settings">Settings</span></a>
+</nav>
+
+<!-- the full-screen player -->
+<section id="full" aria-modal="true" role="dialog">
+  <div class="bgimg"></div>
+  <div class="inner">
+    <div class="head">
+      <button class="icon-btn" onclick="closeFull()" data-i18n-title="web.np.close" title="Close"><span data-ico="down"></span></button>
+      <div class="mid"><small data-i18n="web.np.from">Playing from</small><a id="full-from" href="#/home" onclick="return fullGo(this.getAttribute('href'))">—</a></div>
+      <button class="icon-btn" onclick="fullGo('#/panel')" data-i18n-title="web.panel.title" title="Front panel"><span data-ico="panel"></span></button>
     </div>
-    <div class="progress-wrap">
-      <div class="progress-bar" id="progress-bar" data-i18n-title="web.seek_hint" title="Click to seek">
-        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    <div class="art"><div class="cv" id="full-cv"></div></div>
+    <div class="side">
+      <div class="ti">
+        <div class="tx"><b id="full-title">—</b><span id="full-artist"></span></div>
+        <button class="icon-btn" id="full-fav" onclick="toggleFavorite()"><span data-ico="heart"></span></button>
       </div>
-      <div class="progress-times">
-        <span id="t-position">0:00</span>
-        <span id="t-duration">0:00</span>
+      <input type="range" class="seek always" id="full-seek" min="0" max="1000" value="0">
+      <div class="times"><span id="full-pos">0:00</span><span id="full-rem">-0:00</span></div>
+      <div class="ctl">
+        <button class="icon-btn small" id="full-sleep" onclick="openSheet('sleep')" data-i18n-title="web.playback.sleep" title="Sleep timer"><span data-ico="moon"></span></button>
+        <button class="icon-btn" onclick="hapCall('previous')" data-i18n-title="web.ctrl.previous" title="Previous"><span data-ico="prev"></span></button>
+        <button class="big" id="full-play" onclick="togglePlay()" data-i18n-title="web.ctrl.play" title="Pause/resume"><span data-ico="play"></span></button>
+        <button class="icon-btn" onclick="hapCall('next')" data-i18n-title="web.ctrl.next" title="Next"><span data-ico="next"></span></button>
+        <button class="icon-btn small" onclick="openSheet('sound')" data-i18n-title="web.sound.title" title="Sound"><span data-ico="tune"></span></button>
       </div>
-    </div>
-    <div class="controls">
-      <button class="btn" onclick="hapCall('previous')" data-i18n-title="web.ctrl.previous" title="Previous">⏮</button>
-      <button class="btn primary" onclick="togglePlay()" id="btn-play" data-i18n-title="web.ctrl.play" title="Pause/resume">⏸</button>
-      <button class="btn" onclick="hapCall('next')" data-i18n-title="web.ctrl.next" title="Next">⏭</button>
-      <button class="btn danger" onclick="confirmStandby()" data-i18n-title="web.ctrl.standby" title="Standby">⏻</button>
-    </div>
-  </div>
-  <div class="card panel" id="panel-card">
-    <div class="lib-head">
-      <span class="lib-title" data-i18n="web.panel.title">Front panel</span>
-      <button class="lib-toggle" id="panel-toggle" onclick="togglePanel()" data-i18n="web.panel.open">Show</button>
-    </div>
-    <div id="panel-body" hidden>
-      <div class="panel-note set-note" data-i18n="web.panel.note">This is the player's own display. Everything Sony left in its menus is reachable here.</div>
-      <img class="panel-screen" id="panel-img" alt="">
-      <div class="panel-pad">
-        <button class="pk" onclick="panelKey('home')" data-i18n="web.panel.home">Home</button>
-        <button class="pk" onclick="panelKey('up')">▲</button>
-        <button class="pk" onclick="panelKey('option')" data-i18n="web.panel.option">Options</button>
-        <button class="pk" onclick="panelKey('left')">◀</button>
-        <button class="pk primary" onclick="panelKey('enter')" data-i18n="web.panel.enter">OK</button>
-        <button class="pk" onclick="panelKey('right')">▶</button>
-        <button class="pk" onclick="panelKey('back')" data-i18n="web.panel.back">Back</button>
-        <button class="pk" onclick="panelKey('down')">▼</button>
-        <button class="pk" onclick="panelKey('play')">⏯</button>
-        <button class="pk" onclick="panelKey('next')">⏭</button>
-      </div>
+      <div class="facts"><span id="full-q"></span><span id="full-src"></span><span class="grow"></span><span id="full-pos-in"></span></div>
+      <div class="volrow" id="full-vol" style="display:none"><button class="icon-btn" onclick="hapCall('mute-toggle')"><span data-ico="vol"></span></button><input type="range" class="always" id="full-vol-r" min="0" max="74" value="0"></div>
     </div>
   </div>
-  <div class="card library" id="library-card">
-    <div class="lib-head">
-      <span class="lib-title" data-i18n="web.lib.title">Library</span>
-      <button class="lib-toggle" id="lib-toggle" onclick="toggleLibrary()" data-i18n="web.lib.open">Browse</button>
-    </div>
-    <div id="lib-body" hidden>
-      <div class="lib-tabs">
-        <button class="lib-tab" onclick="libRoot('artists')" data-i18n="web.lib.artists">Artists</button>
-        <button class="lib-tab" onclick="libRoot('albums')" data-i18n="web.lib.albums">Albums</button>
-        <button class="lib-tab" onclick="libRoot('playlists')" data-i18n="web.lib.playlists">Playlists</button>
-        <button class="lib-tab" onclick="libRoot('favorites')" data-i18n="web.lib.favorites">Favorites</button>
-        <button class="lib-tab" onclick="libFix()" data-i18n="web.fix.tab">To fix</button>
-      </div>
-      <input class="lib-search" id="lib-search" type="search" autocomplete="off"
-             oninput="libSearchInput()" data-i18n-placeholder="web.lib.search_ph" placeholder="Search…">
-      <div class="lib-crumbs" id="lib-crumbs"></div>
-      <div class="lib-list" id="lib-list"></div>
-      <div class="lib-foot">
-        <button class="lib-more" id="lib-more" hidden onclick="libMore()" data-i18n="web.lib.more">Load more</button>
-        <span class="set-note" id="lib-note"></span>
-      </div>
-    </div>
-  </div>
-  <div class="card settings">
-    <table>
-      <tr><td class="k" data-i18n="web.tbl.dsee">DSEE</td><td class="v" id="s-dsee">—</td></tr>
-      <tr><td class="k" data-i18n="web.tbl.dsd">DSD remastering</td><td class="v" id="s-dsd">—</td></tr>
-      <tr><td class="k" data-i18n="web.tbl.gapless">Gapless playback</td><td class="v" id="s-gapless">—</td></tr>
-      <tr><td class="k" data-i18n="web.tbl.volnorm">Volume normalization</td><td class="v" id="s-volnorm">—</td></tr>
-      <tr><td class="k" data-i18n="web.tbl.oversampling">Oversampling</td><td class="v" id="s-oversample">—</td></tr>
-    </table>
-  </div>
-  <div id="error-banner"></div>
-</main>
-<footer>
-  <a href="https://github.com/Guillain-RDCDE/HAP-Revival" target="_blank">github.com/Guillain-RDCDE/HAP-Revival</a> · <span data-i18n="web.footer.live">live updates</span> · <span data-i18n="web.footer.stdlib">stdlib only</span> · MIT
-</footer>
+</section>
+
+<div id="scrim" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet-sleep">
+  <div class="grab"></div>
+  <h3 data-i18n="web.playback.sleep">Sleep timer</h3>
+  <p class="note" data-i18n="web.playback.sleep_note">Turns the HAP off after the selected duration.</p>
+  <div id="sleep-opts"></div>
+</div>
+<div class="sheet" id="sheet-sound">
+  <div class="grab"></div>
+  <h3 data-i18n="web.sound.title">Sound</h3>
+  <div id="sound-opts"></div>
+</div>
+<div id="toast"></div>
+
 <script>
 /* ===== i18n (embedded: every catalog, so switching is instant + offline) ===== */
 const I18N = __I18N_JSON__;
@@ -582,435 +642,1188 @@ function t(key, params) {
 function applyI18n() {
   document.documentElement.setAttribute("lang", LANG);
   document.title = t("web.title");
-  document.querySelectorAll("[data-i18n]").forEach(el => {
-    el.textContent = t(el.getAttribute("data-i18n"));
-  });
-  document.querySelectorAll("[data-i18n-title]").forEach(el => {
-    el.title = t(el.getAttribute("data-i18n-title"));
-  });
-  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
-    el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
-  });
-  // The library toggle and its rows carry state, not a fixed label, so the
-  // blanket pass above would reset them to "Browse" and to English counts.
-  const toggle = document.getElementById("lib-toggle");
-  if (toggle) toggle.textContent = libOpen ? t("web.lib.close") : t("web.lib.open");
-  const ptoggle = document.getElementById("panel-toggle");
-  if (ptoggle) ptoggle.textContent = panelOpen ? t("web.panel.close") : t("web.panel.open");
-  if (libOpen && libStack.length) { libCrumbs(); libRender(); }
-  document.getElementById("about-version").textContent = t("web.about.version", {version: APP_VERSION});
-  if (updateInfo) renderUpdate(false);
-}
-function buildLangSelect() {
-  const sel = document.getElementById("lang-sel");
-  if (!sel) return;
-  sel.innerHTML = "";
-  LANGS.forEach(l => {
-    const o = document.createElement("option");
-    o.value = l.code;
-    o.textContent = l.name;
-    if (l.code === LANG) o.selected = true;
-    sel.appendChild(o);
-  });
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.getAttribute("data-i18n")); });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.getAttribute("data-i18n-title")); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.getAttribute("data-i18n-placeholder")); });
 }
 function setLang(code) {
   if (!I18N[code]) return;
   LANG = code;
   localStorage.setItem(LANG_KEY, code);
   applyI18n();
-}
-function confirmStandby() {
-  if (confirm(t("web.confirm_standby"))) hapCall("standby");
-}
-function powerLabel(p) {
-  if (p === "active") return t("web.power.active");
-  if (p === "standby" || p === "off") return t("web.power.standby");
-  return p;
+  renderSide();
+  if (S.state) apply(S.state);
+  if (updateInfo) renderUpdate(false);
+  route();
 }
 
-let lastState = null;
-let lastDuration = 0;
-let lastUri = "";   // the player's uri for the current track, e.g. audio:track?id=N
-// Anchors for the local progress ticker: the last position the player told us,
-// when it told us, and whether the clock should be running.
-let localPosition = 0;
-let localDuration = 0;
-let localPlaying = false;
-let localStamp = 0;
+/* ===== icons (Material Symbols paths, inlined: no network, no font) ===== */
+const ICONS = {
+  home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
+  search: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+  library: "M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z",
+  settings: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z",
+  play: "M8 5.14v14c0 .79.87 1.27 1.54.84l11-7a1 1 0 0 0 0-1.69l-11-7A1 1 0 0 0 8 5.14z",
+  pause: "M7 19h3a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1zm7-13v12a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1z",
+  next: "M7.58 16.89l5.77-4.07a1 1 0 0 0 0-1.63L7.58 7.11A1 1 0 0 0 6 7.93v8.14a1 1 0 0 0 1.58.82zM16 7v10a1 1 0 0 0 2 0V7a1 1 0 0 0-2 0z",
+  prev: "M7 6a1 1 0 0 1 1 1v10a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1zm3.66 6.82l5.77 4.07A1 1 0 0 0 18 16.07V7.93a1 1 0 0 0-1.58-.82l-5.77 4.07a1 1 0 0 0 0 1.64z",
+  heart: "M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z",
+  heartf: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+  moon: "M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z",
+  tune: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
+  back: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+  down: "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z",
+  up: "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z",
+  power: "M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 0 1-14 0c0-2.27 1.08-4.28 2.76-5.56L6.36 5.03A8.96 8.96 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z",
+  vol: "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
+  panel: "M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z",
+  expand: "M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z",
+  edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  close: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  sync: "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+  album: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  person: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
+  star: "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+  history: "M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.06 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+  trend: "M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z",
+  add: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  queue: "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18a3 3 0 1 0 3 3V8h3V6h-5z",
+  wrench: "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z",
+  sparkle: "M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z",
+};
+function ic(name, cls) { return '<svg viewBox="0 0 24 24"' + (cls ? ' class="' + cls + '"' : "") + ' aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>'; }
+function paintIcons(root) { (root || document).querySelectorAll("[data-ico]").forEach(el => { el.outerHTML = ic(el.getAttribute("data-ico")); }); }
 
-/* ===== Theme handling ===== */
-const THEME_KEY = "hap-revival.theme";
-const CUSTOM_COLOR_KEY = "hap-revival.customColor";
-const MINIMAL_KEY = "hap-revival.minimalMode";
-const VALID_THEMES = ["ambient", "cover-solid", "dark", "custom"];
-
-/* Perceptual luminance (Rec. 601). 0=black, 1=white. Threshold ~0.6 works
-   well for our 80px-blurred backgrounds (the blur itself averages colors
-   so a single accent RGB approximates the visible brightness). */
-function bgLuminance(r, g, b) {
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-}
-function hexToRgb(hex) {
-  hex = hex.replace("#", "");
-  if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
-  return [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)];
-}
-function applyContrast(rgb) {
-  if (!rgb) return;
-  const isLight = bgLuminance(rgb[0], rgb[1], rgb[2]) > 0.6;
-  document.documentElement.classList.toggle("bg-is-light", isLight);
-}
-function currentBgRgb() {
-  const theme = document.documentElement.getAttribute("data-theme") || "ambient";
-  if (theme === "dark") return [14, 14, 16];
-  if (theme === "custom") {
-    const hex = localStorage.getItem(CUSTOM_COLOR_KEY) || "#1a1f2c";
-    return hexToRgb(hex);
-  }
-  // ambient + cover-solid both use the cover-derived accent
-  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-  const m = accent.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
-  return m ? [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])] : null;
-}
-
-function setTheme(name) {
-  if (!VALID_THEMES.includes(name)) name = "ambient";
-  if (name === "ambient") {
-    document.documentElement.removeAttribute("data-theme");
-  } else {
-    document.documentElement.setAttribute("data-theme", name);
-  }
-  localStorage.setItem(THEME_KEY, name);
-  const radio = document.getElementById("t-" + name);
-  if (radio) radio.checked = true;
-  // Visual: highlight the active option's row + reset the others
-  VALID_THEMES.forEach(t => {
-    const el = document.getElementById("opt-" + t);
-    if (el) el.classList.toggle("active", t === name);
-  });
-  // Adapt text color to the new background's luminance
-  applyContrast(currentBgRgb());
-  // Debug indicator in the panel + console log so it's easy to see what's firing
-  const dbg = document.getElementById("theme-debug");
-  if (dbg) dbg.textContent = "current: " + name + " · data-theme=" + (document.documentElement.getAttribute("data-theme") || "(none)");
-  console.log("[HAP-Revival] setTheme:", name, "| <html data-theme> =", document.documentElement.getAttribute("data-theme"));
-}
-
-function setCustomColor(hex) {
-  document.documentElement.style.setProperty("--custom-bg", hex);
-  localStorage.setItem(CUSTOM_COLOR_KEY, hex);
-  // Auto-switch to custom theme when user touches the picker.
-  // setTheme() recomputes contrast, so picking a bright color also flips
-  // text dark immediately.
-  setTheme("custom");
-}
-
-function setMinimal(state) {
-  const on = state === "on";
-  document.documentElement.classList.toggle("minimal", on);
-  localStorage.setItem(MINIMAL_KEY, on ? "on" : "off");
-  // Reflect on the panel pills
-  const wrap = document.getElementById("disp-minimal");
-  if (wrap) {
-    wrap.querySelectorAll("button").forEach(b => {
-      b.classList.toggle("active", b.getAttribute("data-v") === (on ? "on" : "off"));
-    });
-  }
-}
-
-function toggleSettings() {
-  document.getElementById("settings-panel").classList.toggle("open");
-  document.getElementById("gear-btn").classList.toggle("open");
-}
-
-/* ===== Sound / Playback / Favorite controls ===== */
-
-async function setSound(target, value) {
-  await hapCall("set-sound", {target: target, value: value});
-}
-
-function onVolumeChange(v) {
-  // Debounce: only fire on release? For now, fire on each change but throttle.
-  clearTimeout(window._volTimer);
-  window._volTimer = setTimeout(() => hapCall("set-volume", {volume: parseInt(v)}), 200);
-}
-
-async function onSleepChange(secStr) {
-  if (secStr === "off") {
-    await hapCall("set-sleep-timer", {status: "off", sleep_sec: 0});
-  } else {
-    await hapCall("set-sleep-timer", {status: "on", sleep_sec: parseInt(secStr)});
-  }
-}
-
-async function setFavorite(value) {
-  await hapCall("set-favorite", {value: value});
-}
-
-function applySoundUI(snd) {
-  if (!snd) return;
-  const targets = {
-    "dsee": snd.dsee, "dsdRemastering": snd.dsd_remastering,
-    "gaplessPlayback": snd.gapless_playback, "volumeNormalization": snd.volume_normalization,
-    "oversampling": snd.oversampling
-  };
-  for (const t in targets) {
-    const cur = targets[t];
-    const wrap = document.getElementById("snd-" + t);
-    if (!wrap) continue;
-    wrap.querySelectorAll("button").forEach(b => {
-      b.classList.toggle("active", b.getAttribute("data-v") === cur);
-    });
-  }
-}
-
-function applySleepUI(timer) {
-  const sel = document.getElementById("sleep-sel");
-  if (!sel || !timer) return;
-  // Build option list once from candidate_sec
-  if (sel.options.length <= 1 && timer.candidate_sec && timer.candidate_sec.length) {
-    timer.candidate_sec.forEach(sec => {
-      const opt = document.createElement("option");
-      opt.value = String(sec);
-      const min = Math.round(sec / 60);
-      opt.textContent = t("web.minutes", {n: min});
-      sel.appendChild(opt);
-    });
-  }
-  // Reflect current value
-  if (timer.status === "off") sel.value = "off";
-  else if (timer.sleep_sec > 0) sel.value = String(timer.sleep_sec);
-}
-
-function applyVolumeUI(vol) {
-  const slider = document.getElementById("vol-slider");
-  const note = document.getElementById("vol-note");
-  if (!slider || !vol) return;
-  if (vol.maxVolume <= 0) {
-    slider.disabled = true;
-    note.textContent = t("web.vol.no_amp");
-  } else {
-    slider.disabled = false;
-    slider.min = vol.minVolume || 0;
-    slider.max = vol.maxVolume;
-    slider.step = vol.step || 1;
-    if (vol.volume >= 0) slider.value = vol.volume;
-    note.textContent = t("web.vol.amp", {step: vol.step || 1});
-  }
-}
-
-function applyFavoriteUI(np) {
-  const row = document.getElementById("fav-row");
-  const note = document.getElementById("fav-note");
-  if (!row || !np) return;
-  const isHddTrack = np.uri && np.uri.startsWith("audio:track?id=");
-  row.querySelectorAll("button").forEach(b => {
-    b.disabled = !isHddTrack;
-    b.classList.toggle("active", isHddTrack && b.getAttribute("data-v") === (np.favorite_type || "normal"));
-  });
-  note.textContent = isHddTrack
-    ? t("web.fav.hdd")
-    : t("web.fav.nonhdd", {src: np.storage_uri || "external"});
-}
-
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".gear-wrap")) {
-    document.getElementById("settings-panel").classList.remove("open");
-    document.getElementById("gear-btn").classList.remove("open");
-  }
-});
-
-// Restore saved theme + custom color + minimal mode on page load
-(function initTheme() {
-  const saved = localStorage.getItem(THEME_KEY) || "ambient";
-  const customColor = localStorage.getItem(CUSTOM_COLOR_KEY);
-  if (customColor) {
-    document.documentElement.style.setProperty("--custom-bg", customColor);
-    const picker = document.getElementById("custom-color");
-    if (picker) picker.value = customColor;
-  }
-  setTheme(saved);
-  // Restore minimal mode preference
-  const minimal = localStorage.getItem(MINIMAL_KEY) || "off";
-  setMinimal(minimal);
-})();
-
+/* ===== small helpers ===== */
+const $ = (id) => document.getElementById(id);
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
 function fmt(secs) {
   if (!secs || secs < 0) return "0:00";
-  const m = Math.floor(secs / 60), s = Math.floor(secs % 60);
-  return m + ":" + String(s).padStart(2, "0");
+  secs = Math.floor(secs);
+  const h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60), s = secs % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
 }
+function fmtLong(secs) {
+  const m = Math.round((secs || 0) / 60);
+  if (m < 60) return t("web.dur.min", {n: m});
+  return t("web.dur.h", {h: Math.floor(m / 60), m: m % 60});
+}
+function hash32(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function grad(seed) {
+  const hue = hash32(seed) % 360;
+  return "linear-gradient(150deg, hsl(" + hue + " 48% 46%), hsl(" + ((hue + 42) % 360) + " 55% 15%))";
+}
+function artistName(x) { return typeof x === "string" ? x : (x && x.name) || ""; }
+function plural(n, one, many) { return t(n === 1 ? one : many, {n: n.toLocaleString(LANG)}); }
 
-async function refresh() {
+/* quality: "FLAC 24/96", "DSD64", "MP3 320"; hi = above CD (orange) */
+function quality(c) {
+  if (!c) return null;
+  const type = String(c.codec_type || c.codec || "").toLowerCase();
+  const sr = +(c.sample_rate || c.sample_rate_hz || 0), bits = +(c.bit_width || c.bit_depth || 0);
+  if (!type && !sr) return null;
+  if (type.startsWith("dsd") || type === "dsf" || type === "dff" || sr >= 2822400)
+    return {label: "DSD" + (sr ? Math.round(sr / 44100) : ""), long: "DSD" + (sr ? Math.round(sr / 44100) + " · " + (sr / 1e6).toFixed(1) + " MHz" : ""), hi: true};
+  const k = sr ? (sr % 1000 ? (sr / 1000).toFixed(1) : String(sr / 1000)) : "";
+  const lossless = ["flac", "alac", "wav", "aiff", "pcm", "lpcm", "aif"].includes(type);
+  if (lossless || !type) {
+    const name = (type || "PCM").toUpperCase();
+    return {label: name + (bits && k ? " " + bits + "/" + k.replace(".0", "") : ""),
+            long: name + (bits && k ? " · " + bits + "-bit / " + k + " kHz" : ""), hi: sr > 48000 || bits > 16};
+  }
+  const br = c.bit_rate ? Math.round(c.bit_rate / 1000) : 0;
+  return {label: type.toUpperCase() + (br ? " " + br : ""), long: type.toUpperCase() + (br ? " · " + br + " kbps" : ""), hi: false};
+}
+function qBadge(q, big) { return q ? '<span class="q' + (q.hi ? " hi" : "") + (big ? " big" : "") + '">' + esc(q.label) + "</span>" : ""; }
+
+/* covers: through the server (cached, one origin), a gradient underneath */
+function coverSrc(a) {
+  if (!a) return "";
+  const u = a.image && a.image.url;
+  const id = a.albumid != null ? a.albumid : "";
+  if (u) return "/api/cover?u=" + encodeURIComponent(u) + "&a=" + id;
+  if (S.lib.source === "database" && id !== "") return "/api/cover?a=" + id;
+  return "";
+}
+function cv(a, cls, extra, style) {
+  const src = coverSrc(a);
+  const seed = a ? (a.albumid != null ? "a" + a.albumid : a.name) : "x";
+  const ini = (!src && a && a.name) ? '<span class="ini">' + esc(a.name.trim().charAt(0).toUpperCase()) + "</span>" : "";
+  return '<div class="cv' + (cls ? " " + cls : "") + '" style="--g:' + grad(seed) + ";" + (style || "") + '"' + (extra || "") + ">" + ini +
+         (src ? '<img loading="lazy" decoding="async" alt="" src="' + esc(src) + '" onload="this.classList.add(\'ok\')" onerror="this.remove()">' : "") + "</div>";
+}
+function avatar(name, cls) {
+  return '<div class="cv' + (cls ? " " + cls : "") + '" style="--g:' + grad("r" + name) + '"><span class="ini">' + esc((name || "?").trim().charAt(0).toUpperCase()) + "</span></div>";
+}
+/* the colour of a cover, for the page behind an album */
+function dominant(img) {
   try {
-    const r = await fetch("/api/state");
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    apply(d);
-    document.getElementById("error-banner").innerHTML = "";
-  } catch (e) {
-    document.getElementById("error-banner").innerHTML =
-      '<div class="error">' + t("web.err.unreachable", {msg: e.message}) + "</div>";
-  }
+    const c = document.createElement("canvas"); c.width = c.height = 16;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      const w = 1 + (mx - mn) / 32;   // saturated pixels count more
+      r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; n += w;
+    }
+    return [r / n | 0, g / n | 0, b / n | 0];
+  } catch (e) { return null; }
+}
+function heroFrom(el) {
+  const img = el && el.querySelector("img");
+  if (!img) return;
+  const set = () => { const c = dominant(img); if (c) $("view").style.setProperty("--hero", "rgb(" + c.join(",") + ")"); };
+  if (img.complete && img.naturalWidth) set(); else img.addEventListener("load", set, {once: true});
 }
 
-function apply(d) {
-  const np = d.now_playing, sys = d.system, snd = d.sound;
-  document.getElementById("device-info").textContent =
-    sys.model + " · " + t("web.firmware") + " " + sys.version + " · " + powerLabel(sys.power);
-  document.getElementById("state").textContent = t("web.state." + np.state);
-  document.getElementById("state").className = "state-tag " + np.state;
-  document.getElementById("title").textContent = np.title || "—";
-  document.getElementById("artist").textContent = np.artist || "";
-  document.getElementById("album").textContent = np.album || "";
-  const tech = np.codec
-    ? (np.sample_rate_hz
-        ? np.codec.toUpperCase() + " · " + (np.sample_rate_hz/1000) + " kHz / " + np.bit_depth + "-bit"
-        : np.codec.toUpperCase())
-    : (np.storage_uri ? t("web.np.streaming", {src: np.storage_uri}) : "");
-  document.getElementById("tech").textContent = tech;
-
-  const cover = document.getElementById("cover");
-  if (np.cover_art_url) {
-    cover.style.backgroundImage = "url('" + np.cover_art_url + "')";
-    cover.classList.remove("placeholder");
-  } else {
-    cover.style.backgroundImage = "";
-    cover.classList.add("placeholder");
+/* albums out of a list of tracks, in order, once each */
+function albumsOf(tracks) {
+  const seen = new Map();
+  for (const tr of tracks || []) {
+    const a = tr.album || {};
+    if (a.albumid == null || seen.has(a.albumid)) continue;
+    seen.set(a.albumid, {albumid: a.albumid, name: a.name, image: a.image, release_date: a.release_date,
+                         album_artist: {name: artistName(a.album_artist) || artistName(tr.artist)}, q: quality(tr.codec)});
   }
-  document.getElementById("progress-fill").style.width = (np.progress * 100) + "%";
-  document.getElementById("t-position").textContent = fmt(np.position_sec);
-  document.getElementById("t-duration").textContent = fmt(np.duration_sec);
-  lastDuration = np.duration_sec;
-  // Keep the library's "now playing" highlight in step with the real player.
-  if (lastUri !== (np.uri || "")) {
-    lastUri = np.uri || "";
-    if (libOpen && libStack.length) libRender();
-  }
-
-  // Anchor for the local progress ticker (see "Live updates" below).
-  localPosition = np.position_sec || 0;
-  localDuration = np.duration_sec || 0;
-  localPlaying = np.state === "PLAYING";
-  localStamp = Date.now();
-
-  if (snd) {
-    document.getElementById("s-dsee").textContent = snd.dsee || "—";
-    document.getElementById("s-dsd").textContent = snd.dsd_remastering || "—";
-    document.getElementById("s-gapless").textContent = snd.gapless_playback || "—";
-    document.getElementById("s-volnorm").textContent = snd.volume_normalization || "—";
-    document.getElementById("s-oversample").textContent = snd.oversampling || "—";
-  }
-
-  const btn = document.getElementById("btn-play");
-  btn.textContent = np.state === "PLAYING" ? "⏸" : "▶";
-  lastState = np.state;
-
-  if (np.background_color_rgba) {
-    const c = np.background_color_rgba;
-    document.documentElement.style.setProperty("--accent", `rgb(${c[0]},${c[1]},${c[2]})`);
-    document.documentElement.style.setProperty("--accent-soft", `rgba(${c[0]},${c[1]},${c[2]},0.35)`);
-    // Recompute text contrast: cover changed, so the dominant color did too
-    applyContrast(currentBgRgb());
-  }
-
-  // Update gear-panel settings UI from the same state payload
-  applySoundUI(d.sound);
-  applySleepUI(d.sleep_timer);
-  applyVolumeUI(d.volume);
-  applyFavoriteUI(np);
-  // Ambient cover background: hand the cover URL to the CSS variable used by body::before
-  if (np.cover_art_url) {
-    document.documentElement.style.setProperty("--cover-url", `url("${np.cover_art_url}")`);
-  } else {
-    document.documentElement.style.setProperty("--cover-url", "none");
-  }
+  return [...seen.values()];
 }
 
-function togglePlay() {
-  // The HAP's `pausePlayingContent` is a true toggle (pause<->play).
-  // The state-based branching we used to do here was racy + unreliable
-  // for Spotify Connect; the toggle endpoint is rock solid.
-  hapCall("toggle-playback");
-}
+/* ===== state ===== */
+const S = {
+  state: null, np: {}, sys: {}, lib: {source: "rest"},
+  power: "", reachable: true, trackInfo: {}, albumTracks: {},
+  home: {}, playlists: null,
+};
+let lastUri = "";
+let localPosition = 0, localDuration = 0, localPlaying = false, localStamp = 0, seeking = false;
 
-async function hapCall(action, params) {
+async function api(path) {
+  const r = await fetch(path, {cache: "no-store"});
+  if (!r.ok) {
+    let msg = "HTTP " + r.status;
+    try { const d = await r.json(); if (d.error) msg = d.error; } catch (e) { /* not json */ }
+    throw new Error(msg);
+  }
+  return r.json();
+}
+async function hapCall(action, params, quiet) {
   try {
-    const r = await fetch("/api/" + action, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(params || {})
-    });
+    const r = await fetch("/api/" + action, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(params || {})});
     if (!r.ok) {
-      const txt = await r.text();
-      throw new Error("HTTP " + r.status + ": " + txt);
+      let msg = "HTTP " + r.status;
+      try { const d = await r.json(); if (d.error) msg = d.error; } catch (e) { /* not json */ }
+      throw new Error(msg);
     }
     setTimeout(refresh, 300);
     return true;
   } catch (e) {
-    document.getElementById("error-banner").innerHTML =
-      '<div class="error">' + t("web.err.action", {msg: e.message}) + "</div>";
+    if (!quiet) toast(t("web.err.action", {msg: e.message}), true);
     return false;
   }
 }
+let toastTimer = null;
+function toast(text, err) {
+  const el = $("toast");
+  el.textContent = text;
+  el.className = "show" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, err ? 5000 : 2200);
+}
+
+/* ===== player state ===== */
+async function refresh() {
+  try {
+    const d = await api("/api/state");
+    S.reachable = true;
+    apply(d);
+  } catch (e) {
+    S.reachable = false;
+    $("dev-dot").className = "dot lost";
+    $("device-info").textContent = t("web.err.unreachable", {msg: e.message});
+  }
+}
+function powerLabel(p) {
+  if (p === "active") return t("web.power.active");
+  if (p === "standby" || p === "off") return t("web.power.standby");
+  return p || "";
+}
+function isHdd(np) { return !!(np.uri && np.uri.startsWith("audio:track?id=")); }
+function npTrackId(np) { return isHdd(np) ? +np.uri.split("=")[1] : null; }
+/* the album the player says it is playing from (audio:album?id=N), else the copy's */
+function npAlbumId(np, info) {
+  const m = /^audio:album\?id=(\d+)/.exec(np.album_uri || "");
+  if (m) return +m[1];
+  return info && info.album ? info.album.albumid : null;
+}
+/* "Track 3 of 11": the place in the player's queue, as the apps show it */
+function npPlace(np) {
+  return np.list_count > 1 ? t("web.np.track_of", {n: Math.min(np.list_index + 1, np.list_count), total: np.list_count}) : "";
+}
+
+function apply(d) {
+  S.state = d;
+  const np = d.now_playing || {}, sys = d.system || {};
+  const powerWas = S.power;
+  S.np = np; S.sys = sys; S.power = sys.power || "";
+  const asleep = S.power === "standby" || S.power === "off";
+  // device card
+  $("dev-model").textContent = sys.model || "HAP";
+  $("device-info").textContent = [sys.version ? t("web.firmware") + " " + sys.version : "", powerLabel(S.power)].filter(Boolean).join(" · ");
+  $("dev-dot").className = "dot" + (asleep ? " off" : "");
+  $("dev-power").title = asleep ? t("web.power.wake") : t("web.ctrl.standby");
+
+  const playing = np.state === "PLAYING";
+  const has = !!(np.title);
+  const cover = np.cover_art_url ? "/api/cover?u=" + encodeURIComponent(np.cover_art_url) : "";
+  const q = quality(np);
+  const title = np.title || (asleep ? t("web.power.standby") : t("web.np.nothing"));
+  const by = np.artist || "";
+
+  // ambient + accent
+  if (np.background_color_rgba) {
+    const c = np.background_color_rgba;
+    document.documentElement.style.setProperty("--accent", "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")");
+  }
+  document.documentElement.style.setProperty("--cover-url", cover ? 'url("' + cover + '")' : "none");
+
+  // covers everywhere
+  for (const id of ["bar-cv", "mini-cv", "full-cv"]) setCover($(id), cover, np);
+  // titles
+  $("bar-title").textContent = title;
+  $("mini-title").textContent = title;
+  $("full-title").textContent = title;
+  $("mini-artist").textContent = by;
+  $("mini").classList.toggle("hidden", !has);
+  const info = S.trackInfo[npTrackId(np)];
+  const artistLink = info && info.artist && info.artist.artistid != null
+    ? '<a href="#/artist/' + info.artist.artistid + '">' + esc(by) + "</a>" : esc(by);
+  $("bar-artist").innerHTML = artistLink;
+  $("full-artist").innerHTML = artistLink.replace("<a ", "<a onclick=\"return fullGo(this.getAttribute('href'))\" ");
+  const albumId = npAlbumId(np, info);
+  const albumHref = albumId != null ? "#/album/" + albumId : "#/home";
+  $("bar-title").href = albumHref;
+  $("full-from").textContent = np.album || (np.storage_uri || "—");
+  $("full-from").href = albumHref;
+  // quality + source
+  $("bar-q").innerHTML = qBadge(q);
+  $("full-q").innerHTML = q ? '<span class="q big' + (q.hi ? " hi" : "") + '">' + esc(q.long) + "</span>" : (np.storage_uri ? esc(t("web.np.streaming", {src: np.storage_uri})) : "");
+  $("full-src").textContent = isHdd(np) ? t("web.np.internal") : "";
+  $("full-pos-in").textContent = npPlace(np);
+  // play / pause
+  const pi = ic(playing ? "pause" : "play");
+  $("btn-play").innerHTML = pi; $("mini-play").innerHTML = pi; $("full-play").innerHTML = pi;
+  $("full").classList.toggle("paused", !playing && has);
+  // favourite
+  const fav = np.favorite_type === "favorite";
+  for (const id of ["bar-fav", "mini-fav", "full-fav"]) {
+    const b = $(id);
+    b.innerHTML = ic(fav ? "heartf" : "heart");
+    b.classList.toggle("on", fav);
+    b.disabled = !isHdd(np);
+    b.title = isHdd(np) ? t(fav ? "web.fav.title.clear" : "web.fav.title.favorite") : t("web.fav.nonhdd", {src: np.storage_uri || "external"});
+  }
+  // sleep
+  const sleepOn = d.sleep_timer && d.sleep_timer.status === "on";
+  $("bar-sleep").classList.toggle("on", !!sleepOn);
+  $("full-sleep").classList.toggle("on", !!sleepOn);
+  // volume (players with a volume stage)
+  const vol = d.volume || {};
+  const hasVol = vol.maxVolume > 0;
+  $("bar-vol").style.display = hasVol ? "inline-flex" : "none";
+  $("full-vol").style.display = hasVol ? "flex" : "none";
+  if (hasVol) for (const id of ["bar-vol-r", "full-vol-r"]) {
+    const r = $(id);
+    r.min = vol.minVolume || 0; r.max = vol.maxVolume;
+    if (document.activeElement !== r && vol.volume >= 0) { r.value = vol.volume; paintRange(r); }
+  }
+  // progress anchors
+  localPosition = np.position_sec || 0;
+  localDuration = np.duration_sec || 0;
+  localPlaying = playing;
+  localStamp = Date.now();
+  paintProgress();
+  // the track changed: learn about it, then re-mark the page
+  const uri = np.uri || "";
+  if (uri !== lastUri) {
+    lastUri = uri;
+    learnTrack(np);
+    markPlaying();
+  } else {
+    markPlaying(true);
+  }
+  if (powerWas !== S.power && CURRENT.name === "home") route();
+  renderRail();
+  if (sheetOpen === "sound") renderSound();
+  if (sheetOpen === "sleep") renderSleep();
+}
+
+function setCover(el, url, np) {
+  if (!el) return;
+  if (el.dataset.src === url) return;
+  el.dataset.src = url;
+  el.style.setProperty("--g", grad("a" + (np.album || np.title || "")));
+  el.innerHTML = url ? '<img alt="" src="' + esc(url) + '" onload="this.classList.add(\'ok\')" onerror="this.remove()">' : "";
+}
+
+/* what the copy knows about the current track: its album, its number, the artist id */
+async function learnTrack(np) {
+  const id = npTrackId(np);
+  if (id == null || S.lib.source !== "database" || S.trackInfo[id]) { renderRail(); return; }
+  try {
+    S.trackInfo[id] = await api("/api/library/tracks/" + id);
+    apply(S.state);
+  } catch (e) { /* not in the copy yet */ }
+}
+
+function paintRange(r) {
+  const min = +r.min || 0, max = +r.max || 1;
+  r.style.setProperty("--p", ((r.value - min) / (max - min) * 100) + "%");
+}
+function paintProgress() {
+  if (seeking) return;
+  const pos = localPlaying ? Math.min(localDuration, localPosition + (Date.now() - localStamp) / 1000) : localPosition;
+  const frac = localDuration ? pos / localDuration : 0;
+  for (const id of ["seek-bar", "full-seek"]) { const r = $(id); r.value = Math.round(frac * 1000); paintRange(r); r.disabled = !localDuration; }
+  $("t-position").textContent = fmt(pos); $("t-duration").textContent = fmt(localDuration);
+  $("full-pos").textContent = fmt(pos); $("full-rem").textContent = "-" + fmt(localDuration - pos);
+  $("mini-line").style.width = (frac * 100) + "%";
+}
+setInterval(paintProgress, 1000);
+for (const id of ["seek-bar", "full-seek"]) {
+  const r = $(id);
+  r.addEventListener("input", () => {
+    seeking = true; paintRange(r);
+    const pos = r.value / 1000 * localDuration;
+    $("t-position").textContent = fmt(pos); $("full-pos").textContent = fmt(pos);
+  });
+  r.addEventListener("change", () => {
+    const pos = r.value / 1000 * localDuration;
+    seeking = false;
+    localPosition = pos; localStamp = Date.now();
+    hapCall("seek", {position_sec: pos});
+  });
+}
+for (const id of ["bar-vol-r", "full-vol-r"]) {
+  const r = $(id);
+  r.addEventListener("input", () => {
+    paintRange(r);
+    clearTimeout(window._volTimer);
+    window._volTimer = setTimeout(() => hapCall("set-volume", {volume: parseInt(r.value, 10)}), 200);
+  });
+}
+
+function togglePlay() {
+  // The HAP's `pausePlayingContent` is a true toggle (pause<->play): the
+  // toggle endpoint is reliable where branching on the state was racy.
+  localPlaying = !localPlaying; localPosition = localPlaying ? localPosition : localPosition + (Date.now() - localStamp) / 1000; localStamp = Date.now();
+  const pi = ic(localPlaying ? "pause" : "play");
+  $("btn-play").innerHTML = pi; $("mini-play").innerHTML = pi; $("full-play").innerHTML = pi;
+  hapCall("toggle-playback");
+}
+async function toggleFavorite() {
+  if (!isHdd(S.np)) return;
+  const fav = S.np.favorite_type === "favorite";
+  S.np.favorite_type = fav ? "normal" : "favorite";
+  apply(S.state);
+  if (await hapCall("set-favorite", {value: fav ? "normal" : "favorite"})) toast(t(fav ? "web.fav.removed" : "web.fav.added"));
+}
+function powerToggle() {
+  const asleep = S.power === "standby" || S.power === "off";
+  if (asleep) { hapCall("wake"); toast(t("web.power.waking")); return; }
+  if (confirm(t("web.confirm_standby"))) hapCall("standby");
+}
+
+/* play an album, a playlist, or a track's album from that track */
+async function playAlbum(albumId, trackId, name) {
+  const p = {album_id: albumId};
+  if (trackId != null) p.track_id = trackId;
+  if (await hapCall("play-album", p)) toast(t("web.toast.playing", {name: name || ""}));
+}
+async function playPlaylist(pid, trackId, name) {
+  const p = {playlist_id: pid};
+  if (trackId != null) p.track_id = trackId;
+  if (await hapCall("play-playlist", p)) toast(t("web.toast.playing", {name: name || ""}));
+}
+
+/* ===== the rail and the full player ===== */
+async function albumTracks(albumId) {
+  if (S.albumTracks[albumId]) return S.albumTracks[albumId];
+  const d = await api("/api/library/albums/" + albumId + "/tracks?limit=500");
+  S.albumTracks[albumId] = d.items;
+  return d.items;
+}
+let railFor = null;
+async function renderRail() {
+  const rail = $("rail");
+  if (getComputedStyle(rail).display === "none") return;
+  const np = S.np || {};
+  const info = S.trackInfo[npTrackId(np)];
+  const key = (np.uri || "") + "|" + (np.favorite_type || "") + "|" + np.state + "|" + LANG + "|" + (info ? 1 : 0) + "|" + np.list_index + "/" + np.list_count;
+  if (railFor === key) return;
+  railFor = key;
+  if (!np.title) {
+    rail.innerHTML = '<div class="msg" style="padding:40px 10px">' + ic("album") + "<h3>" + esc(t("web.np.nothing")) + '</h3><p class="note">' + esc(t("web.np.nothing_note")) + "</p></div>";
+    return;
+  }
+  const albumId = npAlbumId(np, info);
+  const albumHref = albumId != null ? "#/album/" + albumId : "#/home";
+  const cover = np.cover_art_url ? "/api/cover?u=" + encodeURIComponent(np.cover_art_url) : "";
+  const q = quality(np);
+  const fav = np.favorite_type === "favorite";
+  let html = '<div class="from">' + esc(t("web.np.from")) + '<a href="' + albumHref + '">' + esc(np.album || np.storage_uri || "—") + "</a></div>" +
+    '<div class="cv" onclick="openFull()" style="--g:' + grad("a" + (np.album || "")) + '">' + (cover ? '<img alt="" src="' + esc(cover) + '" onload="this.classList.add(\'ok\')" onerror="this.remove()">' : "") + "</div>" +
+    '<div class="ti"><div class="tx"><b>' + esc(np.title) + "</b><span>" +
+    (info && info.artist ? '<a href="#/artist/' + info.artist.artistid + '">' + esc(np.artist) + "</a>" : esc(np.artist || "")) +
+    '</span></div><button class="icon-btn' + (fav ? " on" : "") + '" onclick="toggleFavorite()"' + (isHdd(np) ? "" : " disabled") + ">" + ic(fav ? "heartf" : "heart") + "</button></div>" +
+    '<div class="facts">' + (q ? '<span class="q' + (q.hi ? " hi" : "") + '">' + esc(q.long) + "</span>" : "") +
+    (npPlace(np) ? "<span>" + esc(npPlace(np)) + "</span>" : "") + "</div>";
+  rail.innerHTML = html + '<div id="rail-next"></div>';
+  const tid = npTrackId(np);
+  if (albumId != null && tid != null) {
+    try {
+      const tracks = await albumTracks(albumId);
+      const i = tracks.findIndex(x => x.trackid === tid);
+      if (i < 0) return;
+      const rest = tracks.slice(i + 1, i + 9);
+      if (rest.length && railFor === key) {
+        $("rail-next").innerHTML = '<div class="upnext"><h4>' + esc(t("web.np.next_in_album")) + "</h4>" +
+          rest.map((tr, k) => '<div class="tr" onclick="playAlbum(' + albumId + "," + tr.trackid + ',\'\')"><div class="no">' + (i + k + 2) + '</div><div class="nm"><b>' + esc(tr.name) + "</b></div><div class=\"du\">" + fmt(tr.duration) + "</div></div>").join("") + "</div>";
+      }
+    } catch (e) { /* the rail stays without it */ }
+  }
+}
+/* The full player is a history entry, so Back (phone, mouse, Esc) closes it. */
+let pendingGo = null;
+function openFull() {
+  if ($("full").classList.contains("open")) return;
+  $("full").classList.add("open");
+  history.pushState({full: 1}, "", location.hash || "#/home");
+}
+function closeFull() {
+  if (!$("full").classList.contains("open")) return;
+  $("full").classList.remove("open");
+  if (history.state && history.state.full) history.back();
+}
+/* a link inside the full player: close it first, then go */
+function fullGo(href) {
+  if (history.state && history.state.full) { pendingGo = href; closeFull(); }
+  else { $("full").classList.remove("open"); location.hash = href; }
+  return false;
+}
+window.addEventListener("popstate", () => {
+  $("full").classList.remove("open");
+  if (pendingGo) { const h = pendingGo; pendingGo = null; setTimeout(() => { location.hash = h; }, 0); }
+});
+
+/* ===== sheets: sound, sleep ===== */
+let sheetOpen = null;
+function openSheet(name) {
+  closeSheet();
+  sheetOpen = name;
+  if (name === "sound") renderSound(); else renderSleep();
+  $("scrim").classList.add("open");
+  $("sheet-" + name).classList.add("open");
+}
+function closeSheet() {
+  if (!sheetOpen) return;
+  $("sheet-" + sheetOpen).classList.remove("open");
+  $("scrim").classList.remove("open");
+  sheetOpen = null;
+}
+const SOUND = [
+  ["dsee", "dsee", "web.sound.dsee", "web.sound.dsee_note", ["auto", "off"]],
+  ["dsdRemastering", "dsd_remastering", "web.sound.dsd", "web.sound.dsd_note", ["on", "off"]],
+  ["gaplessPlayback", "gapless_playback", "web.sound.gapless", "web.sound.gapless_note", ["auto", "off"]],
+  ["volumeNormalization", "volume_normalization", "web.sound.volnorm", "web.sound.volnorm_note", ["auto", "off"]],
+  ["oversampling", "oversampling", "web.sound.oversampling", "web.sound.oversampling_note", ["precision", "normal"]],
+];
+function valLabel(v) { return ({on: t("common.on"), off: t("common.off"), auto: t("common.auto"), precision: t("web.val.precision"), normal: t("web.val.normal")})[v] || v; }
+function soundRows() {
+  const snd = (S.state && S.state.sound) || {};
+  return SOUND.map(([target, key, label, note, vals]) =>
+    '<div class="set-row"><div class="tx"><b>' + esc(t(label)) + "</b><span>" + esc(t(note)) + '</span></div><div class="seg">' +
+    vals.map(v => '<button class="' + (snd[key] === v ? "on" : "") + '"' + (snd.error ? " disabled" : "") + ' onclick="setSound(\'' + target + "','" + v + '\',this)">' + esc(valLabel(v)) + "</button>").join("") +
+    "</div></div>").join("");
+}
+function renderSound() { $("sound-opts").innerHTML = soundRows(); }
+async function setSound(target, value, btn) {
+  if (btn) { btn.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn)); }
+  await hapCall("set-sound", {target: target, value: value});
+}
+function renderSleep() {
+  const tm = (S.state && S.state.sleep_timer) || {};
+  const opts = [["off", t("common.off")]].concat((tm.candidate_sec || []).map(s => [String(s), t("web.minutes", {n: Math.round(s / 60)})]));
+  const cur = tm.status === "on" ? String(tm.sleep_sec) : "off";
+  let html = opts.map(([v, label]) => '<button class="opt' + (v === cur ? " on" : "") + '" onclick="setSleep(\'' + v + '\')"><span>' + esc(label) + "</span>" + (v === cur ? ic("star") : "") + "</button>").join("");
+  if (tm.status === "on" && tm.remain_sec > 0) html = '<p class="note" style="margin:6px 0 4px">' + esc(t("web.sleep.remaining", {time: fmt(tm.remain_sec)})) + "</p>" + html;
+  $("sleep-opts").innerHTML = html;
+}
+async function setSleep(v) {
+  if (v === "off") await hapCall("set-sleep-timer", {status: "off", sleep_sec: 0});
+  else await hapCall("set-sleep-timer", {status: "on", sleep_sec: parseInt(v, 10)});
+  toast(v === "off" ? t("web.sleep.off") : t("web.sleep.set", {n: Math.round(v / 60)}));
+  closeSheet();
+}
+
+/* ===== the router =====
+   #/home  #/search[/q]  #/library[/albums|artists|playlists|favorites]
+   #/album/ID  #/artist/ID  #/playlist/ID  #/list/recent|added|most|favorites|hires
+   #/settings  #/panel  #/fix */
+let CURRENT = {name: ""};
+const scrollMemo = {};
+let navToken = 0;
+function go(h) { if (location.hash === h) route(); else location.hash = h; }
+window.addEventListener("hashchange", () => route(true));
+function route(fromNav) {
+  const h = location.hash || "#/home";
+  const parts = h.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const name = parts[0] || "home";
+  if (CURRENT.hash) scrollMemo[CURRENT.hash] = $("scroller").scrollTop;
+  CURRENT = {name: name, parts: parts, hash: h};
+  $("full").classList.remove("open");
+  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("data-nav") === name));
+  document.querySelectorAll("#side-lists a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === h));
+  const view = $("view");
+  view.style.removeProperty("--hero");
+  const token = ++navToken;
+  const views = {home: viewHome, search: viewSearch, library: viewLibrary, album: viewAlbum, artist: viewArtist,
+                 playlist: viewPlaylist, list: viewList, settings: viewSettings, panel: viewPanel, fix: viewFix};
+  stopPanel();
+  const keep = $("scroller").scrollTop;
+  (views[name] || viewHome)(view, parts.slice(1), token).then(() => {
+    if (token !== navToken) return;
+    markPlaying();
+    // a navigation lands where that page was left (or at the top); a refresh stays put
+    $("scroller").scrollTop = fromNav === true ? (scrollMemo[h] || 0) : keep;
+    const tb = $("topbar");
+    if (tb) tb.classList.toggle("solid", $("scroller").scrollTop > 140 || tb.dataset.solid === "1");
+  }).catch(e => {
+    if (token !== navToken) return;
+    view.innerHTML = topbar("") + '<div class="msg"><h3>' + esc(t("web.lib.error", {msg: ""})) + "</h3>" + esc(e.message) + "</div>";
+  });
+}
+function live(token) { return token === navToken; }
+function topbar(title, back, extra, solid) {
+  return '<div class="topbar' + (solid ? " solid" : "") + '" id="topbar"' + (solid ? ' data-solid="1"' : "") + ">" + (back ? '<button class="round" onclick="history.back()" title="' + esc(t("web.lib.back")) + '">' + ic("back") + "</button>" : "") +
+    '<span class="ttl">' + esc(title) + "</span>" + (extra || "") + "</div>";
+}
+$("scroller").addEventListener("scroll", () => {
+  const tb = $("topbar");
+  if (tb) tb.classList.toggle("solid", $("scroller").scrollTop > 140 || tb.dataset.solid === "1");
+}, {passive: true});
+
+/* mark the playing track in whatever list is on screen */
+function markPlaying(onlyState) {
+  const id = npTrackId(S.np || {});
+  const playing = (S.np || {}).state === "PLAYING";
+  document.querySelectorAll(".tr[data-t]").forEach(row => {
+    const now = id != null && +row.getAttribute("data-t") === id;
+    if (onlyState && !now && !row.classList.contains("now")) return;
+    row.classList.toggle("now", now);
+    const no = row.querySelector(".no .num");
+    if (!no) return;
+    if (now) no.innerHTML = '<span class="eq' + (playing ? "" : " paused") + '"><i></i><i></i><i></i><i></i></span>';
+    else if (no.dataset.n != null && no.querySelector(".eq")) no.textContent = no.dataset.n;
+  });
+}
+
+/* ----- building blocks ----- */
+function albumTile(a, sub) {
+  const subtitle = sub != null ? sub : artistName(a.album_artist);
+  return '<a class="tile" href="#/album/' + a.albumid + '">' + cv(a) + (a.q && a.q.hi ? qBadge(a.q) : "") +
+    '<button class="pbtn" onclick="event.preventDefault();event.stopPropagation();playAlbum(' + a.albumid + ',null,\'' + esc(a.name).replace(/'/g, "\\'") + '\')" title="' + esc(t("web.lib.play_all")) + '">' + ic("play") + "</button>" +
+    "<b>" + esc(a.name || "—") + '</b><span class="s">' + esc(subtitle) + "</span></a>";
+}
+function artistTile(r) {
+  return '<a class="tile round-cv" href="#/artist/' + r.artistid + '">' + avatar(r.name) + "<b>" + esc(r.name) + '</b><span class="s">' + esc(t("web.kind.artist")) + "</span></a>";
+}
+/* one track row. ctx: {album, playlist, editable, cover, index} */
+function trackRow(tr, i, ctx) {
+  ctx = ctx || {};
+  const n = tr.track_number || i + 1;
+  const q = quality(tr.codec);
+  const showQ = q && !ctx.compact && (!ctx.albumQ || ctx.albumQ.label !== q.label);
+  const fav = tr.favorite_type === "favorite";
+  const artist = artistName(tr.artist);
+  const showArtist = ctx.cover || !ctx.albumArtist || ctx.albumArtist !== artist;
+  const sub = [];
+  if (showArtist && artist) sub.push(tr.artist && tr.artist.artistid != null ? '<a href="#/artist/' + tr.artist.artistid + '" onclick="event.stopPropagation()">' + esc(artist) + "</a>" : esc(artist));
+  if (ctx.cover && tr.album && tr.album.name) sub.push('<a href="#/album/' + tr.album.albumid + '" onclick="event.stopPropagation()">' + esc(tr.album.name) + "</a>");
+  let edit = "";
+  if (ctx.editable) {
+    edit = '<div class="ed">' +
+      (i > 0 ? '<button class="icon-btn" title="' + esc(t("web.lib.move")) + '" onclick="event.stopPropagation();plEdit(\'move\',' + i + "," + tr.trackid + "," + (i - 1) + ')">' + ic("up") + "</button>" : "") +
+      (i < ctx.count - 1 ? '<button class="icon-btn" title="' + esc(t("web.lib.move")) + '" onclick="event.stopPropagation();plEdit(\'move\',' + i + "," + tr.trackid + "," + (i + 1) + ')">' + ic("down") + "</button>" : "") +
+      '<button class="icon-btn" title="' + esc(t("web.lib.remove")) + '" onclick="event.stopPropagation();plEdit(\'remove\',' + i + "," + tr.trackid + ')">' + ic("close") + "</button></div>";
+  }
+  return '<div class="tr' + (ctx.cover ? " withcv" : "") + (ctx.compact ? " compact" : "") + '" data-t="' + tr.trackid + '" data-i="' + i + '" onclick="rowPlay(this)">' +
+    '<div class="no"><span class="num" data-n="' + (ctx.cover ? i + 1 : n) + '">' + (ctx.cover ? i + 1 : n) + '</span><span class="pl">' + ic("play") + "</span></div>" +
+    (ctx.cover ? cv(tr.album, "", "") : "") +
+    '<div class="nm"><b>' + esc(tr.name || "—") + "</b>" + (sub.length || fav ? "<span>" + (fav ? '<span class="heart">' + ic("heartf") + "</span>" : "") + sub.join(" · ") + "</span>" : "") + "</div>" +
+    (edit || (showQ ? qBadge(q) : "<span></span>")) +
+    '<div class="du">' + fmt(tr.duration) + "</div></div>";
+}
+/* the view's current track list and how to play from a row */
+let LIST = {tracks: [], play: null};
+function rowPlay(row) {
+  const tr = LIST.tracks[+row.getAttribute("data-i")];
+  if (tr && LIST.play) LIST.play(tr);
+}
+function skeletonTiles(n) { return '<div class="shelf">' + Array.from({length: n}, () => '<div><div class="sk" style="aspect-ratio:1"></div><div class="sk" style="height:14px;margin-top:12px;width:80%"></div></div>').join("") + "</div>"; }
+function skeletonRows(n) { return Array.from({length: n}, () => '<div style="display:flex;gap:14px;padding:10px 12px"><div class="sk" style="width:44px;height:44px"></div><div style="flex:1"><div class="sk" style="height:14px;width:50%"></div><div class="sk" style="height:12px;width:30%;margin-top:8px"></div></div></div>').join(""); }
+
+/* ===== Home ===== */
+const HOME_SECTIONS = [
+  ["recent", "web.home.recent", "history"],
+  ["added", "web.home.added", "add"],
+  ["favorites", "web.home.favorites", "heartf"],
+  ["most", "web.home.most", "trend"],
+  ["hires", "web.home.hires", "sparkle"],
+];
+function greeting() {
+  const h = new Date().getHours();
+  return t(h < 5 ? "web.hello.night" : h < 12 ? "web.hello.morning" : h < 18 ? "web.hello.afternoon" : "web.hello.evening");
+}
+async function viewHome(view, args, token) {
+  const asleep = S.power === "standby" || S.power === "off";
+  const model = (S.sys && S.sys.model) || "HAP";
+  view.innerHTML = topbar(greeting()) + '<div class="wrap">' +
+    '<div class="hello"><h1 class="big">' + esc(greeting()) + '</h1><a class="round" href="#/settings" style="background:transparent">' + ic("settings") + "</a></div>" +
+    '<div class="chips" style="margin-top:14px"><a class="chip" href="#/settings"><i class="dot' + (asleep ? " off" : "") + '"></i>' + esc(model) + (S.sys && S.sys.version ? " · " + esc(S.sys.version) : "") + "</a>" +
+    (S.lib.counts ? '<a class="chip" href="#/library">' + esc(plural(S.lib.counts.albums, "web.count.album", "web.count.albums")) + "</a>" : "") + "</div>" +
+    (asleep ? '<div class="sleeping">' + ic("moon") + '<div class="tx"><b>' + esc(t("web.standby.title")) + '</b><span class="note">' + esc(t("web.standby.note")) + '</span></div><button class="btn orange" onclick="hapCall(\'wake\');toast(t(\'web.power.waking\'))">' + esc(t("web.power.wake")) + "</button></div>" : "") +
+    '<div class="quick" id="quick">' + Array.from({length: 6}, () => '<div class="sk" style="height:64px"></div>').join("") + "</div>" +
+    HOME_SECTIONS.map(([key, label]) => '<div id="sec-' + key + '"><div class="sec-head"><h2 class="sec">' + esc(t(label)) + '</h2><a href="#/list/' + key + '">' + esc(t("web.home.see_all")) + "</a></div>" + skeletonTiles(6) + "</div>").join("") +
+    '<div id="sec-playlists"></div></div>';
+  const tasks = HOME_SECTIONS.map(async ([key]) => {
+    let items = S.home[key];
+    if (!items) {
+      try { items = (await api("/api/library/home/" + key + "?limit=60")).items; S.home[key] = items; }
+      catch (e) { items = []; }
+    }
+    if (!live(token)) return;
+    const box = $("sec-" + key);
+    const albums = albumsOf(items).slice(0, 18);
+    if (!albums.length) { box.remove(); return; }
+    box.querySelector(".shelf").outerHTML = '<div class="shelf">' + albums.map(a => albumTile(a)).join("") + "</div>";
+    if (key === "recent") fillQuick(albums);
+  });
+  await Promise.all(tasks);
+  if (!live(token)) return;
+  if (!$("quick").dataset.done) {
+    const any = HOME_SECTIONS.map(([k]) => albumsOf(S.home[k] || [])).find(a => a.length);
+    if (any) fillQuick(any); else $("quick").remove();
+  }
+  const pls = await loadPlaylists();
+  if (!live(token) || !pls.length) return;
+  $("sec-playlists").innerHTML = '<div class="sec-head"><h2 class="sec">' + esc(t("web.home.playlists")) + '</h2><a href="#/library/playlists">' + esc(t("web.home.see_all")) + "</a></div>" +
+    '<div class="shelf">' + pls.map(p => '<a class="tile" href="#/playlist/' + p.playlistid + '">' + playlistCover(p) + "<b>" + esc(p.name) + '</b><span class="s">' + esc(plural(p.number_of_tracks || 0, "web.count.track", "web.count.tracks")) + "</span></a>").join("") + "</div>";
+}
+function fillQuick(albums) {
+  const q = $("quick");
+  if (!q || q.dataset.done) return;
+  q.dataset.done = "1";
+  q.innerHTML = albums.slice(0, 6).map(a => '<a class="qt" href="#/album/' + a.albumid + '">' + cv(a) + "<b>" + esc(a.name) + '</b><button class="pbtn" onclick="event.preventDefault();event.stopPropagation();playAlbum(' + a.albumid + ',null,\'' + esc(a.name).replace(/'/g, "\\'") + '\')">' + ic("play") + "</button></a>").join("");
+}
+function playlistCover(p) {
+  const hue = hash32("p" + p.playlistid) % 360;
+  return '<div class="cv" style="--g:linear-gradient(135deg,hsl(' + hue + ' 60% 50%),hsl(' + ((hue + 60) % 360) + ' 60% 22%))"><span class="ini">' + ic("queue") + "</span></div>";
+}
+async function loadPlaylists() {
+  if (S.playlists) return S.playlists;
+  try {
+    const d = await api("/api/library/playlists");
+    S.playlists = (d.items || []).filter(p => p.playlistid > 0);
+  } catch (e) { S.playlists = []; }
+  renderSide();
+  return S.playlists;
+}
+
+/* ===== the sidebar's lists ===== */
+function renderSide() {
+  const auto = [["recent", "web.home.recent", "history", "#5b4bd6"], ["added", "web.home.added", "add", "#1f8a70"],
+                ["favorites", "web.home.favorites", "heartf", "#c2185b"], ["most", "web.home.most", "trend", "#d9822b"],
+                ["hires", "web.home.hires", "sparkle", "#b8860b"]];
+  let html = auto.map(([k, label, icon, color]) => '<a href="#/list/' + k + '"><span class="ico" style="background:linear-gradient(135deg,' + color + ',#111)">' + ic(icon) + '</span><span class="n">' + esc(t(label)) + "</span></a>").join("");
+  (S.playlists || []).forEach(p => {
+    html += '<a href="#/playlist/' + p.playlistid + '">' + playlistCover(p).replace('class="cv"', 'class="cv ico"') + '<span class="n">' + esc(p.name) + "</span></a>";
+  });
+  $("side-lists").innerHTML = html;
+  document.querySelectorAll("#side-lists a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === location.hash));
+}
+
+/* ===== Search ===== */
+let searchTimer = null, searchTerm = "";
+async function viewSearch(view, args, token) {
+  searchTerm = args[0] || searchTerm || "";
+  view.innerHTML = '<div class="topbar solid" id="topbar" data-solid="1"><div class="searchbox">' + ic("search") +
+    '<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="' + esc(t("web.search.ph")) + '" value="' + esc(searchTerm) + '">' +
+    '<button class="clear" id="q-clear" style="' + (searchTerm ? "" : "display:none") + '">' + ic("close") + "</button></div></div>" +
+    '<div class="wrap" id="sres"></div>';
+  const q = $("q");
+  q.addEventListener("input", () => {
+    searchTerm = q.value;
+    $("q-clear").style.display = q.value ? "" : "none";
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(token), 160);
+  });
+  $("q-clear").onclick = () => { q.value = ""; searchTerm = ""; $("q-clear").style.display = "none"; runSearch(token); q.focus(); };
+  if (window.matchMedia("(min-width: 900px)").matches) q.focus();
+  await runSearch(token);
+}
+function browseTiles() {
+  const tiles = [["#/list/recent", "web.home.recent", "history", "#5b4bd6"], ["#/list/added", "web.home.added", "add", "#1f8a70"],
+    ["#/list/favorites", "web.home.favorites", "heartf", "#c2185b"], ["#/list/most", "web.home.most", "trend", "#d9822b"],
+    ["#/list/hires", "web.home.hires", "sparkle", "#8d6e00"], ["#/library/albums", "web.lib.albums", "album", "#0b7285"],
+    ["#/library/artists", "web.lib.artists", "person", "#a61e4d"], ["#/library/playlists", "web.lib.playlists", "queue", "#5f3dc4"]];
+  return '<div class="sec-head"><h2 class="sec">' + esc(t("web.search.browse")) + '</h2></div><div class="browse">' +
+    tiles.map(([href, label, icon, color]) => '<a class="bt" href="' + href + '" style="background:' + color + '">' + esc(t(label)) + ic(icon) + "</a>").join("") + "</div>";
+}
+async function runSearch(token) {
+  const box = $("sres");
+  if (!box) return;
+  const term = searchTerm.trim();
+  if (!term) { box.innerHTML = browseTiles(); return; }
+  const me = term;
+  let d;
+  try { d = await api("/api/library/search?q=" + encodeURIComponent(term)); }
+  catch (e) { box.innerHTML = '<div class="msg">' + esc(t("web.lib.error", {msg: e.message})) + "</div>"; return; }
+  if (!live(token) || searchTerm.trim() !== me) return;
+  if (!d.ready) {
+    box.innerHTML = '<div class="msg"><h3>' + esc(t("web.search.not_ready")) + "</h3>" +
+      (d.harvesting ? esc(t("web.lib.indexing")) + "<br><br>" + esc(d.progress || "") :
+       esc(t("web.lib.no_index")) + '<br><button class="btn ghost" onclick="startHarvest()">' + esc(t("web.lib.build_index")) + "</button>") + "</div>";
+    if (d.harvesting) setTimeout(() => { if (live(token)) runSearch(token); }, 3000);
+    return;
+  }
+  const r = d.results || {artists: [], albums: [], tracks: []};
+  if (!r.artists.length && !r.albums.length && !r.tracks.length) {
+    box.innerHTML = '<div class="msg"><h3>' + esc(t("web.search.none", {q: term})) + "</h3>" + esc(t("web.search.none_note")) + "</div>";
+    return;
+  }
+  // rank: exact name, then name starting with the term, then a word starting with it
+  const low = term.toLowerCase();
+  const esc_re = low.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const word = new RegExp("(^|[\\s(\\-'\"])" + esc_re);
+  const score = (name) => { const n = (name || "").toLowerCase(); return n === low ? 3 : n.startsWith(low) ? 2 : word.test(n) ? 1 : 0; };
+  r.artists.sort((x, y) => score(y.name) - score(x.name) || (y.number_of_tracks || 0) - (x.number_of_tracks || 0));
+  r.albums.sort((x, y) => score(y.name) - score(x.name));
+  const ta = r.artists[0], tb = r.albums[0];
+  const top = ta && (!tb || score(ta.name) >= score(tb.name)) ? {kind: "artist", item: ta} : (tb ? {kind: "album", item: tb} : null);
+  let html = '<div class="top-res" style="margin-top:18px">';
+  if (top) {
+    const it = top.item;
+    html += '<div><h2 class="sec" style="margin-bottom:14px">' + esc(t("web.search.top")) + "</h2>" +
+      (top.kind === "artist"
+        ? '<a class="topcard artist" href="#/artist/' + it.artistid + '">' + avatar(it.name) + "<b>" + esc(it.name) + '</b><span class="chip">' + esc(t("web.kind.artist")) + "</span></a>"
+        : '<a class="topcard" href="#/album/' + it.albumid + '">' + cv(it) + "<b>" + esc(it.name) + '</b><span class="muted">' + esc(t("web.kind.album")) + " · " + esc(artistName(it.album_artist)) + "</span>" +
+          '<button class="pbtn" onclick="event.preventDefault();playAlbum(' + it.albumid + ',null,\'' + esc(it.name).replace(/'/g, "\\'") + '\')">' + ic("play") + "</button></a>") + "</div>";
+  }
+  if (r.tracks.length) {
+    html += '<div><h2 class="sec" style="margin-bottom:8px">' + esc(t("web.search.songs")) + '</h2><div class="tracks" style="padding:0">' +
+      r.tracks.slice(0, 5).map((tr, i) => trackRow(tr, i, {cover: true, compact: true})).join("") + "</div></div>";
+  }
+  html += "</div>";
+  if (r.artists.length) html += '<div class="sec-head"><h2 class="sec">' + esc(t("web.lib.artists")) + '</h2></div><div class="shelf">' + r.artists.slice(0, 20).map(artistTile).join("") + "</div>";
+  if (r.albums.length) html += '<div class="sec-head"><h2 class="sec">' + esc(t("web.lib.albums")) + '</h2></div><div class="shelf">' + r.albums.slice(0, 24).map(a => albumTile(a)).join("") + "</div>";
+  if (r.tracks.length > 5) html += '<div class="sec-head"><h2 class="sec">' + esc(t("web.search.all_songs")) + '</h2></div><div class="tracks" style="padding:0">' + r.tracks.map((tr, i) => trackRow(tr, i, {cover: true})).join("") + "</div>";
+  box.innerHTML = html;
+  LIST = {tracks: r.tracks, play: tr => playAlbum(tr.album.albumid, tr.trackid, tr.name)};
+  markPlaying();
+}
+async function startHarvest() {
+  try { await fetch("/api/library/harvest", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); } catch (e) { /* reported by the poll */ }
+  setTimeout(() => runSearch(navToken), 1200);
+}
+
+/* ===== Library ===== */
+const LIB_TABS = [["albums", "web.lib.albums"], ["artists", "web.lib.artists"], ["playlists", "web.lib.playlists"], ["favorites", "web.lib.favorites"]];
+async function viewLibrary(view, args, token) {
+  let tab = LIB_TABS.some(([k]) => k === args[0]) ? args[0] : (localStorage.getItem("hap-revival.libtab") || "albums");
+  if (tab === "favorites") tab = "albums";
+  localStorage.setItem("hap-revival.libtab", tab);
+  const counts = S.lib.counts;
+  view.innerHTML = '<div class="topbar solid" id="topbar" data-solid="1"><span class="ttl" style="opacity:1;font-size:22px;font-weight:850">' + esc(t("web.nav.library")) + "</span></div>" +
+    '<div class="wrap"><div class="chips" style="margin:2px 0 22px">' +
+    LIB_TABS.map(([k, label]) => '<a class="chip' + (k === tab ? " on" : "") + '" href="' + (k === "favorites" ? "#/list/favorites" : "#/library/" + k) + '">' + esc(t(label)) + "</a>").join("") + "</div>" +
+    (counts && tab !== "playlists" && tab !== "favorites" ? '<p class="note" style="margin:-8px 0 18px">' + esc(plural(counts[tab] || 0, "web.count." + tab.replace(/s$/, ""), "web.count." + tab)) + "</p>" : "") +
+    (S.lib.source !== "database" && (tab === "albums" || tab === "artists") ? '<p class="note" style="margin:-8px 0 18px">' + esc(t("web.lib.slow_note")) + "</p>" : "") +
+    '<div id="lib"></div><div class="sentinel" id="sentinel"></div></div>';
+  if (tab === "playlists") {
+    const pls = await loadPlaylists();
+    if (!live(token)) return;
+    $("lib").innerHTML = pls.length ? '<div class="rows">' + pls.map(p => '<a class="row" href="#/playlist/' + p.playlistid + '">' + playlistCover(p) + '<div class="tx"><b>' + esc(p.name) + "</b><span>" + esc(plural(p.number_of_tracks || 0, "web.count.track", "web.count.tracks")) + "</span></div></a>").join("") + "</div>"
+      : '<div class="msg">' + esc(t("web.lib.empty")) + "</div>";
+    return;
+  }
+  const lib = $("lib");
+  lib.innerHTML = tab === "albums" ? '<div class="grid" id="lib-grid"></div>' : '<div class="rows" id="lib-grid"></div>';
+  const grid = $("lib-grid");
+  let offset = 0, more = true, busy = false;
+  const page = S.lib.source === "database" ? 120 : 200;
+  async function load() {
+    if (busy || !more || !live(token)) return;
+    busy = true;
+    if (!offset) grid.innerHTML = tab === "albums" ? Array.from({length: 12}, () => '<div><div class="sk" style="aspect-ratio:1"></div><div class="sk" style="height:14px;margin-top:12px;width:70%"></div></div>').join("") : skeletonRows(10);
+    try {
+      const d = await api("/api/library/" + tab + "?offset=" + offset + "&limit=" + page);
+      if (!live(token)) return;
+      if (!offset) grid.innerHTML = "";
+      grid.insertAdjacentHTML("beforeend", d.items.map(x => tab === "albums" ? albumTile(x) :
+        '<a class="row artist" href="#/artist/' + x.artistid + '">' + avatar(x.name) + '<div class="tx"><b>' + esc(x.name) + "</b><span>" + esc(plural(x.number_of_tracks || 0, "web.count.track", "web.count.tracks")) + "</span></div></a>").join(""));
+      offset += d.items.length;
+      more = d.has_more && d.items.length > 0;
+      if (!offset) lib.innerHTML = '<div class="msg">' + esc(t("web.lib.empty")) + "</div>";
+    } catch (e) {
+      grid.insertAdjacentHTML("beforeend", '<div class="msg">' + esc(t("web.lib.error", {msg: e.message})) + "</div>");
+      more = false;
+    } finally { busy = false; }
+  }
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) load(); }, {root: $("scroller"), rootMargin: "900px"});
+  io.observe($("sentinel"));
+  await load();
+}
+
+/* ===== Album ===== */
+async function viewAlbum(view, args, token) {
+  const id = +args[0];
+  view.innerHTML = topbar("", true) + '<div class="hero"><div class="sk" style="width:232px;height:232px"></div><div class="meta" style="flex:1"><div class="sk" style="height:46px;width:60%"></div></div></div><div class="tracks">' + skeletonRows(8) + "</div>";
+  const [tracks, info] = await Promise.all([albumTracks(id), S.lib.source === "database" ? api("/api/library/albums/" + id).catch(() => null) : null]);
+  if (!live(token)) return;
+  const first = tracks[0] || {};
+  const a = info || Object.assign({albumid: id}, first.album || {});
+  const name = a.name || (first.album && first.album.name) || "—";
+  const artist = artistName(a.album_artist) || artistName(first.artist);
+  const artistId = first.artist && first.artist.artistid;
+  const total = tracks.reduce((s, x) => s + (x.duration || 0), 0);
+  const year = a.release_date && a.release_date !== "0" ? a.release_date : "";
+  const qs = tracks.map(x => quality(x.codec)).filter(Boolean);
+  const albumQ = qs.length && qs.every(q => q.label === qs[0].label) ? qs[0] : null;
+  const discs = new Set(tracks.map(x => x.disk_number || 1));
+  const meta = [t("web.kind.album"), year, plural(tracks.length, "web.count.track", "web.count.tracks"), fmtLong(total)].filter(Boolean);
+  let html = topbar(name, true) +
+    '<div class="hero">' + cv(a, "", ' id="hero-cv"') + '<div class="meta"><div class="kind">' + esc(t("web.kind.album")) + "</div><h1>" + esc(name) + '</h1><div class="by">' +
+    (artist ? avatar(artist, "av") + (artistId != null ? '<a href="#/artist/' + artistId + '">' + esc(artist) + "</a>" : "<b>" + esc(artist) + "</b>") : "") +
+    "<span>" + esc(meta.slice(1).join(" · ")) + "</span></div></div></div>" +
+    '<div class="actions"><button class="pbtn xl" onclick="playAlbum(' + id + ',null,\'' + esc(name).replace(/'/g, "\\'") + '\')" title="' + esc(t("web.lib.play_all")) + '">' + ic("play") + "</button>" +
+    (albumQ ? qBadge(albumQ, true) : "") + '<span class="grow"></span></div>' +
+    '<div class="tracks"><div class="thead"><span style="text-align:center">#</span><span>' + esc(t("web.col.title")) + "</span><span></span><span>" + ic("history").replace("<svg", '<svg style="width:16px;height:16px;margin-left:auto"') + "</span></div>";
+  let disc = null;
+  tracks.forEach((tr, i) => {
+    if (discs.size > 1 && (tr.disk_number || 1) !== disc) { disc = tr.disk_number || 1; html += '<div class="disc">' + ic("album").replace("<svg", '<svg style="width:18px;height:18px"') + esc(t("web.album.disc", {n: disc})) + "</div>"; }
+    html += trackRow(tr, i, {albumArtist: artist, albumQ: albumQ});
+  });
+  html += "</div>";
+  if (artistId != null && S.lib.source === "database") html += '<div class="wrap" id="more-by"></div>';
+  view.innerHTML = html;
+  heroFrom($("hero-cv"));
+  LIST = {tracks: tracks, play: tr => playAlbum(id, tr.trackid, tr.name)};
+  if (artistId != null && S.lib.source === "database") {
+    try {
+      const d = await api("/api/library/artists/" + artistId + "/albums?limit=40");
+      const others = d.items.filter(x => x.albumid !== id);
+      if (live(token) && others.length) $("more-by").innerHTML = '<div class="sec-head"><h2 class="sec">' + esc(t("web.album.more_by", {name: artist})) + '</h2><a href="#/artist/' + artistId + '">' + esc(t("web.home.see_all")) + '</a></div><div class="shelf">' + others.slice(0, 16).map(x => albumTile(x, x.release_date && x.release_date !== "0" ? x.release_date : "")).join("") + "</div>";
+    } catch (e) { /* optional */ }
+  }
+}
+
+/* ===== Artist ===== */
+async function viewArtist(view, args, token) {
+  const id = +args[0];
+  view.innerHTML = topbar("", true) + '<div class="hero artist"><div class="sk" style="width:232px;height:232px;border-radius:50%"></div></div>';
+  const [albums, info, tracks] = await Promise.all([
+    api("/api/library/artists/" + id + "/albums?limit=200").then(d => d.items),
+    S.lib.source === "database" ? api("/api/library/artists/" + id).catch(() => null) : null,
+    S.lib.source === "database" ? api("/api/library/artists/" + id + "/tracks").then(d => d.items).catch(() => []) : [],
+  ]);
+  if (!live(token)) return;
+  const name = (info && info.name) || (tracks[0] && artistName(tracks[0].artist)) || (albums[0] && artistName(albums[0].album_artist)) || "—";
+  const nTracks = (info && info.number_of_tracks) || tracks.length;
+  const sorted = albums.slice().sort((x, y) => (+y.release_date || 0) - (+x.release_date || 0));
+  const lead = sorted[0];
+  let html = topbar(name, true) +
+    '<div class="hero artist">' + (lead ? cv(lead, "", ' id="hero-cv"') : avatar(name)) + '<div class="meta"><div class="kind">' + esc(t("web.kind.artist")) + "</div><h1>" + esc(name) + '</h1><div class="by"><span>' +
+    esc([nTracks ? plural(nTracks, "web.count.track", "web.count.tracks") : "", plural(albums.length, "web.count.album", "web.count.albums")].filter(Boolean).join(" · ")) + "</span></div></div></div>" +
+    '<div class="actions">' + (lead ? '<button class="pbtn xl" onclick="playAlbum(' + lead.albumid + ',null,\'' + esc(lead.name).replace(/'/g, "\\'") + '\')">' + ic("play") + "</button>" : "") + "</div>";
+  if (tracks.length) {
+    const top = tracks.slice().sort((x, y) => (y.number_of_plays || 0) - (x.number_of_plays || 0)).slice(0, 10);
+    html += '<div class="wrap"><div class="sec-head" style="margin-top:14px"><h2 class="sec">' + esc(t("web.artist.popular")) + '</h2></div></div><div class="tracks">' + top.map((tr, i) => trackRow(tr, i, {cover: true})).join("") + "</div>";
+    LIST = {tracks: top, play: tr => playAlbum(tr.album.albumid, tr.trackid, tr.name)};
+  }
+  html += '<div class="wrap"><div class="sec-head"><h2 class="sec">' + esc(t("web.artist.albums")) + '</h2></div><div class="grid">' +
+    sorted.map(a => albumTile(a, a.release_date && a.release_date !== "0" ? a.release_date : "")).join("") + "</div></div>";
+  view.innerHTML = html;
+  heroFrom($("hero-cv"));
+}
+
+/* ===== Playlist ===== */
+let PL = null;
+async function viewPlaylist(view, args, token) {
+  const id = +args[0];
+  const editing = args[1] === "edit";
+  const pls = await loadPlaylists();
+  const p = pls.find(x => x.playlistid === id) || {playlistid: id, name: ""};
+  view.innerHTML = topbar(p.name, true) + '<div class="hero"><div class="sk" style="width:232px;height:232px"></div></div><div class="tracks">' + skeletonRows(6) + "</div>";
+  const d = await api("/api/library/playlists/" + id + "/tracks?limit=1000");
+  if (!live(token)) return;
+  const tracks = d.items;
+  PL = {id: id, tracks: tracks};
+  const total = tracks.reduce((s, x) => s + (x.duration || 0), 0);
+  const albums = albumsOf(tracks).slice(0, 4);
+  const mosaic = albums.length >= 4
+    ? '<div class="cv" style="display:grid;grid-template-columns:1fr 1fr">' + albums.map(a => cv(a, "", "", "position:relative;width:100%;height:100%;box-shadow:none;border-radius:0")).join("") + "</div>"
+    : (albums[0] ? cv(albums[0]) : playlistCover(p));
+  const editable = id > 0;
+  view.innerHTML = topbar(p.name, true) +
+    '<div class="hero">' + mosaic.replace('class="cv"', 'class="cv" id="hero-cv"') + '<div class="meta"><div class="kind">' + esc(t("web.kind.playlist")) + "</div><h1>" + esc(p.name || "—") + '</h1><div class="by"><span>' +
+    esc([plural(tracks.length, "web.count.track", "web.count.tracks"), fmtLong(total)].join(" · ")) + "</span></div></div></div>" +
+    '<div class="actions">' + (tracks.length ? '<button class="pbtn xl" onclick="playPlaylist(' + id + ',null,\'' + esc(p.name).replace(/'/g, "\\'") + '\')">' + ic("play") + "</button>" : "") +
+    '<span class="grow"></span>' + (editable && tracks.length ? '<a class="btn ghost" href="#/playlist/' + id + (editing ? "" : "/edit") + '">' + ic(editing ? "close" : "edit") + esc(t(editing ? "web.pl.done" : "web.pl.edit")) + "</a>" : "") + "</div>" +
+    '<div class="tracks">' + (tracks.length ? tracks.map((tr, i) => trackRow(tr, i, {cover: true, editable: editing, count: tracks.length})).join("") : '<div class="msg">' + esc(t("web.lib.empty")) + "</div>") + "</div>";
+  heroFrom($("hero-cv"));
+  LIST = {tracks: tracks, play: tr => playPlaylist(id, tr.trackid, tr.name)};
+}
+/* Remove or move one track of a user playlist. The track id goes along: the
+   server refuses if the playlist changed meanwhile. */
+async function plEdit(action, index, trackId, to) {
+  const p = {playlist_id: PL.id, position: index, track_id: trackId};
+  if (to !== undefined) p.to = to;
+  if (await hapCall("playlist/" + action, p)) {
+    S.playlists = null;
+    toast(t(action === "remove" ? "web.pl.removed" : "web.pl.moved"));
+    route();
+  }
+}
+
+/* ===== Lists: recent, added, most played, favourites, hi-res ===== */
+const LISTS = {recent: ["web.home.recent", "history", "#5b4bd6"], added: ["web.home.added", "add", "#1f8a70"], favorites: ["web.home.favorites", "heartf", "#c2185b"],
+               most: ["web.home.most", "trend", "#d9822b"], hires: ["web.home.hires", "sparkle", "#b8860b"]};
+async function viewList(view, args, token) {
+  const key = LISTS[args[0]] ? args[0] : "recent";
+  const [label, icon, color] = LISTS[key];
+  view.style.setProperty("--hero", color);
+  view.innerHTML = topbar(t(label), true) + '<div class="hero"><div class="cv" style="--g:linear-gradient(135deg,' + color + ',#111);display:grid;place-items:center">' + ic(icon).replace("<svg", '<svg style="width:96px;height:96px"') +
+    '</div><div class="meta"><div class="kind">' + esc(t("web.kind.playlist")) + "</div><h1>" + esc(t(label)) + '</h1><div class="by"><span id="list-meta"></span></div></div></div>' +
+    '<div class="actions" id="list-actions"></div><div class="tracks" id="list-tracks">' + skeletonRows(10) + "</div>";
+  let items;
+  if (key === "favorites") items = (await api("/api/library/favorites?limit=1000")).items;
+  else items = (await api("/api/library/home/" + key + "?limit=120")).items;
+  if (!live(token)) return;
+  $("list-meta").textContent = plural(items.length, "web.count.track", "web.count.tracks") + " · " + fmtLong(items.reduce((s, x) => s + (x.duration || 0), 0));
+  $("list-actions").innerHTML = items.length ? '<button class="pbtn xl" id="list-play">' + ic("play") + "</button>" : "";
+  if (items.length) $("list-play").onclick = () => playAlbum(items[0].album.albumid, items[0].trackid, items[0].name);
+  $("list-tracks").innerHTML = items.length ? items.map((tr, i) => trackRow(tr, i, {cover: true})).join("") :
+    '<div class="msg">' + esc(t(key === "hires" && S.lib.source !== "database" ? "web.list.needs_copy" : "web.lib.empty")) + "</div>";
+  LIST = {tracks: items, play: tr => playAlbum(tr.album.albumid, tr.trackid, tr.name)};
+}
+
+/* ===== Settings ===== */
+async function viewSettings(view, args, token) {
+  const sys = S.sys || {};
+  const asleep = S.power === "standby" || S.power === "off";
+  const theme = localStorage.getItem(THEME_KEY) || "ambient";
+  const lib = S.lib;
+  const vol = (S.state && S.state.volume) || {};
+  const tm = (S.state && S.state.sleep_timer) || {};
+  const sleepOpts = [["off", t("common.off")]].concat((tm.candidate_sec || []).map(s => [String(s), t("web.minutes", {n: Math.round(s / 60)})]));
+  const sleepCur = tm.status === "on" ? String(tm.sleep_sec) : "off";
+  const swatch = (k, label, bg) => '<button class="sw' + (theme === k ? " on" : "") + '" onclick="setTheme(\'' + k + '\');route()"><i style="background:' + bg + '"></i>' + esc(label) + "</button>";
+  let libLine;
+  if (lib.source === "database") {
+    const c = lib.counts || {};
+    libLine = t("web.libsrc.copy", {tracks: (c.tracks || 0).toLocaleString(LANG), albums: (c.albums || 0).toLocaleString(LANG)}) +
+      (lib.synced_at ? " " + t("web.libsrc.synced", {when: new Date(lib.synced_at * 1000).toLocaleTimeString(LANG, {hour: "2-digit", minute: "2-digit"})}) : "");
+  } else if (lib.syncing) libLine = t("web.libsrc.syncing");
+  else libLine = t("web.libsrc.rest") + (lib.message ? " (" + lib.message + ")" : "");
+  view.innerHTML = '<div class="topbar solid" id="topbar" data-solid="1"><span class="ttl" style="opacity:1;font-size:22px;font-weight:850">' + esc(t("web.nav.settings")) + "</span></div>" +
+    '<div class="wrap" style="max-width:820px">' +
+    '<div class="set-card"><h3>' + esc(t("web.set.player")) + "</h3>" +
+      '<div class="set-row"><div class="tx"><b>' + esc(sys.model || "HAP") + "</b><span>" + esc([sys.version ? t("web.firmware") + " " + sys.version : "", powerLabel(S.power)].filter(Boolean).join(" · ")) + "</span></div>" +
+      '<button class="btn ' + (asleep ? "orange" : "ghost") + '" onclick="powerToggle()">' + ic("power") + esc(asleep ? t("web.power.wake") : t("web.ctrl.standby")) + "</button></div>" +
+      '<a class="set-row" href="#/panel"><div class="tx"><b>' + esc(t("web.panel.title")) + "</b><span>" + esc(t("web.panel.note")) + "</span></div>" + ic("panel") + "</a>" +
+    "</div>" +
+    '<div class="set-card"><h3>' + esc(t("web.sound.title")) + "</h3>" + soundRows() + "</div>" +
+    '<div class="set-card"><h3>' + esc(t("web.playback.title")) + "</h3>" +
+      '<div class="set-row"><div class="tx"><b>' + esc(t("web.playback.sleep")) + "</b><span>" + esc(t("web.playback.sleep_note")) + '</span></div><select class="sel" onchange="setSleep(this.value)">' +
+      sleepOpts.map(([v, l]) => '<option value="' + v + '"' + (v === sleepCur ? " selected" : "") + ">" + esc(l) + "</option>").join("") + "</select></div>" +
+      '<div class="set-row"><div class="tx"><b>' + esc(t("web.playback.volume")) + "</b><span>" + esc(vol.maxVolume > 0 ? t("web.vol.amp", {step: vol.step || 1}) : t("web.vol.no_amp")) + "</span></div>" +
+      (vol.maxVolume > 0 ? '<input type="range" class="always" style="max-width:200px" min="' + (vol.minVolume || 0) + '" max="' + vol.maxVolume + '" value="' + Math.max(0, vol.volume) + '" oninput="paintRange(this);clearTimeout(window._volTimer);window._volTimer=setTimeout(()=>hapCall(\'set-volume\',{volume:parseInt(this.value,10)}),200)">' : "") + "</div>" +
+    "</div>" +
+    '<div class="set-card"><h3>' + esc(t("web.lib.title")) + "</h3>" +
+      '<div class="set-row"><div class="tx"><b>' + esc(t("web.libsrc.title")) + "</b><span>" + esc(libLine) + "</span></div>" +
+      '<button class="btn ghost" id="sync-btn" onclick="syncLibrary()"' + (lib.syncing ? " disabled" : "") + ">" + (lib.syncing ? '<span class="spin"></span>' : ic("sync")) + esc(t("web.libsrc.sync")) + "</button></div>" +
+      '<a class="set-row" href="#/fix"><div class="tx"><b>' + esc(t("web.fix.tab")) + "</b><span>" + esc(t("web.fix.note")) + "</span></div>" + ic("wrench") + "</a>" +
+    "</div>" +
+    '<div class="set-card"><h3>' + esc(t("web.bg.title")) + '</h3><div class="set-row"><div class="swatches">' +
+      swatch("ambient", t("web.bg.ambient"), "linear-gradient(135deg,var(--accent),#111)") + swatch("cover-solid", t("web.bg.cover_solid"), "var(--accent)") +
+      swatch("dark", t("web.bg.dark"), "#0b0b0f") + swatch("custom", t("web.bg.custom"), "var(--custom-bg)") +
+      '</div><span class="grow" style="flex:1"></span><input type="color" value="' + esc(localStorage.getItem(CUSTOM_COLOR_KEY) || "#1a1f2c") + '" oninput="setCustomColor(this.value)" title="' + esc(t("web.bg.custom")) + '"></div>' +
+      '<div class="set-row"><div class="tx"><b>' + esc(t("web.lang.title")) + '</b></div><select class="sel" onchange="setLang(this.value)">' +
+      LANGS.map(l => '<option value="' + esc(l.code) + '"' + (l.code === LANG ? " selected" : "") + ">" + esc(l.name) + "</option>").join("") + "</select></div>" +
+    "</div>" +
+    '<div class="set-card"><h3>' + esc(t("web.about.title")) + "</h3>" +
+      '<div class="set-row"><div class="tx"><b id="about-version">' + esc(t("web.about.version", {version: APP_VERSION})) + '</b><span id="update-note"></span></div><button class="btn ghost" onclick="checkUpdate(true)">' + esc(t("web.update.check")) + "</button></div>" +
+      '<div class="set-row"><div class="tx"><b>' + esc(t("web.keys.title")) + "</b><span>" + esc(t("web.keys.list")) + "</span></div></div>" +
+      '<a class="set-row" href="https://github.com/Guillain-RDCDE/HAP-Revival" target="_blank" rel="noopener"><div class="tx"><b>github.com/Guillain-RDCDE/HAP-Revival</b><span>' + esc(t("web.footer.live")) + " · " + esc(t("web.footer.stdlib")) + " · MIT</span></div></a>" +
+    "</div></div>";
+  if (updateInfo) renderUpdate(false);
+}
+async function syncLibrary() {
+  try {
+    await fetch("/api/library/sync", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    S.lib.syncing = true;
+    toast(t("web.libsrc.syncing"));
+    if (CURRENT.name === "settings") route();
+    pollLibrary();
+  } catch (e) { toast(t("web.err.action", {msg: e.message}), true); }
+}
+
+/* ===== the library source: the copy (instant) or the REST API ===== */
+let libPoll = null;
+async function pollLibrary() {
+  clearTimeout(libPoll);
+  try {
+    const d = await api("/api/library/status");
+    const was = S.lib;
+    S.lib = d;
+    const changed = was.source !== d.source || (was.revision !== d.revision && d.source === "database");
+    if (changed) {
+      S.home = {}; S.playlists = null; S.albumTracks = {};
+      renderSide();
+      loadPlaylists();
+      if (S.state) learnTrack(S.np);
+      if (["home", "library", "search", "list"].includes(CURRENT.name)) route();
+    }
+    if (CURRENT.name === "settings" && (was.syncing !== d.syncing || changed)) route();
+    if (d.syncing) libPoll = setTimeout(pollLibrary, 1500);
+  } catch (e) { libPoll = setTimeout(pollLibrary, 10000); }
+}
+
+/* ===== Front panel =====
+   The player renders its own display; we fetch it as a PNG and press its keys.
+   Each grab costs the device about a second and it serves one request at a
+   time, so the panel refreshes after a key press and on a slow idle timer. */
+let panelOpen = false, panelBusy = false, panelTimer = null;
+async function viewPanel(view) {
+  const keys = [["home", t("web.panel.home")], ["up", "▲"], ["option", t("web.panel.option")], ["left", "◀"], ["enter", t("web.panel.enter")],
+                ["right", "▶"], ["back", t("web.panel.back")], ["down", "▼"], ["play", "⏯"]];
+  view.innerHTML = topbar(t("web.panel.title"), true) + '<div class="wrap" style="max-width:640px"><h1 class="big" style="margin:4px 0 8px">' + esc(t("web.panel.title")) + '</h1><p class="note" style="margin-bottom:20px">' + esc(t("web.panel.note")) + "</p>" +
+    '<img class="panel-screen" id="panel-img" alt=""><div class="panel-pad">' +
+    keys.map(([k, l]) => '<button class="pk' + (k === "enter" ? " primary" : "") + '" onclick="panelKey(\'' + k + '\')">' + esc(l) + "</button>").join("") + "</div></div>";
+  panelOpen = true;
+  panelRefresh();
+}
+function stopPanel() { panelOpen = false; clearTimeout(panelTimer); }
+async function panelRefresh() {
+  if (!panelOpen || panelBusy) return;
+  panelBusy = true;
+  try {
+    const r = await fetch("/api/panel/screen?t=" + Date.now());
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const blob = await r.blob();
+    const img = $("panel-img");
+    if (img) { const old = img.src; img.src = URL.createObjectURL(blob); if (old.startsWith("blob:")) URL.revokeObjectURL(old); }
+  } catch (e) { toast(t("web.err.unreachable", {msg: e.message}), true); }
+  finally { panelBusy = false; clearTimeout(panelTimer); if (panelOpen) panelTimer = setTimeout(panelRefresh, 6000); }
+}
+async function panelKey(key) {
+  document.querySelectorAll(".pk").forEach(b => { b.disabled = true; });
+  try {
+    await fetch("/api/panel/key", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({key: key})});
+    await new Promise(r => setTimeout(r, 1000));   // the display needs about a second to redraw
+    await panelRefresh();
+  } catch (e) { toast(t("web.err.action", {msg: e.message}), true); }
+  finally { document.querySelectorAll(".pk").forEach(b => { b.disabled = false; }); }
+}
+
+/* ===== What to fix =====
+   The audit knows what is wrong; hap_fixit knows where those files are. The
+   open buttons only appear on the machine running this server. */
+async function viewFix(view, args, token) {
+  view.innerHTML = topbar(t("web.fix.tab"), true) + '<div class="wrap" style="max-width:900px"><h1 class="big" style="margin:4px 0 8px">' + esc(t("web.fix.tab")) + '</h1><p class="note" id="fix-note" style="margin-bottom:16px">' + esc(t("web.lib.loading")) + '</p><div id="fix-list"></div></div>';
+  const d = await api("/api/fix?kind=cover");
+  if (!live(token)) return;
+  if (!d.ready) { $("fix-note").textContent = t("web.fix.needs", {what: (d.needs || []).join(", ")}); return; }
+  $("fix-note").textContent = d.located + " / " + d.total + " " + t("web.fix.located") + (d.local ? " · " + t("web.fix.local_count", {n: d.local}) : "");
+  if (!d.items.length) { $("fix-list").innerHTML = '<div class="msg">' + esc(t("web.lib.empty")) + "</div>"; return; }
+  window._fix = d.items;
+  $("fix-list").innerHTML = d.items.map((it, i) => '<div class="fix-row"><div class="tx"><b>' + esc((it.ambiguous ? "? " : "") + (it.local ? "▪ " : "") + it.title) + "</b><span>" + esc(it.detail) + "</span></div>" +
+    (it.paths.length ? '<button class="btn ghost" onclick="fixCopy(' + i + ',this)">' + esc(t("web.fix.copy")) + "</button>" +
+      (d.can_open ? '<button class="btn ghost" onclick="fixOpen(' + i + ',false,this)">' + esc(t("web.fix.open")) + '</button><button class="btn ghost" onclick="fixOpen(' + i + ',true,this)">' + esc(t("web.fix.edit")) + "</button>" : "") : "") + "</div>").join("");
+}
+function fixCopy(i, btn) { navigator.clipboard.writeText(window._fix[i].paths[0]); btn.textContent = t("web.fix.copied"); }
+async function fixOpen(i, editor, btn) {
+  try {
+    const r = await fetch("/api/fix/open", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({path: window._fix[i].paths[0], editor: editor})});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const was = btn.textContent; btn.textContent = "✓"; setTimeout(() => { btn.textContent = was; }, 1200);
+  } catch (e) { toast(t("web.err.action", {msg: e.message}), true); }
+}
+
+/* ===== Theme ===== */
+const THEME_KEY = "hap-revival.theme";
+const CUSTOM_COLOR_KEY = "hap-revival.customColor";
+const VALID_THEMES = ["ambient", "cover-solid", "dark", "custom"];
+function setTheme(name) {
+  if (!VALID_THEMES.includes(name)) name = "ambient";
+  if (name === "ambient") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", name);
+  localStorage.setItem(THEME_KEY, name);
+}
+function setCustomColor(hex) {
+  document.documentElement.style.setProperty("--custom-bg", hex);
+  localStorage.setItem(CUSTOM_COLOR_KEY, hex);
+  setTheme("custom");
+  document.querySelectorAll(".sw").forEach((b, i) => b.classList.toggle("on", i === 3));
+}
+(function initTheme() {
+  const c = localStorage.getItem(CUSTOM_COLOR_KEY);
+  if (c) document.documentElement.style.setProperty("--custom-bg", c);
+  setTheme(localStorage.getItem(THEME_KEY) || "ambient");
+})();
 
 /* ===== Updates =====
    /api/update answers from a day-long cache (GitHub's releases API); the
-   gear's button forces a fresh look. Applying is offered only when the server
-   says this viewer may (same machine, not the frozen exe): the server pulls
-   the new code, restarts itself, and the page reloads once it is back. */
+   button forces a fresh look. Applying is offered only when the server says
+   this viewer may (same machine, not the frozen exe). */
 let updateInfo = null;
-
 async function checkUpdate(force) {
-  const note = document.getElementById("update-note");
-  if (force) note.textContent = t("web.update.checking");
+  const note = $("update-note");
+  if (force && note) note.textContent = t("web.update.checking");
   try {
     const r = await fetch("/api/update" + (force ? "?force=1" : ""), {cache: "no-store"});
     if (!r.ok) throw new Error("HTTP " + r.status);
     updateInfo = await r.json();
   } catch (e) {
-    if (force) note.textContent = t("web.update.check_failed", {msg: e.message});
+    if (force && note) note.textContent = t("web.update.check_failed", {msg: e.message});
     return;
   }
   renderUpdate(force);
 }
-
 function renderUpdate(verbose) {
-  const d = updateInfo;
-  const banner = document.getElementById("update-banner");
-  const note = document.getElementById("update-note");
+  const d = updateInfo, banner = $("update-banner"), note = $("update-note");
   if (!d) return;
-  if (d.disabled) {
-    banner.classList.remove("show");
-    if (verbose) note.textContent = t("web.update.disabled");
-    return;
-  }
+  const say = (s) => { if (note) note.textContent = s; };
+  if (d.disabled) { banner.classList.remove("show"); if (verbose) say(t("web.update.disabled")); return; }
   if (d.available && d.latest) {
     const text = t("web.update.banner", {version: d.latest.version, current: d.current});
-    document.getElementById("update-text").textContent = text;
-    document.getElementById("update-notes").href = d.latest.url;
-    document.getElementById("update-btn").style.display = d.can_apply ? "" : "none";
+    $("update-text").textContent = text;
+    $("update-notes").href = d.latest.url;
+    $("update-btn").style.display = d.can_apply ? "" : "none";
     banner.classList.add("show");
-    note.textContent = d.can_apply ? text : text + " " + t("web.update.remote_only");
+    say(d.can_apply ? text : text + " " + t("web.update.remote_only"));
     return;
   }
   banner.classList.remove("show");
-  if (verbose) {
-    note.textContent = d.error ? t("web.update.check_failed", {msg: d.error})
-                               : t("web.update.up_to_date");
-  }
+  if (verbose) say(d.error ? t("web.update.check_failed", {msg: d.error}) : t("web.update.up_to_date"));
 }
-
 async function applyUpdate() {
-  const text = document.getElementById("update-text");
-  const btn = document.getElementById("update-btn");
+  const text = $("update-text"), btn = $("update-btn");
   btn.disabled = true;
   text.textContent = t("web.update.applying");
   try {
-    const r = await fetch("/api/update/apply", {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
-    });
+    const r = await fetch("/api/update/apply", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
     text.textContent = t("web.update.done", {version: updateInfo.latest.version});
@@ -1021,432 +1834,38 @@ async function applyUpdate() {
     btn.disabled = false;
   }
 }
-
 async function waitForRestart() {
-  // The server re-executes itself; wait until the new one answers.
-  await new Promise((r) => setTimeout(r, 1500));
+  await new Promise(r => setTimeout(r, 1500));
   for (let i = 0; i < 60; i++) {
-    try {
-      const r = await fetch("/api/update", {cache: "no-store"});
-      if (r.ok) return;
-    } catch (e) { /* still restarting */ }
-    await new Promise((r) => setTimeout(r, 1000));
+    try { const r = await fetch("/api/update", {cache: "no-store"}); if (r.ok) return; } catch (e) { /* still restarting */ }
+    await new Promise(r => setTimeout(r, 1000));
   }
 }
 
-/* ===== Library browser =====
-   Two speeds, and the UI has to respect the difference. A root listing
-   (artists / albums) makes the player count its whole catalog and can take a
-   minute; anything scoped by id comes back in well under a second. So the root
-   fetch shows a note explaining the wait, and drill-down does not.
-
-   `libStack` is the navigation trail: each entry knows how to re-fetch itself,
-   which makes Back free and avoids caching anything in the browser. */
-let libStack = [];
-let libOpen = false;
-
-function toggleLibrary() {
-  libOpen = !libOpen;
-  document.getElementById("lib-body").hidden = !libOpen;
-  document.getElementById("lib-toggle").textContent =
-    libOpen ? t("web.lib.close") : t("web.lib.open");
-  if (libOpen && !libStack.length) libRoot("artists");
-}
-
-function libMsg(html) {
-  document.getElementById("lib-list").innerHTML = '<div class="lib-msg">' + html + "</div>";
-}
-
-function libRoot(kind) {
-  const box = document.getElementById("lib-search");
-  if (box) box.value = "";        // a tab click leaves search mode
-  libStack = [{kind: kind, url: "/api/library/" + kind, label: t("web.lib." + kind)}];
-  document.querySelectorAll(".lib-tab").forEach((b) =>
-    b.classList.toggle("on", b.getAttribute("onclick") === "libRoot('" + kind + "')"));
-  libLoad(true);
-}
-
-function libPush(entry) {
-  libStack.push(entry);
-  libLoad(true);
-}
-
-function libBack() {
-  if (libStack.length > 1) { libStack.pop(); libLoad(true); }
-}
-
-function libCrumbs() {
-  const el = document.getElementById("lib-crumbs");
-  if (libStack.length <= 1) { el.innerHTML = ""; return; }
-  const top = libStack[libStack.length - 1];
-  const trail = libStack.map((s) => s.label).join(" › ");
-  el.innerHTML = '<button onclick="libBack()">← ' + t("web.lib.back") + "</button> · " + trail;
-  // An album or a playlist plays as a whole, as on the front panel.
-  if (top.albumId !== undefined || top.playlistId !== undefined) {
-    const b = document.createElement("button");
-    b.className = "play-all";
-    b.textContent = "▶ " + t("web.lib.play_all");
-    b.onclick = () => libPlayList(null);
-    el.appendChild(b);
-  }
-}
-
-/* Play the open album or playlist as the queue, from its start or one track. */
-function libPlayList(trackId) {
-  const top = libStack[libStack.length - 1];
-  const p = trackId === null ? {} : {track_id: trackId};
-  if (top.albumId !== undefined) hapCall("play-album", Object.assign({album_id: top.albumId}, p));
-  else hapCall("play-playlist", Object.assign({playlist_id: top.playlistId}, p));
-}
-
-/* Remove or move one track of a user playlist, then read the list again. The
-   track id goes along: the server refuses if the playlist changed meanwhile. */
-async function libEdit(action, index, trackId, to) {
-  const top = libStack[libStack.length - 1];
-  const p = {playlist_id: top.playlistId, position: index, track_id: trackId};
-  if (to !== undefined) p.to = to;
-  if (await hapCall("playlist/" + action, p)) libLoad(true);
-}
-
-async function libLoad(reset) {
-  const top = libStack[libStack.length - 1];
-  if (reset) { top.offset = 0; top.items = []; }
-  libCrumbs();
-  // Only a root listing is slow enough to need explaining.
-  const slow = libStack.length === 1 && top.kind !== "playlists" && top.kind !== "favorites";
-  if (reset) libMsg(t("web.lib.loading") + (slow ? "<br><br>" + t("web.lib.slow_note") : ""));
-  document.getElementById("lib-more").hidden = true;
-  try {
-    const sep = top.url.includes("?") ? "&" : "?";
-    const r = await fetch(top.url + sep + "offset=" + (top.offset || 0) + "&limit=200");
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    top.items = (top.items || []).concat(d.items);
-    top.offset = (top.offset || 0) + d.items.length;
-    top.total = d.total;
-    top.hasMore = d.has_more;
-    libRender();
-  } catch (e) {
-    libMsg(t("web.lib.error", {msg: e.message}));
-  }
-}
-
-function libMore() { libLoad(false); }
-
-/* ----- search -----
-   The player has no search endpoint and one request costs 30-60 s, so the
-   server matches a harvested copy of the catalog instead. Until that harvest
-   exists the box explains what it costs and offers to build it — it is never
-   started behind the user's back, because it monopolises the player for about
-   an hour and a half. */
-let libSearchTimer = null;
-
-function libSearchInput() {
-  clearTimeout(libSearchTimer);
-  libSearchTimer = setTimeout(libSearch, 200);   // one request per pause, not per key
-}
-
-async function libSearch() {
-  const term = document.getElementById("lib-search").value.trim();
-  if (!term) { if (libStack.length) libRender(); return; }
-  try {
-    const r = await fetch("/api/library/search?q=" + encodeURIComponent(term));
-    const d = await r.json();
-    if (!d.ready) { libOfferHarvest(d); return; }
-    const items = [].concat(d.results.artists, d.results.albums, d.results.tracks);
-    // Show results through the same trail machinery, so Back returns to
-    // wherever the user was browsing before they typed.
-    libStack = libStack.slice(0, 1).concat([{
-      url: "", label: '"' + term + '"', items: items,
-      total: items.length, hasMore: false, isSearch: true,
-    }]);
-    libCrumbs();
-    libRender();
-  } catch (e) {
-    libMsg(t("web.lib.error", {msg: e.message}));
-  }
-}
-
-/* ----- the front panel -----
-   The player renders its own display; we fetch it as a PNG and press its keys.
-   Each grab costs the device about a second and it serves one request at a
-   time, so the panel refreshes after a key press and on a slow idle timer —
-   never faster. The refresh is deliberately sequential: overlapping grabs would
-   queue up behind each other and make the whole UI feel stuck. */
-let panelOpen = false;
-let panelBusy = false;
-let panelTimer = null;
-
-function togglePanel() {
-  panelOpen = !panelOpen;
-  document.getElementById("panel-body").hidden = !panelOpen;
-  document.getElementById("panel-toggle").textContent =
-    panelOpen ? t("web.panel.close") : t("web.panel.open");
-  clearTimeout(panelTimer);
-  if (panelOpen) panelRefresh();
-}
-
-async function panelRefresh() {
-  if (!panelOpen || panelBusy) return;
-  panelBusy = true;
-  try {
-    // Cache-busted the way the player's own pages do it.
-    const url = "/api/panel/screen?t=" + Date.now();
-    const r = await fetch(url);
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const blob = await r.blob();
-    const img = document.getElementById("panel-img");
-    const old = img.src;
-    img.src = URL.createObjectURL(blob);
-    if (old.startsWith("blob:")) URL.revokeObjectURL(old);
-  } catch (e) {
-    document.getElementById("error-banner").innerHTML =
-      '<div class="error">' + t("web.err.unreachable", {msg: e.message}) + "</div>";
-  } finally {
-    panelBusy = false;
-    clearTimeout(panelTimer);
-    if (panelOpen) panelTimer = setTimeout(panelRefresh, 6000);
-  }
-}
-
-async function panelKey(key) {
-  document.querySelectorAll(".pk").forEach((b) => { b.disabled = true; });
-  try {
-    await fetch("/api/panel/key", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({key: key}),
-    });
-    // The player's own pages wait about a second before re-grabbing; the
-    // display has not finished redrawing before that.
-    await new Promise((r) => setTimeout(r, 1000));
-    await panelRefresh();
-  } catch (e) {
-    document.getElementById("error-banner").innerHTML =
-      '<div class="error">' + t("web.err.action", {msg: e.message}) + "</div>";
-  } finally {
-    document.querySelectorAll(".pk").forEach((b) => { b.disabled = false; });
-  }
-}
-
-/* ----- what to fix -----
-   The audit knows what is wrong; hap_fixit knows where those files are. The
-   buttons only appear when the browser is on the machine running this server —
-   from a phone, "open folder" would pop a window on somebody else's desktop. */
-async function libFix() {
-  const box = document.getElementById("lib-search");
-  if (box) box.value = "";
-  document.querySelectorAll(".lib-tab").forEach(b =>
-    b.classList.toggle("on", b.getAttribute("onclick") === "libFix()"));
-  libStack = [{url: "", label: t("web.fix.tab"), items: [], isFix: true}];
-  libCrumbs();
-  libMsg(t("web.lib.loading"));
-  try {
-    const r = await fetch("/api/fix?kind=cover");
-    const d = await r.json();
-    if (!d.ready) {
-      libMsg(t("web.fix.needs", {what: (d.needs || []).join(", ")}));
-      return;
-    }
-    libStack[0].items = d.items;
-    libStack[0].canOpen = d.can_open;
-    libFixRender(d);
-  } catch (e) {
-    libMsg(t("web.lib.error", {msg: e.message}));
-  }
-}
-
-function libFixRender(d) {
-  const list = document.getElementById("lib-list");
-  list.innerHTML = "";
-  if (!d.items.length) { libMsg(t("web.lib.empty")); return; }
-  for (const item of d.items) {
-    const row = document.createElement("div");
-    row.className = "lib-row fix";
-    const left = document.createElement("div");
-    left.className = "n";
-    const title = document.createElement("div");
-    // ▪ marks an album that also lives in a synced source folder — that copy is
-    // what the buttons open, because editing it beats writing over SMB1.
-    title.textContent = (item.ambiguous ? "? " : "") + (item.local ? "▪ " : "") + item.title;
-    const det = document.createElement("div");
-    det.className = "fix-det";
-    det.textContent = item.detail;
-    left.appendChild(title);
-    left.appendChild(det);
-    row.appendChild(left);
-
-    const acts = document.createElement("span");
-    acts.className = "s";
-    if (item.paths.length) {
-      const copy = document.createElement("button");
-      copy.className = "fix-btn";
-      copy.textContent = t("web.fix.copy");
-      copy.onclick = (ev) => {
-        ev.stopPropagation();
-        navigator.clipboard.writeText(item.paths[0]);
-        copy.textContent = t("web.fix.copied");
-      };
-      acts.appendChild(copy);
-      if (d.can_open) {
-        for (const [label, editor] of [[t("web.fix.open"), false], [t("web.fix.edit"), true]]) {
-          const b = document.createElement("button");
-          b.className = "fix-btn";
-          b.textContent = label;
-          b.onclick = (ev) => { ev.stopPropagation(); libFixOpen(item.paths[0], editor, b); };
-          acts.appendChild(b);
-        }
-      }
-    }
-    row.appendChild(acts);
-    list.appendChild(row);
-  }
-  document.getElementById("lib-more").hidden = true;
-  document.getElementById("lib-note").textContent =
-    d.located + " / " + d.total + " " + t("web.fix.located")
-    + (d.local ? " · " + t("web.fix.local_count", {n: d.local}) : "");
-}
-
-async function libFixOpen(path, editor, btn) {
-  try {
-    const r = await fetch("/api/fix/open", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({path: path, editor: editor}),
-    });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const was = btn.textContent;
-    btn.textContent = "✓";
-    setTimeout(() => { btn.textContent = was; }, 1200);
-  } catch (e) {
-    document.getElementById("error-banner").innerHTML =
-      '<div class="error">' + t("web.err.action", {msg: e.message}) + "</div>";
-  }
-}
-
-function libOfferHarvest(state) {
-  if (state.harvesting) {
-    libMsg(t("web.lib.indexing") + "<br><br>" + (state.progress || ""));
-    setTimeout(libSearch, 3000);
-    return;
-  }
-  libMsg(t("web.lib.no_index") + '<br><br><button class="lib-more" onclick="libStartHarvest()">'
-         + t("web.lib.build_index") + "</button>");
-}
-
-async function libStartHarvest() {
-  libMsg(t("web.lib.indexing"));
-  try {
-    await fetch("/api/library/harvest", {method: "POST",
-      headers: {"Content-Type": "application/json"}, body: "{}"});
-  } catch (e) { /* the poll below reports whatever actually happened */ }
-  setTimeout(libSearch, 1500);
-}
-
-function libRender() {
-  const top = libStack[libStack.length - 1];
-  const list = document.getElementById("lib-list");
-  if (!top || !top.items) return;            // a load is still in flight
-  if (!top.items.length) { libMsg(t("web.lib.empty")); return; }
-
-  list.innerHTML = "";
-  for (const item of top.items) {
-    const row = document.createElement("div");
-    row.className = "lib-row";
-    const name = document.createElement("span");
-    name.className = "n";
-    name.textContent = item.name || "—";
-    const side = document.createElement("span");
-    side.className = "s";
-    row.appendChild(name);
-    row.appendChild(side);
-
-    if (item.trackid !== undefined) {
-      const c = item.codec || {};
-      side.textContent = c.codec_type
-        ? c.codec_type + " " + (c.sample_rate / 1000) + "kHz/" + c.bit_width + "bit"
-        : "";
-      // The uri the player reports for the current track is audio:track?id=N,
-      // and N is this same trackid — so highlighting needs no extra lookup.
-      if (lastUri === "audio:track?id=" + item.trackid) row.classList.add("playing");
-      if (top.albumId !== undefined || top.playlistId !== undefined) {
-        // Inside an album or playlist: play the whole list from this track.
-        row.onclick = () => libPlayList(item.trackid);
-      } else {
-        row.onclick = () => { hapCall("play-track", {track_id: item.trackid}); };
-      }
-      if (top.playlistId > 0) {      // a user playlist: the automatic ones are < 0
-        const i = top.items.indexOf(item);
-        const edits = [["↑", "move", i - 1], ["↓", "move", i + 1], ["✕", "remove"]];
-        for (const [label, action, to] of edits) {
-          if (action === "move" && (to < 0 || to >= top.items.length)) continue;
-          const b = document.createElement("button");
-          b.className = "ed";
-          b.textContent = label;
-          b.title = t(action === "move" ? "web.lib.move" : "web.lib.remove");
-          b.onclick = (e) => { e.stopPropagation(); libEdit(action, i, item.trackid, to); };
-          row.appendChild(b);
-        }
-      }
-    } else if (item.albumid !== undefined) {
-      side.textContent = t("web.lib.tracks", {n: item.number_of_tracks});
-      row.onclick = () => libPush({
-        url: "/api/library/albums/" + item.albumid + "/tracks",
-        label: item.name,
-        albumId: item.albumid,
-      });
-    } else if (item.artistid !== undefined) {
-      side.textContent = t("web.lib.tracks", {n: item.number_of_tracks});
-      row.onclick = () => libPush({
-        url: "/api/library/artists/" + item.artistid + "/albums",
-        label: item.name,
-      });
-    } else if (item.playlistid !== undefined) {
-      side.textContent = t("web.lib.tracks", {n: item.number_of_tracks});
-      row.onclick = () => libPush({
-        url: "/api/library/playlists/" + item.playlistid + "/tracks",
-        label: item.name,
-        playlistId: item.playlistid,
-      });
-    }
-    list.appendChild(row);
-  }
-
-  document.getElementById("lib-more").hidden = !top.hasMore;
-  document.getElementById("lib-note").textContent =
-    top.items.length + " / " + (top.total || top.items.length) + " · " + t("web.lib.play_hint");
-}
-
-document.getElementById("progress-bar").addEventListener("click", (e) => {
-  if (!lastDuration) return;
-  const rect = e.currentTarget.getBoundingClientRect();
-  const frac = (e.clientX - rect.left) / rect.width;
-  const pos = Math.max(0, Math.min(lastDuration, frac * lastDuration));
-  hapCall("seek", {position_sec: pos});
+/* ===== keyboard ===== */
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "range";
+  if (e.key === "Escape") { if (sheetOpen) closeSheet(); else closeFull(); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === " " || e.key === "k") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight" && e.shiftKey) { e.preventDefault(); hapCall("next"); }
+  else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); hapCall("previous"); }
+  else if (e.key === "/") { e.preventDefault(); go("#/search"); setTimeout(() => $("q") && $("q").focus(), 50); }
+  else if (e.key === "l") { toggleFavorite(); }
+  else if (e.key === "f") { $("full").classList.contains("open") ? closeFull() : openFull(); }
 });
 
 /* ===== Live updates =====
    The player pushes a UDP notification the moment anything changes; the server
-   turns that into a long-poll on /api/events. We refresh as soon as one lands,
-   so a track change shows up immediately instead of on the next tick.
-
-   The timer is still there for two reasons: it moves the progress bar, and it
-   is the whole story when push is unavailable (player asleep, mock device, or
-   --no-push). So it runs fast when push is off and slows right down when push
-   is carrying the news. */
+   turns that into a long-poll on /api/events. The timer underneath moves the
+   progress bar and is the whole story when push is unavailable. */
 const TICK_PUSH_MS = 10000;
 const TICK_POLL_MS = 3000;
-let pushActive = false;
-let generation = 0;
-let tickTimer = null;
-
+let pushActive = false, generation = 0, tickTimer = null;
 function scheduleTick() {
   clearTimeout(tickTimer);
-  tickTimer = setTimeout(async () => {
-    await refresh();
-    scheduleTick();
-  }, pushActive ? TICK_PUSH_MS : TICK_POLL_MS);
+  tickTimer = setTimeout(async () => { await refresh(); scheduleTick(); }, pushActive ? TICK_PUSH_MS : TICK_POLL_MS);
 }
-
 async function eventLoop() {
   for (;;) {
     try {
@@ -1455,44 +1874,34 @@ async function eventLoop() {
       const d = await r.json();
       const was = pushActive;
       pushActive = !!d.push;
-      if (was !== pushActive) scheduleTick();   // retune the safety net
-      if (d.generation > generation) {
-        generation = d.generation;
-        refresh();
-      }
-      if (!pushActive) await new Promise((r2) => setTimeout(r2, 5000));
+      if (was !== pushActive) scheduleTick();
+      if (d.generation > generation) { generation = d.generation; refresh(); }
+      if (!pushActive) await new Promise(r2 => setTimeout(r2, 5000));
     } catch (e) {
-      // Server gone or endpoint absent — fall back to the timer and retry.
       if (pushActive) { pushActive = false; scheduleTick(); }
-      await new Promise((r2) => setTimeout(r2, 5000));
+      await new Promise(r2 => setTimeout(r2, 5000));
     }
   }
 }
 
-/* Between refreshes the position is advanced locally, so the bar stays smooth
-   at one frame a second no matter how rarely we talk to the player. */
-setInterval(() => {
-  if (!localPlaying || !localDuration) return;
-  const pos = Math.min(localDuration, localPosition + (Date.now() - localStamp) / 1000);
-  document.getElementById("progress-fill").style.width = (pos / localDuration * 100) + "%";
-  document.getElementById("t-position").textContent = fmt(pos);
-}, 1000);
-
-buildLangSelect();
+/* ===== start ===== */
+paintIcons();
 applyI18n();
-refresh();
+renderSide();
+(async () => {
+  await Promise.all([refresh(), pollLibrary()]);
+  loadPlaylists();
+  route();
+})();
 checkUpdate(false);
 scheduleTick();
 eventLoop();
+setInterval(pollLibrary, 60000);
 
-/* ===== PWA: register the service worker (enables "installable" on
-   Chrome/Edge/Android; harmless on iOS, which installs via the manifest +
-   apple-touch-icon). The SW only caches the static icon set + an offline
-   shell — never the live device state. */
+/* PWA: register the service worker (installable on Chrome/Edge/Android; iOS
+   installs via the manifest + apple-touch-icon). It never caches /api/. */
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
-  });
+  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
 }
 </script>
 </body>

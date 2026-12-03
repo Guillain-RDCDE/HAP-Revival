@@ -8,6 +8,7 @@ subscription (the watcher is never started), nothing leaves the machine.
 import json
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import ThreadingHTTPServer
 
@@ -40,6 +41,7 @@ def ui(device, monkeypatch):
     HAPHandler.hap = hap_client.HAP(host, port=port, timeout=10)
     HAPHandler.library = hap_library.Library(host, port=port, timeout=10)
     HAPHandler.push = None
+    HAPHandler.copy = None
     monkeypatch.setattr(webui, "HARVEST", webui.HarvestState())
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), HAPHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -50,6 +52,7 @@ def ui(device, monkeypatch):
         httpd.shutdown()
         httpd.server_close()
         HAPHandler.library = None
+        HAPHandler.copy = None
 
 
 def get(base, path, headers=None):
@@ -369,8 +372,10 @@ def test_main_wires_the_handler_and_serves(monkeypatch, capsys, device):
         servers.append(Server(address, handler))
         return servers[-1]
 
-    monkeypatch.setattr(webui, "ThreadingHTTPServer", fake_server)
+    monkeypatch.setattr(webui, "RemoteServer", fake_server)
     monkeypatch.setattr(webui.hap_library, "load_harvest", lambda h: {"counts": {"tracks": 3}})
+    syncs = []
+    monkeypatch.setattr(webui.hap_weblib.LibraryCopy, "start_sync", lambda self: syncs.append(1))
     started = []
     monkeypatch.setattr(webui.PushWatcher, "start", lambda self: started.append(self.ip))
     # The mock lives on an ephemeral port; point both client classes at it.
@@ -385,6 +390,8 @@ def test_main_wires_the_handler_and_serves(monkeypatch, capsys, device):
     assert "Connected: HAP-Z1ES firmware 0019404R" in out and "Stopping" in out
     assert "Library search index loaded from cache" in out
     assert started == [host] and servers[0].closed and servers[0].address == ("127.0.0.1", 0)
+    assert syncs == [1], "the catalogue copy is brought up to date at start-up"
+    assert HAPHandler.copy is not None and HAPHandler.copy.host == host
 
     assert webui.main([host, "--port", "0", "--no-push"]) == 0
     assert "Push notifications disabled" in capsys.readouterr().out
@@ -417,7 +424,7 @@ def test_main_demo_starts_the_mock(monkeypatch, capsys):
         def server_close(self):
             pass
 
-    monkeypatch.setattr(webui, "ThreadingHTTPServer", lambda address, handler: Server())
+    monkeypatch.setattr(webui, "RemoteServer", lambda address, handler: Server())
     import mock_hap
 
     spawned = []
@@ -425,7 +432,11 @@ def test_main_demo_starts_the_mock(monkeypatch, capsys):
         mock_hap, "serve_in_thread", lambda bind, port: spawned.append((bind, port))
     )
     monkeypatch.setattr(webui, "HAP", lambda ip: hap_client.HAP(ip, port=1, timeout=1))
+    demo = []
+    monkeypatch.setattr(webui, "load_demo_library", lambda: demo.append(1))
+    HAPHandler.copy = None
     assert webui.main(["--demo", "--no-push"]) == 0
+    assert demo == [1] and HAPHandler.copy is None, "the mock has no database: REST"
     assert spawned == [("127.0.0.1", 60200)]
     assert "Demo mode" in capsys.readouterr().out
     with pytest.raises(SystemExit):
@@ -568,3 +579,124 @@ def test_start_server_serves_on_the_next_free_port(device, monkeypatch):
     finally:
         taken.server_close()
         HAPHandler.library = None
+
+
+# ---------- the catalogue copy: library, home and search from the player's database ----------
+
+
+@pytest.fixture
+def copy_ui(ui, tmp_path):
+    """The web UI with a ready catalogue copy (test_hap_db's synthetic catalogue)."""
+    import hap_weblib
+    from test_hap_db import build_catalog
+
+    path = build_catalog(tmp_path / "copy.db")
+    HAPHandler.copy = hap_weblib.LibraryCopy(HAPHandler.hap.ip, path, port=HAPHandler.hap.port)
+    HAPHandler.covers = hap_weblib.CoverCache()
+    return ui
+
+
+def test_status_says_where_the_library_comes_from(ui, copy_ui):
+    data = json.loads(get(copy_ui, "/api/library/status")[2])
+    assert data["source"] == "database" and data["counts"]["albums"] == 2
+    HAPHandler.copy = None
+    assert json.loads(get(ui, "/api/library/status")[2]) == {"source": "rest"}
+
+
+def test_library_routes_answer_from_the_copy(copy_ui):
+    def items(path):
+        status, _, body = get(copy_ui, path)
+        assert status == 200, path
+        return json.loads(body)
+
+    assert [a["albumid"] for a in items("/api/library/albums")["items"]] == [11, 10]
+    assert items("/api/library/albums/10")["name"] == "Kind of Blue"
+    assert [t["trackid"] for t in items("/api/library/albums/10/tracks")["items"]] == [
+        100,
+        101,
+        102,
+    ]
+    assert items("/api/library/artists/1")["name"] == "Miles Davis"
+    assert [t["trackid"] for t in items("/api/library/artists/1/tracks")["items"]] == [100, 102]
+    assert [a["albumid"] for a in items("/api/library/artists/2/albums")["items"]] == [10]
+    assert items("/api/library/tracks/100")["album"]["albumid"] == 10
+    assert [p["name"] for p in items("/api/library/playlists")["items"]] == ["Evening"]
+    assert [t["trackid"] for t in items("/api/library/playlists/1/tracks")["items"]] == [200, 100]
+    assert [t["trackid"] for t in items("/api/library/playlists/-4/tracks")["items"]] == [100, 200]
+    assert [t["trackid"] for t in items("/api/library/favorites")["items"]] == [100]
+    assert items("/api/library/genres")["total"] == 2
+    assert len(items("/api/library/tracks")["items"]) == 5
+    assert get(copy_ui, "/api/library/albums/999")[0] == 404
+    assert get(copy_ui, "/api/library/albums/x")[0] == 400
+    assert get(copy_ui, "/api/library/nothing")[0] == 404
+
+
+def test_home_shelves_from_the_copy(copy_ui):
+    def ids(section):
+        return [
+            t["trackid"]
+            for t in json.loads(get(copy_ui, "/api/library/home/" + section)[2])["items"]
+        ]
+
+    assert ids("recent") == [100, 200]
+    assert ids("added")[:2] == [201, 200]
+    assert ids("most") == [100, 200]
+    assert ids("favorites") == [100]
+    assert ids("hires") == [102]
+    assert get(copy_ui, "/api/library/home/other")[0] == 404
+
+
+def test_home_shelves_without_a_copy_are_the_players_lists(ui):
+    status, _, body = get(ui, "/api/library/home/recent")
+    assert status == 200 and "items" in json.loads(body)
+    assert json.loads(get(ui, "/api/library/home/hires")[2])["items"] == []
+    assert get(ui, "/api/library/home/other")[0] == 404
+
+
+def test_search_is_instant_on_the_copy(copy_ui):
+    data = json.loads(get(copy_ui, "/api/library/search?q=miles")[2])
+    assert data["ready"] and data["source"] == "database"
+    assert [a["name"] for a in data["results"]["artists"]] == ["Miles Davis"]
+    empty = json.loads(get(copy_ui, "/api/library/search?q=")[2])
+    assert empty["results"] == {"artists": [], "albums": [], "tracks": []}
+
+
+def test_cover_falls_back_to_the_thumbnail_and_refuses_other_hosts(copy_ui):
+    status, headers, body = get(copy_ui, "/api/cover?a=10")
+    assert (
+        status == 200 and headers["Content-Type"] == "image/jpeg" and body.startswith(b"\xff\xd8")
+    )
+    assert "max-age" in headers["Cache-Control"]
+    assert get(copy_ui, "/api/cover?a=11")[0] == 404, "no thumbnail, no cover"
+    foreign = urllib.parse.quote("http://example.com/x/cover_art/1", safe="")
+    assert get(copy_ui, "/api/cover?u=" + foreign)[0] == 404
+
+
+def test_cover_is_fetched_from_the_player_once(copy_ui, monkeypatch):
+    cover = mock_hap.DEMO_TRACKS[0].cover_id
+    url = (
+        f"http://{HAPHandler.hap.ip}:{HAPHandler.hap.port}/sony/avContent/storage/cover_art/{cover}"
+    )
+    status, headers, body = get(copy_ui, "/api/cover?u=" + urllib.parse.quote(url, safe=""))
+    assert status == 200 and headers["Content-Type"].startswith("image/") and body
+    monkeypatch.setattr(webui.hap_weblib, "http_open", lambda *a, **k: pytest.fail("refetched"))
+    assert get(copy_ui, "/api/cover?u=" + urllib.parse.quote(url, safe=""))[2] == body
+
+
+def test_sync_route_starts_the_copy_and_needs_one(ui, copy_ui, monkeypatch):
+    monkeypatch.setattr(HAPHandler.copy, "start_sync", lambda: True)
+    status, payload = post(copy_ui, "/api/library/sync")
+    assert status == 200 and payload["started"] and payload["source"] == "database"
+    HAPHandler.copy = None
+    assert post(ui, "/api/library/sync")[0] == 400
+
+
+def test_a_broken_copy_answers_an_error_not_a_crash(copy_ui, monkeypatch):
+    import sqlite3
+
+    def broken(*_a, **_k):
+        raise sqlite3.OperationalError("no such column: PROPAA0E")
+
+    monkeypatch.setattr(webui.hap_db.Catalog, "recently_played", broken)
+    status, _, body = get(copy_ui, "/api/library/home/recent")
+    assert status == 502 and "PROPAA0E" in json.loads(body)["error"]

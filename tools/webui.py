@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-HAP-Revival web UI — a minimal HTML5 control surface for the Sony HAP-Z1ES /
+HAP-Revival web UI — the HAP Revival app in a browser, for the Sony HAP-Z1ES /
 HAP-S1, served by Python's stdlib http.server.
 
-This is the first working third-party HAP control web app. Open it in any
-modern browser; it displays now-playing and lets you pause/resume/seek.
+The same screens as the iPhone and Android apps (home, search, library, albums,
+artists, playlists, a full-screen player), from any modern browser on the LAN.
 
 Updates arrive by push: the server subscribes to the player's UDP notification
 stream (see hap_notify.py) and the browser long-polls /api/events, so a track
@@ -30,19 +30,23 @@ Stdlib-only. Run with:
 
 Then open http://localhost:8080 in your browser.
 
-Features:
-    - Now-playing: title, artist, album, cover art, elapsed/total time, audio
-      quality info, with the page's ambient colour taken from the cover.
-    - Live progress bar, advanced locally once a second between refreshes.
-    - Pause / Resume / Next / Previous buttons; seek by clicking the bar.
-    - Sound settings (DSEE, DSD remastering, gapless, oversampling), sleep
-      timer, favourites, volume where the player has one.
-    - The front panel mirrored, with its keys.
-    - Library browse and search over the REST catalogue; the "to fix" list.
-    - Power button (wake/standby). Identity info: model, firmware.
+What it shows — the phone apps' screens, in a browser:
+    - Home: quick picks and shelves (recently played, recently added, favourites,
+      most played, hi-res & DSD, playlists); Search as you type; the Library
+      (albums, artists, playlists, favourites); an album, an artist, a playlist
+      (with editing); a full-screen player. Tabs and a mini player on a phone; a
+      sidebar, a player bar and the player always open on a wide screen.
+    - Now playing: cover, title, quality, the place in the queue, progress and
+      seek, transport, favourite, sleep timer, the sound settings (DSEE, DSD
+      remastering, gapless, normalisation, oversampling), volume where the player
+      has one, standby and wake-up, the front panel mirrored with its keys.
+    - The library comes from the player's own catalogue, downloaded at start-up as
+      the apps do it (hap_weblib.py over hap_db.py) — every screen and every search
+      answers in milliseconds. Until that copy exists, the REST API answers.
+    - Covers through /api/cover: fetched from the player once, kept in memory.
+    - The "to fix" list (covers missing), update checks.
 
 Not here:
-    - Playlist management.
     - WebSocket (the HAP has none — its push mechanism is UDP, and it is used).
     - Multi-device fleet view.
 """
@@ -53,6 +57,7 @@ import argparse
 import contextlib
 import json
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -63,7 +68,9 @@ from pathlib import Path
 from typing import Any
 
 import hap_update
+import hap_weblib
 
+import hap_db
 import hap_fixit
 import hap_library
 import hap_notify
@@ -157,6 +164,9 @@ def _now_playing_payload(hap: HAP) -> dict:
         "cover_art_url": np.cover_art_url,
         "background_color_rgba": np.background_color_rgba,
         "favorite_type": np.favorite_type,
+        "album_uri": np.album_uri,
+        "list_index": np.list_index,
+        "list_count": np.list_count,
     }
 
 
@@ -416,6 +426,67 @@ SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
 }
 
 
+def _query_int(args: dict, key: str, default: int) -> int:
+    try:
+        return int(args.get(key, [str(default)])[0])
+    except (TypeError, ValueError):
+        return default
+
+
+#: The automatic playlists the copy can compute (the player numbers them -1..-4;
+#: -3, Least Played, is left to the player).
+COPY_AUTOMATIC_PLAYLISTS = {-1: "newly_added", -2: "most_played", -4: "recently_played"}
+#: The home shelves: section -> what the copy computes it with.
+COPY_HOME = {
+    "recent": "recently_played",
+    "added": "newly_added",
+    "most": "most_played",
+    "hires": "hi_res",
+}
+#: The largest home shelf served at once.
+HOME_LIMIT = 120
+
+
+def copy_answer(cat: hap_db.Catalog, parts: list[str], offset: int, limit: int) -> Any:
+    """One `/api/library/...` route on the catalogue copy.
+
+    A `Page`, a list of items, one item, or None for "no such thing" (404).
+    Raises ValueError for an id that is not a number.
+    """
+    if len(parts) == 1:
+        roots: dict[str, Callable[[], Any]] = {
+            "artists": lambda: cat.artists(offset, limit),
+            "albums": lambda: cat.albums(offset, limit),
+            "genres": lambda: cat.genres(offset, limit),
+            "tracks": lambda: cat.tracks(offset, limit),
+            "playlists": cat.playlists,
+            "favorites": lambda: cat.favorites(offset, limit),
+        }
+        root = roots.get(parts[0])
+        return root() if root else None
+    if len(parts) == 2 and parts[0] == "home":
+        if parts[1] == "favorites":
+            return cat.favorites(0, min(limit, HOME_LIMIT)).items
+        method = COPY_HOME.get(parts[1])
+        return getattr(cat, method)(min(limit, HOME_LIMIT)) if method else None
+    if len(parts) == 2:
+        getter = {"albums": cat.album, "artists": cat.artist, "tracks": cat.track}.get(parts[0])
+        return getter(int(parts[1])) if getter else None
+    if len(parts) != 3:
+        return None
+    ident = int(parts[1])
+    if (parts[0], parts[2]) == ("playlists", "tracks") and ident in COPY_AUTOMATIC_PLAYLISTS:
+        return getattr(cat, COPY_AUTOMATIC_PLAYLISTS[ident])(limit)
+    subs: dict[tuple[str, str], Callable[[], Any]] = {
+        ("artists", "albums"): lambda: cat.artist_albums(ident, offset, limit),
+        ("artists", "tracks"): lambda: cat.artist_tracks(ident),
+        ("albums", "tracks"): lambda: cat.album_tracks(ident, offset, limit),
+        ("playlists", "tracks"): lambda: cat.playlist_tracks(ident, offset, limit),
+    }
+    sub = subs.get((parts[0], parts[2]))
+    return sub() if sub else None
+
+
 class HAPHandler(BaseHTTPRequestHandler):
     """Serves the page, /api/state (GET), /api/events (GET, long-poll), the
     library and fix lookups, and /api/<action> (POST)."""
@@ -423,6 +494,10 @@ class HAPHandler(BaseHTTPRequestHandler):
     hap: HAP  # set on the class before serving
     push: PushWatcher | None = None  # set on the class before serving
     library: hap_library.Library | None = None  # set on the class before serving
+    # The player's catalogue copy (hap_weblib): instant library, home and search.
+    # None, or not ready yet, means the REST API answers, as before.
+    copy: hap_weblib.LibraryCopy | None = None
+    covers = hap_weblib.CoverCache()
     restart_pending = False  # set by an applied update; `main` restarts after serving
 
     # Silence the default request logging
@@ -602,6 +677,22 @@ class HAPHandler(BaseHTTPRequestHandler):
         """
         args = urllib.parse.parse_qs(query)
         term = (args.get("q", [""])[0] or "").strip()
+        if self.copy is not None and self.copy.ready:
+            with self.copy.open() as cat:
+                found = cat.search(term) if term else {"artists": [], "albums": [], "tracks": []}
+                counts = cat.counts()
+            self._send_json(
+                200,
+                {
+                    "ready": True,
+                    "harvesting": False,
+                    "progress": "",
+                    "counts": counts,
+                    "results": found,
+                    "source": "database",
+                },
+            )
+            return
         harvest = HARVEST.data
         if harvest is None:
             self._send_json(
@@ -637,10 +728,20 @@ class HAPHandler(BaseHTTPRequestHandler):
         object; drill-down by id is sub-second and goes straight through. The
         browser therefore only ever waits on the first artists/albums fetch.
         """
+        args = urllib.parse.parse_qs(query)
+        parts = [p for p in what.split("/") if p]
+        if parts == ["status"]:
+            self._send_json(200, self.copy.to_dict() if self.copy else {"source": "rest"})
+            return
+        if self.copy is not None and self.copy.ready:
+            self._serve_library_copy(self.copy, parts, args)
+            return
+        if parts[:1] == ["home"] and len(parts) == 2:
+            self._serve_home_rest(parts[1])
+            return
         if self.library is None:
             self._send_json(503, {"error": "library unavailable"})
             return
-        args = urllib.parse.parse_qs(query)
 
         def num(key: str, default: int) -> int:
             try:
@@ -649,7 +750,6 @@ class HAPHandler(BaseHTTPRequestHandler):
                 return default
 
         offset, limit = num("offset", 0), min(num("limit", 200), hap_library.MAX_LIMIT)
-        parts = [p for p in what.split("/") if p]
         lib = self.library
 
         try:
@@ -697,6 +797,88 @@ class HAPHandler(BaseHTTPRequestHandler):
             },
         )
 
+    def _send_page(self, page: hap_library.Page) -> None:
+        self._send_json(
+            200,
+            {
+                "items": page.items,
+                "total": page.total,
+                "offset": page.offset,
+                "limit": page.limit,
+                "has_more": bool(page.next_url) or page.offset + len(page.items) < page.total,
+            },
+        )
+
+    def _send_items(self, items: list[dict]) -> None:
+        self._send_page(hap_library.Page(items=items, total=len(items), offset=0, limit=len(items)))
+
+    def _serve_library_copy(
+        self, copy: hap_weblib.LibraryCopy, parts: list[str], args: dict
+    ) -> None:
+        """The library routes, answered from the catalogue copy: every one is instant."""
+        offset = _query_int(args, "offset", 0)
+        limit = min(_query_int(args, "limit", 200), hap_library.MAX_LIMIT)
+        try:
+            with copy.open() as cat:
+                answer = copy_answer(cat, parts, offset, limit)
+        except ValueError as e:
+            self._send_json(400, {"error": f"bad id: {e}"})
+            return
+        except sqlite3.Error as e:  # a copy from a firmware with another schema
+            self._send_json(502, {"error": f"library copy: {e}"})
+            return
+        if answer is None:
+            self.send_error(404)
+        elif isinstance(answer, hap_library.Page):
+            self._send_page(answer)
+        elif isinstance(answer, list):
+            self._send_items(answer)
+        else:
+            self._send_json(200, answer)
+
+    #: The home shelves when there is no copy: the player's automatic playlists.
+    HOME_REST_PLAYLISTS = {"recent": -4, "added": -1, "most": -2}
+
+    def _serve_home_rest(self, section: str) -> None:
+        if self.library is None:
+            self._send_json(503, {"error": "library unavailable"})
+            return
+        try:
+            if section == "favorites":
+                self._send_page(self.library.favorites(0, 60))
+            elif section in self.HOME_REST_PLAYLISTS:
+                pid = self.HOME_REST_PLAYLISTS[section]
+                self._send_page(self.library.playlist_tracks(pid, 0, 60))
+            elif section == "hires":
+                self._send_items([])  # needs the copy
+            else:
+                self.send_error(404)
+        except hap_library.LibraryError as e:
+            self._send_json(502, {"error": str(e)})
+
+    def _serve_cover(self, query: str) -> None:
+        """An album cover from the player, through a cache; the copy's thumbnail if not.
+
+        `u` is the cover URL the catalogue gave (it must be on the player), `a`
+        the album id for the thumbnail. Cached by the browser for a day.
+        """
+        args = urllib.parse.parse_qs(query)
+        url = args.get("u", [""])[0]
+        cached = {"Cache-Control": "public, max-age=86400"}
+        if url and hap_weblib.CoverCache.allowed(url, self.hap.ip):
+            got = self.covers.fetch(url)
+            if got is not None:
+                self._send_bytes(200, got[0], got[1], cached)
+                return
+        album = args.get("a", [""])[0]
+        if album.lstrip("-").isdigit() and self.copy is not None and self.copy.ready:
+            with self.copy.open() as cat:
+                thumb = cat.thumbnail(int(album))
+            if thumb:
+                self._send_bytes(200, "image/jpeg", thumb, cached)
+                return
+        self.send_error(404)
+
     GET_ROUTES: dict[str, Callable[[HAPHandler, str], None]] = {
         "/": _serve_index,
         "/index.html": _serve_index,
@@ -708,6 +890,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/library/search": _serve_search,
         "/api/panel/screen": _serve_panel_screen,
         "/api/fix": _serve_fix,
+        "/api/cover": _serve_cover,
     }
 
     # ---------- POST ----------
@@ -800,6 +983,11 @@ class HAPHandler(BaseHTTPRequestHandler):
         started = HARVEST.start(self.library)
         return {"started": started, "running": HARVEST.running}
 
+    def _post_library_sync(self, params: dict) -> dict:
+        if self.copy is None:
+            raise BadRequest("no catalogue copy for this player")
+        return {"started": self.copy.start_sync(), **self.copy.to_dict()}
+
     def _post_playlist_edit(self, params: dict, move: bool) -> dict:
         # The page sends the track it saw at that place: if the playlist changed
         # since, the edit is refused rather than applied to another track.
@@ -811,6 +999,8 @@ class HAPHandler(BaseHTTPRequestHandler):
             version = self.hap.remove_from_playlist(pid, pos, track_id=tid)
         if self.library is not None:
             self.library.forget_playlists()  # its track counts just changed
+        if self.copy is not None:
+            self.copy.start_sync()  # the copy follows the player's edit
         return {"ok": True, "version": version}
 
     def _post_playlist_remove(self, params: dict) -> dict:
@@ -826,6 +1016,8 @@ class HAPHandler(BaseHTTPRequestHandler):
             raise BadRequest("favorite only works on HDD tracks")
         track_id = int(np.uri.split("=", 1)[1])
         self.hap.set_favorite(track_id, str(params.get("value", "favorite")))
+        if self.copy is not None:
+            self.copy.start_sync()
         return {"ok": True}
 
     POST_ROUTES: dict[str, Callable[[HAPHandler, dict], dict]] = {
@@ -833,6 +1025,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/fix/open": _post_fix_open,
         "/api/update/apply": _post_update_apply,
         "/api/library/harvest": _post_harvest,
+        "/api/library/sync": _post_library_sync,
         "/api/set-favorite": _post_set_favorite,
         "/api/playlist/remove": _post_playlist_remove,
         "/api/playlist/move": _post_playlist_move,
@@ -881,6 +1074,9 @@ class RemoteServer(ThreadingHTTPServer):
 
     allow_reuse_address = not sys.platform.startswith("win")
     daemon_threads = True
+    # A page of album tiles asks for dozens of covers at once; the default
+    # backlog of 5 makes the browser see connection resets.
+    request_queue_size = 128
 
     def server_bind(self) -> None:
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows only
@@ -904,6 +1100,8 @@ def start_server(
     """
     HAPHandler.hap = HAP(ip)
     HAPHandler.library = hap_library.Library(ip)
+    HAPHandler.copy = hap_weblib.LibraryCopy(ip)
+    HAPHandler.copy.start_sync()
     HARVEST.load_cached(ip)
     HAPHandler.push = None
     if push:
@@ -923,6 +1121,35 @@ def start_server(
     raise OSError(f"no free port from {port} to {port + tries - 1}: {last}")
 
 
+_DEMO_LIBRARY_LOADED = False
+
+
+def load_demo_library() -> bool:
+    """Give the mock the apps' bigger demo library (fifteen albums, covers, playlists).
+
+    It lives with the iOS app (apps/ios/Tools/demo_player.py) and is used when the
+    repository is there; the stock mock's three tracks otherwise.
+    """
+    global _DEMO_LIBRARY_LOADED
+    if _DEMO_LIBRARY_LOADED:
+        return True
+    tools = Path(__file__).resolve().parents[1] / "apps" / "ios" / "Tools"
+    if not (tools / "demo_player.py").is_file():
+        return False
+    sys.path.insert(0, str(tools))
+    try:
+        import demo_player  # type: ignore[import-not-found]
+
+        demo_player.build()
+        _DEMO_LIBRARY_LOADED = True
+    except Exception:  # the demo is a nicety; the stock mock still runs
+        return False
+    finally:
+        with contextlib.suppress(ValueError):
+            sys.path.remove(str(tools))
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -931,6 +1158,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.demo:
         import mock_hap
 
+        load_demo_library()
         mock_hap.serve_in_thread("127.0.0.1", API_PORT)
         args.ip = "127.0.0.1"
         print(f"Demo mode: in-process mock HAP-Z1ES on 127.0.0.1:{API_PORT} (no hardware needed).")
@@ -939,6 +1167,11 @@ def main(argv: list[str] | None = None) -> int:
 
     HAPHandler.hap = HAP(args.ip)
     HAPHandler.library = hap_library.Library(args.ip)
+    if not args.demo:
+        # The catalogue copy, as the apps keep it: library, home and search answer
+        # from it in milliseconds. The mock has no `database` service: REST there.
+        HAPHandler.copy = hap_weblib.LibraryCopy(args.ip)
+        HAPHandler.copy.start_sync()
     HARVEST.load_cached(args.ip)
     if HARVEST.data:
         print(f"Library search index loaded from cache: {HARVEST.data.get('counts', {})}")
@@ -955,7 +1188,7 @@ def main(argv: list[str] | None = None) -> int:
         HAPHandler.push = PushWatcher(args.ip, listen_port=args.notify_port)
         HAPHandler.push.start()
 
-    server = ThreadingHTTPServer((args.bind, args.port), HAPHandler)
+    server = RemoteServer((args.bind, args.port), HAPHandler)
     print(f"HAP-Revival web UI: http://{args.bind}:{args.port}")
     print("Press Ctrl+C to stop.")
     try:

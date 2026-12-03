@@ -60,6 +60,10 @@ def build_catalog(path, version=100, serial=SERIAL):
           (201, 'Broken', 'e.wma', 10, 2, 1, 1994, 0, 0, 0, 0, 0, 0, 0, 11, 3, 0);
         INSERT INTO FTF003 VALUES (1, 'Evening', 2, 5);
         INSERT INTO FTF004 VALUES (200, 1, 0), (100, 1, 1);
+        -- the play order, set with each play (0: never played)
+        ALTER TABLE FT0002 ADD COLUMN PROPAA0E INTEGER DEFAULT 0;
+        UPDATE FT0002 SET PROPAA0E = 7 WHERE PROP3601 = 200;
+        UPDATE FT0002 SET PROPAA0E = 9 WHERE PROP3601 = 100;
         """
     )
     db.executemany(
@@ -244,6 +248,29 @@ def test_artists_albums_playlists_favorites(catalog):
     assert [t["trackid"] for t in catalog.playlist_tracks(1)] == [200, 100]
     assert [t["trackid"] for t in catalog.favorites()] == [100]
     assert catalog.genres().total == 2
+
+
+def test_home_lists_are_computed_from_the_copy(catalog):
+    assert [t["trackid"] for t in catalog.newly_added()] == [201, 200, 102, 101, 100]
+    assert [t["trackid"] for t in catalog.newly_added(limit=2)] == [201, 200]
+    assert [t["trackid"] for t in catalog.recently_played()] == [100, 200], "last played first"
+    assert [t["trackid"] for t in catalog.most_played()] == [100, 200], "never played left out"
+    assert [t["trackid"] for t in catalog.hi_res()] == [102], "above 48 kHz or 16 bits"
+
+
+def test_artist_and_their_tracks_in_album_order(catalog):
+    assert catalog.artist(1)["name"] == "Miles Davis" and catalog.artist(99) is None
+    assert [t["trackid"] for t in catalog.artist_tracks(1)] == [100, 102]
+
+
+def test_search_matches_names_and_artists(catalog):
+    found = catalog.search("miles")
+    assert [a["name"] for a in found["artists"]] == ["Miles Davis"]
+    assert [a["albumid"] for a in found["albums"]] == [10], "an album matches by its artist"
+    assert {t["trackid"] for t in found["tracks"]} == {100, 102}, "a track by its artist"
+    assert catalog.search("SKETCH")["tracks"][0]["trackid"] == 102, "case does not matter"
+    assert catalog.search("  ") == {"artists": [], "albums": [], "tracks": []}
+    assert catalog.search("%")["tracks"] == [], "LIKE wildcards are taken literally"
 
 
 def test_thumbnail(catalog):

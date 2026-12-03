@@ -53,14 +53,18 @@ and [`apps/android`](../apps/android/README.md).
 python tools/webui.py <hap-ip>        # then open http://localhost:8080
 ```
 
-Now-playing with cover art, transport, seek, the sound settings, six languages, light and dark.
-Updates arrive the instant the music changes, because the player pushes them.
+The phone apps' screens in a browser: home shelves, search as you type, the library, albums,
+artists, playlists, a full-screen player, the sound settings, six languages. It downloads the
+player's own catalogue at start-up, as the apps do, so every screen answers at once; updates arrive
+the instant the music changes, because the player pushes them. On a computer, a sidebar and the
+player always open; on a phone, tabs and a mini player. Details: [`13-control-app.md`](13-control-app.md).
 
 <div align="center">
 <br>
-<img src="../.github/webui-phone.png" width="280" alt="The web remote on a phone: now playing, with ambient colour from the cover art">
+<img src="../.github/webui-desktop.png" width="640" alt="The web remote on a computer: sidebar with your lists, an album, the player open on the right and a player bar">
+<img src="../.github/webui-phone.png" width="200" alt="The web remote on a phone: home with quick picks and shelves, mini player and tabs">
 <br>
-<sub><i>The web remote, now-playing. The background colour is pulled from the cover art. Runs on any phone, against a real player or the bundled mock (<code>webui.py --demo</code>).</i></sub>
+<sub><i>The web remote on a computer and on a phone, here on the bundled demo player (<code>webui.py --demo</code>). The background takes the colour of what is playing.</i></sub>
 <br>
 </div>
 
@@ -501,7 +505,7 @@ Stdlib-only Python, no accounts, no telemetry.
 
 ### Control the player
 
-- [**Web UI**](../tools/webui.py) — now playing, transport, sound settings, library browse and search.
+- [**Web UI**](../tools/webui.py) — the phone apps' screens in a browser: home, search, library, albums, artists, playlists, full-screen player.
 - [**Control app**](../docs/13-control-app.md) — the same UI on your phone's home screen.
 - [**Python client**](../tools/hap_client.py) — every mapped API method, including internet radio.
 - [**Front panel**](../tools/hap_screen.py) — mirror the display, press its keys, over HTTP.
