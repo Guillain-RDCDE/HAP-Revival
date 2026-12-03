@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The player only speaks plain HTTP (ports 60200 and 60400), so cleartext must be allowed.
+  Android cannot express "private addresses only" here (no CIDR ranges, and the player's
+  address is whatever the router gave it), so the restriction is enforced in code instead:
+  the app refuses any player address that is not on the local network
+  (HapEndpoint.isLocalHost). Nothing else is ever fetched: the app has no internet backend.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

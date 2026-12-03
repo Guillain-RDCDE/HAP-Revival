@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Back up the chosen player and preferences only; the catalogue cache is rebuilt from the player. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>
