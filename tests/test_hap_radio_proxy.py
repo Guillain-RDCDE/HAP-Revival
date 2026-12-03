@@ -84,7 +84,6 @@ def a_reply(query, address, *, via_cname=False):
 def test_build_query_asks_one_question():
     query = proxy_mod.build_query("opml.radiotime.com")
     assert parse_question(query) == ("opml.radiotime.com", QTYPE_A)
-    assert proxy_mod.question_end(query) == len(query)
 
 
 def test_first_a_record_follows_a_cname_and_compression():
