@@ -1,6 +1,6 @@
 # HAP Revival — Privacy Policy / Politique de confidentialité
 
-*Last updated / Dernière mise à jour : 2 December 2026 / 2 décembre 2026*
+Last updated / Dernière mise à jour : 2 December 2026 / 2 décembre 2026
 
 [English](#english) · [Français](#français)
 
@@ -12,7 +12,7 @@ It is not affiliated with or endorsed by Sony.
 **HAP Revival collects no data.** There is no account, no analytics, no advertising, no tracking and no
 third-party SDK. The developer receives nothing from the app.
 
-**What stays on your device and your home network**
+### What stays on your device and your home network
 
 - The app talks directly to your HAP player on your local network: playback control, sound settings and
   your music library. These requests never leave your home network.
@@ -22,14 +22,14 @@ third-party SDK. The developer receives nothing from the app.
 - The demo mode ("Try without a player") runs entirely inside the app with an invented library; it sends
   nothing over any network.
 
-**The only request to the internet**
+### The only request to the internet
 
 Once a day at most, and when you tap *Check for updates*, the app asks Apple's public App Store lookup service
 (`itunes.apple.com`) whether a newer version of HAP Revival exists. The request contains only the app's
 identifier (`us.poulpe.haprevival`) and a two-letter country code. As with any internet request, Apple's servers
 see your IP address; Apple's own privacy policy applies to it. No personal data is sent.
 
-**Permissions**
+### Permissions
 
 - *Local Network*: to find and control your HAP player on your home network.
 - *Notifications* (optional): to tell you when every album cover has been downloaded.
@@ -48,7 +48,7 @@ Elle n'est ni affiliée à Sony ni approuvée par Sony.
 **HAP Revival ne collecte aucune donnée.** Pas de compte, pas de statistiques, pas de publicité, pas de
 pistage, aucun kit tiers. Le développeur ne reçoit rien de l'appli.
 
-**Ce qui reste sur votre appareil et votre réseau domestique**
+### Ce qui reste sur votre appareil et votre réseau domestique
 
 - L'appli dialogue directement avec votre lecteur HAP sur votre réseau local : commandes de lecture,
   réglages audio et bibliothèque musicale. Ces échanges ne quittent jamais votre réseau domestique.
@@ -58,7 +58,7 @@ pistage, aucun kit tiers. Le développeur ne reçoit rien de l'appli.
 - Le mode démo (« Essayer sans lecteur ») fonctionne entièrement dans l'appli, avec une bibliothèque inventée ;
   il n'envoie rien sur aucun réseau.
 
-**La seule requête vers internet**
+### La seule requête vers internet
 
 Une fois par jour au plus, et quand vous touchez *Vérifier les mises à jour*, l'appli demande au service public
 de recherche de l'App Store d'Apple (`itunes.apple.com`) si une version plus récente de HAP Revival existe. La
@@ -66,7 +66,7 @@ requête ne contient que l'identifiant de l'appli (`us.poulpe.haprevival`) et un
 pour toute requête sur internet, les serveurs d'Apple voient votre adresse IP ; la politique de confidentialité
 d'Apple s'y applique. Aucune donnée personnelle n'est envoyée.
 
-**Autorisations**
+### Autorisations
 
 - *Réseau local* : pour trouver et piloter votre lecteur HAP sur votre réseau domestique.
 - *Notifications* (facultatif) : pour vous prévenir quand toutes les pochettes sont téléchargées.
