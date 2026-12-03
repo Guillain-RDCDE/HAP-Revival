@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-12-02, DNS answers to EDNS queries)
+
+- **`tools/hap_intercept.py` answers an EDNS query with a well-formed reply.** A query that
+  carries an EDNS record (OPT), as a forwarding resolver such as a router's dnsmasq sends it, had
+  that record copied into the reply, where the answer belongs. The A answer and the empty answer
+  now repeat the question and nothing after it. The radio proxy, which shares these helpers, drops
+  its own trimming.
+
 ### Added (2026-12-01, the radio proxy)
 
 - **`tools/hap_radio_proxy.py` brings https radio stations back.** From any machine on the LAN, it

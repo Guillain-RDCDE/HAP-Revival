@@ -159,12 +159,6 @@ def _skip_name(packet: bytes, offset: int) -> int:
     raise ValueError("truncated name")
 
 
-def question_end(packet: bytes) -> int:
-    """Where a query's question ends. An answer repeats the question and nothing after it: an
-    EDNS record that a forwarding router adds must not be copied into the reply."""
-    return _skip_name(packet, 12) + 4
-
-
 def first_a_record(reply: bytes, query: bytes) -> str | None:
     """The first IPv4 address in `reply`, if it answers `query` (same id); otherwise None."""
     if len(reply) < 12 or reply[:2] != query[:2]:
@@ -290,10 +284,9 @@ class RadioProxy:
             self._seen.add(client)
         if first:
             say("proxy.seen", ip=client)
-        query = packet[: question_end(packet)]
         if qtype == QTYPE_A:
-            return build_a_answer(query, self.our_ip)
-        return build_empty_answer(query)  # no IPv6 address, so the player stays on IPv4
+            return build_a_answer(packet, self.our_ip)
+        return build_empty_answer(packet)  # no IPv6 address, so the player stays on IPv4
 
     # ---- TuneIn ----
 

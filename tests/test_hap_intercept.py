@@ -21,6 +21,13 @@ def query_packet(name: str, qtype: int = 1, transaction_id: bytes = b"\xab\xcd")
     return header + question
 
 
+def with_edns(query: bytes, udp_size: int = 4096) -> bytes:
+    """`query` as a forwarding resolver (dnsmasq, a router) passes it on: with an EDNS record (OPT,
+    RFC 6891) after the question, and one additional record counted in the header."""
+    opt = b"\x00" + struct.pack("!HHIH", 41, udp_size, 0, 0)  # root name, OPT, UDP size, flags
+    return query[:10] + struct.pack("!H", 1) + query[12:] + opt
+
+
 def test_parse_question_reads_name_and_type():
     parsed = hap_intercept.parse_question(query_packet("info.update.sony.net"))
     assert parsed == ("info.update.sony.net", 1)
@@ -72,3 +79,24 @@ def test_empty_answer_is_noerror_with_no_records():
     assert flags == 0x8180, "NOERROR, not a refusal — we want an IPv4 fallback"
     assert (qdcount, ancount) == (1, 0)
     assert reply[12:] == query[12:]
+
+
+def test_parse_question_reads_past_an_edns_record():
+    parsed = hap_intercept.parse_question(with_edns(query_packet("opml.radiotime.com")))
+    assert parsed == ("opml.radiotime.com", 1)
+
+
+def test_an_edns_query_gets_the_same_well_formed_a_answer():
+    # The OPT record belongs to the query. Copied into the reply, it sat where the answer belongs,
+    # so a resolver read it as the answer and the A record as garbage.
+    query = query_packet("opml.radiotime.com")
+    reply = hap_intercept.build_a_answer(with_edns(query), "192.168.1.100")
+    assert reply == hap_intercept.build_a_answer(query, "192.168.1.100")
+    assert reply[-4:] == socket.inet_aton("192.168.1.100")
+
+
+def test_an_edns_query_gets_the_same_well_formed_empty_answer():
+    query = query_packet("opml.radiotime.com", qtype=28)
+    assert hap_intercept.build_empty_answer(with_edns(query)) == hap_intercept.build_empty_answer(
+        query
+    )
