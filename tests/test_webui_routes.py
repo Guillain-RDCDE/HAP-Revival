@@ -815,9 +815,14 @@ class FakeDesk:
             raise webui.hap_coverdesk.DeskError("not_jpeg")
         self.calls.append(("custom", index, jpeg))
 
-    def start_apply(self, ids, where):
-        self.calls.append(("apply", ids, where))
+    def start_apply(self, ids, where, lang="en"):
+        self.calls.append(("apply", ids, where, lang))
         return len(ids)
+
+    def set_where(self, where):
+        if where not in ("player", "files", "both"):
+            raise webui.hap_coverdesk.DeskError("where")
+        self.calls.append(("where", where))
 
 
 def test_cover_editor_routes(ui, monkeypatch):
@@ -849,14 +854,17 @@ def test_cover_editor_routes(ui, monkeypatch):
     assert post(ui, "/api/covers/custom", {"id": 3, "jpeg": "%%%"})[0] == 400
     bad = base64.b64encode(b"bad").decode()
     assert post(ui, "/api/covers/custom", {"id": 3, "jpeg": bad}) == (400, {"error": "not_jpeg"})
-    status, payload = post(ui, "/api/covers/apply", {"ids": [1, 2], "where": "files"})
+    assert post(ui, "/api/covers/where", {"where": "nowhere"}) == (400, {"error": "where"})
+    assert post(ui, "/api/covers/where", {"where": "files"})[0] == 200
+    status, payload = post(ui, "/api/covers/apply", {"ids": [1, 2], "where": "files", "lang": "fr"})
     assert status == 200 and payload["started"] == 2
     assert desk.calls == [
         ("check", True),
         ("stop",),
         ("choose", 2, "rg", "A — B"),
         ("custom", 3, b"\xff\xd8\xff"),
-        ("apply", [1, 2], "files"),
+        ("where", "files"),
+        ("apply", [1, 2], "files", "fr"),
     ]
 
 

@@ -675,6 +675,13 @@ kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 4px; backgrou
   <p class="note" data-i18n="web.playback.sleep_note">Turns the HAP off after the selected duration.</p>
   <div id="sleep-opts"></div>
 </div>
+<div class="sheet" id="sheet-covwhere">
+  <div class="grab"></div>
+  <h3 data-i18n="gui.covers.ask.title">Where should the covers go?</h3>
+  <p class="note" data-i18n="gui.covers.ask.intro">The player shows only the covers stored inside the music files.</p>
+  <div id="covwhere-opts"></div>
+  <p class="note" style="margin-top:10px" data-i18n="gui.covers.ask.later">You can change it later.</p>
+</div>
 <div class="sheet" id="sheet-sound">
   <div class="grab"></div>
   <h3 data-i18n="web.sound.title">Sound</h3>
@@ -1256,7 +1263,7 @@ let sheetOpen = null;
 function openSheet(name) {
   closeSheet();
   sheetOpen = name;
-  if (name === "sound") renderSound(); else renderSleep();
+  if (name === "sound") renderSound(); else if (name === "covwhere") renderCovWhere(); else renderSleep();
   $("scrim").classList.add("open");
   $("sheet-" + name).classList.add("open");
 }
@@ -1987,7 +1994,9 @@ function covRender() {
     head += '<p class="cov-sum">' + esc(t("web.cov.intro")) + "</p>";
   }
   if (o.kind === "apply" && !d.job) {
-    head += '<p class="cov-sum">' + esc(o.error ? t("web.cov.o.apply_error", {msg: o.error}) : t("web.cov.o.applied", {albums: o.albums, files: o.files, failed: o.failed})) +
+    if (o.error) head += '<p class="cov-sum">' + esc(t("web.cov.o.apply_error", {msg: o.error})) + "</p>";
+    else if (o.lines) head += o.lines.map(l => '<p class="cov-sum" style="word-break:break-word">' + esc(l) + "</p>").join("");
+    else head += '<p class="cov-sum">' + esc(t("web.cov.o.applied", {albums: o.albums, files: o.files, failed: o.failed})) +
       (o.backup ? " " + esc(t("web.cov.o.backup", {path: o.backup})) : "") + "</p>";
   } else if (o.kind === "check" && o.error && !d.job) {
     head += '<p class="cov-sum">' + esc(t("web.cov.o.check_error", {msg: o.error})) + "</p>";
@@ -2000,8 +2009,8 @@ function covRender() {
     acts += d.job ? '<button class="btn ghost" onclick="covPost(\'stop\')">' + ic("close") + esc(t("web.cov.stop")) + "</button>"
                   : '<button class="btn ' + (d.checked ? "ghost" : "orange") + '" onclick="covPost(\'check\')">' + ic("sync") + esc(t(d.checked ? "web.cov.recheck" : "web.cov.check")) + "</button>";
     if (d.checked) {
-      const where = localStorage.getItem("hap-revival.covwhere") || d.where || "player";
-      acts += '<span class="grow"></span><div class="seg" title="' + esc(t("web.cov.where_note")) + '">' +
+      const where = d.where || "";  // "" until the owner has answered (asked at the first Apply)
+      acts += '<span class="grow"></span><span class="note">' + esc(t("gui.covers.where")) + '</span><div class="seg" title="' + esc(t("web.cov.where_note")) + '">' +
         ["player", "files", "both"].map(w => '<button class="' + (w === where ? "on" : "") + '" onclick="covWhere(\'' + w + '\')">' + esc(t("web.cov.where." + w)) + "</button>").join("") + "</div>" +
         '<button class="btn orange" ' + (d.job || !COV.sel.size ? "disabled" : "") + ' onclick="covApply()">' + esc(t("web.cov.apply", {n: COV.sel.size})) + "</button>";
     }
@@ -2024,7 +2033,22 @@ function covRender() {
   $("scroller").scrollTop = y;
 }
 function covFilter(k) { COV.filter = k; covRender(); }
-function covWhere(w) { localStorage.setItem("hap-revival.covwhere", w); covRender(); }
+async function covWhere(w) { if (await covPost("where", {where: w})) COV.snap.where = w; covRender(); }
+/* Asked once, before the first Apply: where the covers go. Nothing is pre-chosen. */
+let covWhereThen = null;
+function renderCovWhere() {
+  $("covwhere-opts").innerHTML = ["files", "player", "both"].map(w =>
+    '<button class="opt" style="flex-direction:column;align-items:flex-start;gap:4px;text-align:left" onclick="covWherePicked(\'' + w + '\')">' +
+    "<span>" + esc(t("gui.covers.to_" + w)) + (w === "files" ? ' <span class="note" style="color:var(--orange)">— ' + esc(t("gui.covers.ask.advised")) + "</span>" : "") + "</span>" +
+    '<span class="note" style="font-weight:400">' + esc(t("gui.covers.ask." + w)) + "</span></button>").join("");
+}
+async function covWherePicked(w) {
+  closeSheet();
+  if (!(await covPost("where", {where: w}))) return;
+  COV.snap.where = w;
+  const then = covWhereThen; covWhereThen = null;
+  if (then) then(); else covRender();
+}
 function covToggle(id) {
   const a = COV.snap.items[id];
   if (!COV.snap.can_edit || !a || !a.applicable || a.applied) { if (a && COV.snap.can_edit && a.status !== "unsupported") covPick(id); return; }
@@ -2049,10 +2073,11 @@ async function covPost(action, body) {
   } catch (e) { toast(e.message, true); return null; }
 }
 async function covApply() {
-  const where = localStorage.getItem("hap-revival.covwhere") || COV.snap.where || "player";
+  const where = COV.snap.where;
+  if (!where) { covWhereThen = covApply; openSheet("covwhere"); return; }
   const n = COV.sel.size;
   if (!n || !confirm(t("web.cov.confirm", {n: n, where: t("web.cov.where." + where)}))) return;
-  if (await covPost("apply", {ids: [...COV.sel], where: where})) { COV.filter = "done"; toast(t("web.cov.applying", {n: n})); }
+  if (await covPost("apply", {ids: [...COV.sel], where: where, lang: LANG})) { COV.filter = "done"; toast(t("web.cov.applying", {n: n})); }
 }
 
 /* --- "Change": other choices, a search, your own image --- */

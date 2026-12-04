@@ -193,7 +193,14 @@ The cover is the [Cover Art Archive](https://coverartarchive.org)'s front image 
 already a JPEG. There is no image library in this project, so it is not resized; 500 px suits the
 player.
 
-**Where the covers go**: you choose, once, for the albums you ticked.
+**Where the covers go**: HAP Manager asks the first time you click **Apply**, in the window or
+in the web page, with nothing chosen in advance, and remembers your answer for both. You can
+change it at any time under *Where should the covers go?*.
+
+If your music lives somewhere else and is copied to the HAP (a disk that is your reference, a
+backup copy made from it), choose **In my files**: your files get the cover first, and your usual
+sync carries it to the HAP and to your other copies. Writing on the HAP alone would make it differ
+from your reference.
 
 | Choice | What happens |
 |---|---|
@@ -202,7 +209,13 @@ player.
 | **Both** (`both`) | Your files (backed up first), and the HAP's copies right now. |
 
 An album that is only on the HAP has no file of yours: **In my files** skips it and says so.
-HAP Sync remembers your last choice (`"covers_apply"` in `hap_sync.json`).
+Your answer is kept in `hap_sync.json` (`"covers_apply"`, with `"covers_where_chosen": true` once
+you have given it; until then nothing is assumed).
+
+**What changed, and where.** After an Apply, the log (and the web page) says how many files
+changed in your music and on the HAP, in which folders and shares, where your originals were
+backed up, and where the full list is: `.hap_sync_cache/cover-changes-<date>.txt`, one path per
+line, your files first, then the HAP's.
 
 **What happens to a file.** The cover goes into the tags: a front-cover `PICTURE` block in FLAC, an
 ID3v2 `APIC` frame in MP3 and DSF, a `covr` item in M4A/ALAC. The sound is never touched. The new file

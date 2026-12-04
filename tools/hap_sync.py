@@ -207,6 +207,28 @@ def save_config(
     return write_json(Path(path), data, indent=2)
 
 
+#: Set once the owner has said where covers go (HAP Manager asks before the first
+#: Apply). Until then `covers_apply` is only a default, not their answer.
+COVERS_CHOSEN_KEY = "covers_where_chosen"
+
+
+def covers_choice(path: str | os.PathLike) -> str:
+    """Where the owner said covers go ("player", "files", "both"), or "" if never asked."""
+    data = read_json_dict(Path(path)) or {}
+    where = data.get("covers_apply")
+    return where if data.get(COVERS_CHOSEN_KEY) is True and where in COVER_TARGETS else ""
+
+
+def remember_covers_choice(path: str | os.PathLike, where: str) -> None:
+    """Keep the owner's answer; everything else in the file stays as it is."""
+    if where not in COVER_TARGETS:
+        raise ValueError(f"where must be one of {', '.join(COVER_TARGETS)}")
+    data: dict = read_json_dict(Path(path)) or {}
+    data["covers_apply"] = where
+    data[COVERS_CHOSEN_KEY] = True
+    write_json(Path(path), data, indent=2)
+
+
 def load_config(path: str | os.PathLike | None) -> dict:
     """Read hap_sync.json. Raises FileNotFoundError / ValueError with a readable message."""
     target = Path(path) if path else default_config_path()
@@ -1217,6 +1239,8 @@ class CoverApplyResult(NamedTuple):
     files: int  # files rewritten (yours and the HAP's)
     failed: int  # files that could not be
     backup: str  # where your originals were copied ('' when none was)
+    #: Every file rewritten: ("files", the path of yours) or ("player", "<share>/<rel>").
+    changed: list = []  # a NamedTuple default, never mutated
 
 
 def _apply_album(a, jpeg: bytes, where: str, ctx: dict) -> tuple[int, int]:
@@ -1237,8 +1261,10 @@ def _apply_album(a, jpeg: bytes, where: str, ctx: dict) -> tuple[int, int]:
                 backup = os.path.join(ctx["backup"], safe_name(share), *rel.split("/"))
                 hap_embed.embed_in_place(path, jpeg, backup=backup)
                 state["embedded"].pop(rel, None)
+                ctx["changed"].append(("files", path))
                 if where == "both":
                     hap(path, rel)
+                    ctx["changed"].append(("player", f"{share}/{rel}"))
             else:  # the HAP's copy only: embed into a staged copy, send that
                 staged = os.path.join(ctx["staging"], "track" + os.path.splitext(rel)[1])
                 hap_embed.embed_file(path, staged, jpeg)
@@ -1246,6 +1272,7 @@ def _apply_album(a, jpeg: bytes, where: str, ctx: dict) -> tuple[int, int]:
                     hap(staged, rel)
                 finally:
                     os.remove(staged)
+                ctx["changed"].append(("player", f"{share}/{rel}"))
                 st = os.stat(path)
                 state["embedded"][rel] = [st.st_size, st.st_mtime, remote[rel]]
             done += 1
@@ -1264,6 +1291,7 @@ def _apply_album(a, jpeg: bytes, where: str, ctx: dict) -> tuple[int, int]:
                 continue
             hap_embed.embed_file(down, staged, jpeg)
             hap(staged, rel)
+            ctx["changed"].append(("player", f"{share}/{rel}"))
             t = hap_covers.read_file_tags(staged)
             state["art"][rel] = [remote[rel], True, t.artist, t.album_artist, t.album]
             done += 1
@@ -1312,6 +1340,7 @@ def apply_covers(
             "backup": backup,
             "staging": staging,
             "emit": emit,
+            "changed": [],
         }
         for i, a in enumerate(chosen, 1):
             if should_cancel and should_cancel():
@@ -1336,8 +1365,50 @@ def apply_covers(
                 save_cover_state(cfg, share, report.states[share])
                 if where != "files":
                     save_cache(cfg, share, report.remotes[share])
+        changed = ctx["changed"]
     used = os.path.isdir(backup)
-    return CoverApplyResult(albums_done, files, failed, backup if used else "")
+    return CoverApplyResult(albums_done, files, failed, backup if used else "", changed)
+
+
+def cover_change_roots(cfg: dict, result: CoverApplyResult) -> tuple[list[str], list[str]]:
+    """(your music folders touched, the HAP's shares touched), for the sentence that
+    says where the files changed."""
+    mine: list[str] = []
+    shares: list[str] = []
+    roots = [os.path.abspath(m["local"]) for m in cfg.get("maps") or [] if m.get("local")]
+    for place, path in result.changed:
+        if place == "files":
+            full = os.path.abspath(path)
+            root = next(
+                (r for r in roots if full == r or full.startswith(r.rstrip(os.sep) + os.sep)),
+                os.path.dirname(full),
+            )
+            if root not in mine:
+                mine.append(root)
+        else:
+            share = path.split("/", 1)[0]
+            if share not in shares:
+                shares.append(share)
+    return mine, shares
+
+
+def write_cover_changes(cfg: dict, result: CoverApplyResult, mine: str, player: str) -> str:
+    """The full list of rewritten files, next to the settings; returns its path ('' if none).
+
+    `mine` and `player` are the two headings, in the owner's language."""
+    if not result.changed:
+        return ""
+    lines: list[str] = []
+    for place, title in (("files", mine), ("player", player)):
+        paths = [p for kind, p in result.changed if kind == place]
+        if not paths:
+            continue
+        if place == "player":
+            title += f" (//{cfg.get('host', '')}/)"
+        lines += [title, *paths, ""]
+    out = cache_dir(cfg) / f"cover-changes-{time.strftime('%Y%m%d-%H%M%S')}.txt"
+    out.write_bytes("\n".join(lines).encode("utf-8"))
+    return str(out)
 
 
 # ---------- commands ----------
@@ -1543,6 +1614,19 @@ def print_cover_report(report: CoverAudit, include_uncertain: bool) -> list:
     return chosen
 
 
+def _print_cover_changes(cfg: dict, r: CoverApplyResult) -> None:
+    """Which files changed, where, and the file listing them all."""
+    mine, shares = cover_change_roots(cfg, r)
+    n_mine = sum(1 for kind, _ in r.changed if kind == "files")
+    if n_mine:
+        print(f"{n_mine} file(s) changed in your music: {', '.join(mine)}")
+    if len(r.changed) - n_mine:
+        print(f"{len(r.changed) - n_mine} file(s) changed on the HAP: {', '.join(shares)}")
+    listing = write_cover_changes(cfg, r, "Your files", "On the HAP")
+    if listing:
+        print(f"The full list of the files changed: {listing}")
+
+
 def cmd_covers(cfg: dict, args: argparse.Namespace, ask: Callable[[str], str] = input) -> int:
     lazy = LazySmb(cfg["host"])
     try:
@@ -1586,6 +1670,7 @@ def cmd_covers(cfg: dict, args: argparse.Namespace, ask: Callable[[str], str] = 
         print(f"\nDone: {r.albums} album(s), {r.files} file(s) updated, {r.failed} failed.")
         if r.backup:
             print(f"Your original files were copied to {r.backup}")
+        _print_cover_changes(cfg, r)
         if where == "files":
             print("Run `hap_sync sync` to send your updated files to the HAP.")
         return 1 if r.failed else 0

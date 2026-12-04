@@ -3,6 +3,7 @@ MusicBrainz as test_hap_sync_covers. No network, no player."""
 
 import io
 import json
+from pathlib import Path
 
 import hap_coverdesk
 import pytest
@@ -134,3 +135,47 @@ def test_adopting_hap_managers_report(desk):
     desk.adopt(report)
     snap = desk.snapshot()
     assert snap["checked"] and len(snap["items"]) == 2 and snap["counts"]["missing"] == 2
+
+
+def test_where_is_asked_once_and_kept_with_the_settings(desk):
+    snap = checked(desk)
+    assert snap["where"] == ""  # never answered: the page asks before applying
+    with pytest.raises(hap_coverdesk.DeskError, match="where"):
+        desk.set_where("moon")
+    desk.set_where("files")
+    assert desk.snapshot()["where"] == "files"
+    saved = json.loads(desk.config_path.read_text())
+    assert saved["covers_apply"] == "files" and saved[core.COVERS_CHOSEN_KEY] is True
+    assert saved["host"] == "1.2.3.4", "the rest of the settings is kept"
+
+
+def test_apply_says_which_files_changed_and_where(desk):
+    snap = checked(desk)
+    ids = {a["album"]: a["id"] for a in snap["items"]}
+    desk.set_custom(ids["Nothing"], JPEG)
+    assert desk.start_apply([ids["Nothing"]], "files", "fr") == 1
+    assert hap_coverdesk.wait_idle(desk)
+    out = desk.snapshot()["outcome"]
+    assert core.covers_choice(desk.config_path) == "files", "applying is an answer too"
+    lines = out["lines"]
+    assert lines[0].startswith("Terminé : 1 album(s), 1 fichier(s)")
+    assert lines[1] == f"1 fichier(s) modifié(s) dans votre musique : {desk.music}"
+    listing = next(ln for ln in lines if "liste complète" in ln).split(" : ", 1)[1]
+    assert lines[-1].startswith("Cliquez sur Synchroniser"), "files: the sync sends them on"
+    text = Path(listing).read_text(encoding="utf-8").splitlines()
+    assert text[0] == "Vos fichiers"
+    assert text[1] == str(desk.music / "Nobody" / "Nothing" / "01.flac")
+    # In your files only: the player's copy is untouched.
+    data = desk.conn.files["/Nobody/Nothing/01.flac"]
+    assert not hc.read_tags(io.BytesIO(data), "x.flac", len(data)).picture
+
+
+def test_change_lines_on_the_player(tmp_path):
+    cfg = {"host": "1.2.3.4", "maps": [], "_path": str(tmp_path / "hap_sync.json")}
+    r = core.CoverApplyResult(1, 2, 0, "", [("player", f"{SHARE}/A/01.flac")] * 2)
+    lines = hap_coverdesk.change_lines(cfg, r, "en")
+    assert f"2 file(s) changed on the HAP: {SHARE}" in lines
+    listing = next(ln for ln in lines if "full list" in ln).split(": ", 1)[1]
+    assert Path(listing).read_text(encoding="utf-8").startswith("On the HAP (//1.2.3.4/)\n")
+    none = core.CoverApplyResult(0, 0, 0, "", [])
+    assert "No file was changed." in hap_coverdesk.change_lines(cfg, none, "en")

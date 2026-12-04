@@ -1225,8 +1225,12 @@ class HAPHandler(BaseHTTPRequestHandler):
 
     def _post_covers_apply(self, params: dict) -> dict:
         ids = [int(i) for i in params.get("ids") or []]
-        where = str(params.get("where", "player"))
-        return self._post_covers(lambda d: {"started": d.start_apply(ids, where)})
+        where = str(params.get("where", ""))
+        lang = i18n.normalize_lang(str(params.get("lang", ""))) or "en"
+        return self._post_covers(lambda d: {"started": d.start_apply(ids, where, lang)})
+
+    def _post_covers_where(self, params: dict) -> dict:
+        return self._post_covers(lambda d: d.set_where(str(params.get("where", ""))))
 
     def _post_library_sync(self, params: dict) -> dict:
         if self.copy is None:
@@ -1278,6 +1282,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/covers/choose": _post_covers_choose,
         "/api/covers/custom": _post_covers_custom,
         "/api/covers/apply": _post_covers_apply,
+        "/api/covers/where": _post_covers_where,
         "/api/set-favorite": _post_set_favorite,
         "/api/playlist/remove": _post_playlist_remove,
         "/api/playlist/move": _post_playlist_move,

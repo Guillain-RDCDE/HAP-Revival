@@ -31,10 +31,48 @@ from typing import Any
 
 import hap_covers
 import hap_sync
+import i18n
 
 #: A cover the owner gives is refused above this size (the page sends a JPEG it
 #: has already scaled down to COVER_SIDE pixels, so this only stops accidents).
 MAX_CUSTOM_BYTES = 8 * 1024 * 1024
+
+
+def change_lines(cfg: dict, result, lang: str, where: str = "") -> list[str]:
+    """After an Apply: what changed, where, and where the full list is (the log's lines,
+    the same sentences as the web page's)."""
+    out = [
+        "",
+        i18n.t(
+            "gui.log.covers_done",
+            lang,
+            albums=result.albums,
+            files=result.files,
+            failed=result.failed,
+        ),
+    ]
+    mine, shares = hap_sync.cover_change_roots(cfg, result)
+    n_mine = sum(1 for kind, _ in result.changed if kind == "files")
+    n_hap = len(result.changed) - n_mine
+    if n_mine:
+        out.append(i18n.t("covers.changed.files", lang, n=n_mine, where=", ".join(mine)))
+    if n_hap:
+        out.append(i18n.t("covers.changed.player", lang, n=n_hap, where=", ".join(shares)))
+    if not result.changed:
+        out.append(i18n.t("covers.changed.none", lang))
+    if result.backup:
+        out.append(i18n.t("gui.log.covers_backup", lang, path=result.backup))
+    listing = hap_sync.write_cover_changes(
+        cfg,
+        result,
+        i18n.t("covers.changes.files", lang),
+        i18n.t("covers.changes.player", lang),
+    )
+    if listing:
+        out.append(i18n.t("covers.changed.list", lang, path=listing))
+    if where == "files" and n_mine:
+        out.append(i18n.t("gui.log.covers_next_sync", lang))
+    return out
 
 
 class DeskError(Exception):
@@ -231,7 +269,15 @@ class CoverDesk:
 
     # ---- applying
 
-    def start_apply(self, indexes: list[int], where: str) -> int:
+    def set_where(self, where: str) -> None:
+        """The owner's answer to "where should the covers go?", kept in the settings
+        HAP Manager reads too."""
+        if where not in hap_sync.COVER_TARGETS:
+            raise DeskError("where")
+        hap_sync.remember_covers_choice(self.config_path, where)
+        self._bump()
+
+    def start_apply(self, indexes: list[int], where: str, lang: str = "en") -> int:
         if where not in hap_sync.COVER_TARGETS:
             raise DeskError("where")
         with self._lock:
@@ -249,11 +295,14 @@ class CoverDesk:
             self._stop.clear()
             self.outcome = {}
             self.progress = {"phase": "applying", "i": 0, "total": len(chosen)}
+        hap_sync.remember_covers_choice(self.config_path, where)
         self._bump()
-        threading.Thread(target=self._apply, args=(chosen, where), daemon=True).start()
+        threading.Thread(target=self._apply, args=(chosen, where, lang), daemon=True).start()
         return len(chosen)
 
-    def _apply(self, chosen: list[tuple[int, hap_covers.AuditAlbum]], where: str) -> None:
+    def _apply(
+        self, chosen: list[tuple[int, hap_covers.AuditAlbum]], where: str, lang: str = "en"
+    ) -> None:
         cfg = self.config()
         lazy = hap_sync.LazySmb(cfg["host"])
         index_of = {id(a): i for i, a in chosen}
@@ -284,6 +333,7 @@ class CoverDesk:
                 on_event=event,
                 should_cancel=self._stop.is_set,
             )
+            lines = [line for line in change_lines(cfg, r, lang, where) if line]
             with self._lock:
                 self.outcome = {
                     "kind": "apply",
@@ -293,6 +343,7 @@ class CoverDesk:
                     "failed": r.failed,
                     "backup": r.backup,
                     "stopped": self._stop.is_set(),
+                    "lines": lines,
                 }
         except Exception as e:  # SMB down mid-way: what was done stays done
             with self._lock:
@@ -320,7 +371,8 @@ class CoverDesk:
                 "counts": counts,
                 "checked": report is not None,
                 "revision": self.revision,
-                "where": self.config().get("covers_apply") or "player",
+                # "" until the owner has answered: the page then asks before applying.
+                "where": hap_sync.covers_choice(self.config_path),
                 "items": items,
             }
 

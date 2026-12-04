@@ -243,3 +243,26 @@ def test_config_remembers_where_covers_go(tmp_path):
 
 def test_jpeg_fixture_is_a_jpeg():
     assert hc.is_jpeg(JPEG)
+
+
+def test_the_owners_answer_is_kept_apart_from_the_default(tmp_path):
+    path = tmp_path / "hap_sync.json"
+    assert core.covers_choice(path) == ""
+    core.save_config(path, "1.2.3.4", "", [], covers_apply="player")
+    assert core.covers_choice(path) == "", "a default is not an answer"
+    core.remember_covers_choice(path, "files")
+    assert core.covers_choice(path) == "files"
+    core.save_config(path, "1.2.3.5", "", [])  # HAP Manager saving its settings
+    assert core.covers_choice(path) == "files"
+    with pytest.raises(ValueError):
+        core.remember_covers_choice(path, "moon")
+
+
+def test_apply_lists_every_file_it_changed(world):
+    report = _audit(world)
+    r = core.apply_covers(world.cfg, world.lazy, report, report.missing, "both")
+    mine = sorted(p for kind, p in r.changed if kind == "files")
+    hap = sorted(p for kind, p in r.changed if kind == "player")
+    assert mine == sorted(str(world.album / n) for n in world.tracks)
+    assert hap == sorted(f"{SHARE}/Portishead/Dummy (1994)/{n}" for n in world.tracks)
+    assert core.cover_change_roots(world.cfg, r) == ([str(world.music)], [SHARE])

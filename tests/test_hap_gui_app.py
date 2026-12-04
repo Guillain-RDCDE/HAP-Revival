@@ -10,8 +10,10 @@ Skipped where there is no display; run under `xvfb-run` on Linux.
 
 import gc
 import json
+import os
 import queue
 import time
+from pathlib import Path
 
 import pytest
 
@@ -620,17 +622,37 @@ def test_covers_tab_checks_lists_ticks_and_applies(app, monkeypatch, tmp_path):
     app._sort_covers("artist")
     app._sort_covers("tick")
 
-    app.covers_where_var.set("files")
+    # Never answered: the first Apply asks where the covers go, nothing pre-chosen.
+    import hap_sync as core
+
+    data = json.loads(hap_gui.CONFIG_PATH.read_text(encoding="utf-8"))
+    data.pop(core.COVERS_CHOSEN_KEY, None)
+    hap_gui.CONFIG_PATH.write_text(json.dumps(data), encoding="utf-8")
+    asked = []
+    monkeypatch.setattr(app, "_ask_cover_where", lambda: asked.append(1) or "")
+    app.on_covers_apply()  # cancelled: nothing happens
+    assert asked == [1] and not app.busy
+    monkeypatch.setattr(app, "_ask_cover_where", lambda: asked.append(2) or "files")
     monkeypatch.setattr(hap_gui.messagebox, "askyesno", lambda *a, **k: True)
     app.on_covers_apply()
     drain(app)
+    assert asked == [1, 2]
     text = log_text(app.covers_log)
     assert "Done: 1 album(s), 2 file(s) updated, 0 failed." in text
     assert "Your original files were copied to:" in text and "Transfer tab" in text
+    root = os.path.abspath(app._collect_maps()[0]["local"])
+    assert f"2 file(s) changed in your music: {root}" in text
+    assert text.count("Done: 1 album(s)") == 1
+    [listing] = [ln.split(": ", 1)[1] for ln in text.splitlines() if "full list" in ln]
+    listed = Path(listing).read_text(encoding="utf-8").splitlines()
+    assert listed[0] == "Your files" and str(music / "01.flac") in listed
     assert hap_covers.read_file_tags(str(music / "01.flac")).picture
     saved = json.loads(hap_gui.CONFIG_PATH.read_text(encoding="utf-8"))
-    assert saved["covers_apply"] == "files"
-    app.covers_where_var.set("player")
+    assert saved["covers_apply"] == "files" and saved[core.COVERS_CHOSEN_KEY] is True
+    assert app.covers_where_var.get() == "files"
+    # Answered: it is not asked again, and closing the window keeps the answer.
+    app._persist()
+    assert core.covers_choice(hap_gui.CONFIG_PATH) == "files"
 
 
 def test_sync_when_nothing_changed(app, monkeypatch, tmp_path):

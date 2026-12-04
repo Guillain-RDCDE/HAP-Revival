@@ -52,6 +52,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+import hap_coverdesk
 import hap_list_gui
 import hap_sidenav
 import hap_update
@@ -172,7 +173,8 @@ class App:
         # exceptions. Tick this only for the rare "add without overwriting anything" case.
         self.new_only_var = tk.BooleanVar(value=False)
         # Where the covers go (Covers tab): remembered in hap_sync.json, the HAP by default.
-        self.covers_where_var = tk.StringVar(value=cfg.get("covers_apply") or "player")
+        # Where the covers go: empty until the owner has answered (asked at the first Apply).
+        self.covers_where_var = tk.StringVar(value=core.covers_choice(CONFIG_PATH))
         self._cover_report: core.CoverAudit | None = None
         self._cover_rows: dict[str, object] = {}  # tree item -> hap_covers.AuditAlbum
         self._cover_ticks: dict[str, bool] = {}
@@ -509,7 +511,12 @@ class App:
         self._reg(where, "gui.covers.where")
         where.pack(fill="x", padx=8, pady=4)
         for i, target in enumerate(core.COVER_TARGETS):
-            rb = ttk.Radiobutton(where, variable=self.covers_where_var, value=target)
+            rb = ttk.Radiobutton(
+                where,
+                variable=self.covers_where_var,
+                value=target,
+                command=self._remember_cover_where,
+            )
             self._reg(rb, f"gui.covers.to_{target}")
             rb.grid(row=i, column=0, sticky="w", padx=6)
             explain = ttk.Label(where, foreground="#888")
@@ -1214,7 +1221,6 @@ class App:
                 self.host_var.get().strip(),
                 self.mac_var.get().strip(),
                 self._collect_maps(),
-                covers_apply=self.covers_where_var.get(),
             )
             self._info("gui.msg.config_saved", path=CONFIG_PATH)
         except OSError as e:
@@ -1236,7 +1242,6 @@ class App:
                 host,
                 self.mac_var.get().strip(),
                 maps,
-                covers_apply=self.covers_where_var.get(),
             )
 
     def _on_close(self) -> None:
@@ -1923,9 +1928,14 @@ class App:
         if not chosen:
             self._warn("gui.covers.nothing_ticked")
             return
-        where = self.covers_where_var.get()
-        if where not in core.COVER_TARGETS:
-            where = "player"
+        # The answer may have been given in the web page since: the file decides.
+        where = core.covers_choice(CONFIG_PATH)
+        if not where:
+            where = self._ask_cover_where()
+            if not where:
+                return
+            core.remember_covers_choice(CONFIG_PATH, where)
+        self.covers_where_var.set(where)
         if where != "files" and not self._need_pysmb():
             return
         label = self._T(f"gui.covers.to_{where}")
@@ -1935,6 +1945,7 @@ class App:
             return
         self._persist()
         cfg = self._cfg()
+        lang = self.lang
 
         def job():
             lazy = core.LazySmb(cfg["host"])
@@ -1950,18 +1961,77 @@ class App:
                 )
             finally:
                 lazy.close()
-            self._emit(
-                "log",
-                line="\n"
-                + self._T("gui.log.covers_done", albums=r.albums, files=r.files, failed=r.failed),
-            )
-            if r.backup:
-                self._log_t("gui.log.covers_backup", path=r.backup)
-            if where == "files":
-                self._log_t("gui.log.covers_next_sync")
+            for line in hap_coverdesk.change_lines(cfg, r, lang, where):
+                self._emit("log", line=line)
             self._status_t("gui.status.ready")
 
         self._run_async(job, self.covers_log)
+
+    def _remember_cover_where(self) -> None:
+        """A choice made in the tab is the owner's answer: kept at once."""
+        where = self.covers_where_var.get()
+        if where in core.COVER_TARGETS:
+            with contextlib.suppress(OSError):
+                core.remember_covers_choice(CONFIG_PATH, where)
+
+    def _ask_cover_where(self) -> str:
+        """Asked once, before the first Apply: where should the covers go? "" if cancelled."""
+        win = tk.Toplevel(self.root)
+        win.title(self._T("gui.covers.where"))
+        win.transient(self.root)
+        win.resizable(False, False)
+        frame = ttk.Frame(win, padding=18)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame, text=self._T("gui.covers.ask.title"), font=("TkDefaultFont", 12, "bold")
+        ).pack(anchor="w")
+        ttk.Label(frame, text=self._T("gui.covers.ask.intro"), wraplength=520, justify="left").pack(
+            anchor="w", pady=(4, 10)
+        )
+        choice = tk.StringVar(value="")
+        buttons: list[ttk.Button] = []
+        for target in ("files", "player", "both"):
+            box = ttk.Frame(frame, padding=(0, 6))
+            box.pack(fill="x")
+            title = self._T(f"gui.covers.to_{target}")
+            if target == "files":
+                title += "  —  " + self._T("gui.covers.ask.advised")
+            ttk.Radiobutton(
+                box,
+                text=title,
+                variable=choice,
+                value=target,
+                command=lambda: [b.configure(state="normal") for b in buttons],
+            ).pack(anchor="w")
+            ttk.Label(
+                box,
+                text=self._T(f"gui.covers.ask.{target}"),
+                foreground="#777",
+                wraplength=500,
+                justify="left",
+            ).pack(anchor="w", padx=(24, 0))
+        ttk.Label(frame, text=self._T("gui.covers.ask.later"), foreground="#777").pack(
+            anchor="w", pady=(8, 0)
+        )
+        row = ttk.Frame(frame)
+        row.pack(fill="x", pady=(14, 0))
+        answer = [""]
+
+        def done(ok: bool) -> None:
+            answer[0] = choice.get() if ok else ""
+            win.destroy()
+
+        ok_btn = ttk.Button(row, text=self._T("gui.covers.ask.ok"), command=lambda: done(True))
+        ok_btn.configure(state="disabled")  # nothing is chosen for the owner
+        buttons.append(ok_btn)
+        ok_btn.pack(side="right")
+        ttk.Button(row, text=self._T("gui.btn.cancel"), command=lambda: done(False)).pack(
+            side="right", padx=6
+        )
+        win.protocol("WM_DELETE_WINDOW", lambda: done(False))
+        win.grab_set()
+        self.root.wait_window(win)
+        return answer[0]
 
     def _cover_apply_event(self, kind: str, **d) -> None:
         """Apply progress (worker thread)."""

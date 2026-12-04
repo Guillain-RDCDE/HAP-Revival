@@ -36,6 +36,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/artistbase/fetch_famous.py`: the well-known musicians of Wikidata (31 680 with 15
   Wikipedia articles or more), fetched and cropped batch by batch for the base.
 
+## [hap-sync-v1.2.2] — 2026-12-04
+
+HAP Manager 1.2.2: before the first cover goes anywhere, it asks where.
+
+### Changed (2026-12-04, where the covers go)
+
+- **Asked once, remembered.** The first **Apply** (in the Covers tab or the web page's Covers
+  page) asks where the covers go, with nothing chosen in advance: *In my files* (advised when your
+  music lives elsewhere and is copied to the HAP: your files stay the reference and your usual
+  sync carries the covers on), *On the HAP only*, or *Both*, each explained in a sentence. The
+  answer is kept in `hap_sync.json` (`covers_where_chosen`) and shared by the window and the page;
+  the page no longer keeps its own choice in the browser. Before, *On the HAP* was silently the
+  default.
+- **What changed, and where.** After an Apply, the log and the page say how many files changed in
+  your music and on the HAP, in which folders, where the originals were backed up, and where the
+  full list of the files is (`.hap_sync_cache/cover-changes-<date>.txt`). The command line prints
+  the same.
+
 ## [hap-sync-v1.2.1] — 2026-12-04
 
 HAP Manager 1.2.1: the cover check takes seconds instead of an hour, and the tabs stand up in a
