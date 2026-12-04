@@ -604,6 +604,7 @@
   "gui.status.covers_looking": "Looking up on MusicBrainz: {i}/{total} — {rel}",
   "gui.status.covers_catalogue": "Reading the player's catalogue…",
   "gui.log.covers_catalogue_failed": "The player's catalogue is not available ({error}): the albums' files are read instead.",
+  "gui.log.covers_quiet_failed": "The quiet refresh of the covers did not work ({error}). Click “Check covers” to try again.",
   "gui.covers.last_check": "Last check ({when}): {have} album(s) with a cover, {missing} without. Updating quietly…",
   "gui.log.covers_offline": "MusicBrainz cannot be reached (offline?): only what is already known is listed.",
   "gui.log.cover_file_failed": "  Failed: {rel} — {error}",

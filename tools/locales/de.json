@@ -604,6 +604,7 @@
   "gui.status.covers_looking": "Suche auf MusicBrainz: {i}/{total} — {rel}",
   "gui.status.covers_catalogue": "Katalog des Players wird gelesen…",
   "gui.log.covers_catalogue_failed": "Der Katalog des Players ist nicht verfügbar ({error}): stattdessen werden die Dateien der Alben gelesen.",
+  "gui.log.covers_quiet_failed": "Die Aktualisierung der Cover im Hintergrund hat nicht geklappt ({error}). Klicken Sie auf „Cover prüfen“, um es erneut zu versuchen.",
   "gui.covers.last_check": "Letzte Prüfung ({when}): {have} Album/Alben mit Cover, {missing} ohne. Wird im Hintergrund aktualisiert…",
   "gui.log.covers_offline": "MusicBrainz ist nicht erreichbar (offline?): nur Bekanntes wird angezeigt.",
   "gui.log.cover_file_failed": "  Fehlgeschlagen: {rel} — {error}",

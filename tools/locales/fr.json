@@ -604,6 +604,7 @@
   "gui.status.covers_looking": "Recherche sur MusicBrainz : {i}/{total} — {rel}",
   "gui.status.covers_catalogue": "Lecture du catalogue de la platine…",
   "gui.log.covers_catalogue_failed": "Le catalogue de la platine n'est pas disponible ({error}) : les fichiers des albums sont lus à la place.",
+  "gui.log.covers_quiet_failed": "La mise à jour discrète des pochettes n'a pas marché ({error}). Cliquez sur « Vérifier les pochettes » pour réessayer.",
   "gui.covers.last_check": "Dernier contrôle ({when}) : {have} album(s) avec pochette, {missing} sans. Mise à jour discrète…",
   "gui.log.covers_offline": "MusicBrainz est injoignable (hors ligne ?) : seul ce qui est déjà connu est affiché.",
   "gui.log.cover_file_failed": "  Échec : {rel} — {error}",

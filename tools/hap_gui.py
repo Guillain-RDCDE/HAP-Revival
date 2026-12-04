@@ -1792,6 +1792,13 @@ class App:
                     should_cancel=self.stop_event.is_set,
                     player_art=player_art,
                 )
+            except Exception as e:
+                if not quiet:
+                    raise  # a dialog, as for any job the owner started
+                # Nobody asked: a line in the log, no dialog over whatever they are doing.
+                self._log_t("gui.log.covers_quiet_failed", error=str(e))
+                self._status_t("gui.status.ready")
+                return
             finally:
                 lazy.close()
             self._emit("covers_report", report=report)

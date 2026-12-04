@@ -604,6 +604,7 @@
   "gui.status.covers_looking": "Ricerca su MusicBrainz: {i}/{total} — {rel}",
   "gui.status.covers_catalogue": "Lettura del catalogo del lettore…",
   "gui.log.covers_catalogue_failed": "Il catalogo del lettore non è disponibile ({error}): vengono letti i file degli album.",
+  "gui.log.covers_quiet_failed": "L'aggiornamento discreto delle copertine non è riuscito ({error}). Fai clic su «Controlla copertine» per riprovare.",
   "gui.covers.last_check": "Ultimo controllo ({when}): {have} album con copertina, {missing} senza. Aggiornamento in background…",
   "gui.log.covers_offline": "MusicBrainz non è raggiungibile (offline?): viene mostrato solo ciò che è già noto.",
   "gui.log.cover_file_failed": "  Non riuscito: {rel} — {error}",

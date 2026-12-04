@@ -54,7 +54,8 @@ side column.
 - **Nothing learned is lost.** The cover state is written every 25 files read on the share; it
   used to be written only at the end, so a check stopped or cut off started again from nothing.
 - **The Covers tab opens on the last check** (`covers-last-check.json` next to the settings) and
-  refreshes it quietly in the background the first time it is shown.
+  refreshes it quietly in the background the first time it is shown. A quiet refresh that fails
+  (player asleep, share unreachable) says so in a line of the log, never in a dialog.
 - **Listing your music folders is faster**: `local_index` takes the size and date from the
   directory listing instead of asking for each file again (7 s saved on 96 000 files, much more
   on a cold disk).

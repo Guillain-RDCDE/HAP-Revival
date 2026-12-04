@@ -1171,3 +1171,25 @@ def test_the_quiet_refresh_asks_nothing(app, monkeypatch):
     app.host_var.set("")
     app.on_covers_check(quiet=True)
     assert warned == [] and not app.busy
+
+
+def test_a_failed_quiet_refresh_writes_a_line_not_a_dialog(app, monkeypatch, tmp_path):
+    import hap_gui
+
+    import hap_sync
+
+    _ready_to_sync(app, monkeypatch, tmp_path)
+
+    def broken(*a, **k):
+        raise hap_sync.SmbError("SMB connection to 10.0.0.9 failed")
+
+    monkeypatch.setattr(hap_sync, "audit_covers", broken)
+    errors = []
+    monkeypatch.setattr(hap_gui.messagebox, "showerror", lambda *a, **k: errors.append(a))
+    app.on_covers_check(quiet=True)
+    drain(app)
+    assert errors == []
+    assert "The quiet refresh of the covers did not work" in log_text(app.covers_log)
+    app.on_covers_check()  # asked for: the dialog, as before
+    drain(app)
+    assert len(errors) == 1

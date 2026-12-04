@@ -604,6 +604,7 @@
   "gui.status.covers_looking": "Buscando en MusicBrainz: {i}/{total} — {rel}",
   "gui.status.covers_catalogue": "Leyendo el catálogo del reproductor…",
   "gui.log.covers_catalogue_failed": "El catálogo del reproductor no está disponible ({error}): se leen los archivos de los álbumes.",
+  "gui.log.covers_quiet_failed": "La actualización discreta de las portadas no funcionó ({error}). Pulse «Comprobar portadas» para volver a intentarlo.",
   "gui.covers.last_check": "Última comprobación ({when}): {have} álbum(es) con portada, {missing} sin. Actualizando en segundo plano…",
   "gui.log.covers_offline": "No se puede acceder a MusicBrainz (¿sin conexión?): solo se muestra lo ya conocido.",
   "gui.log.cover_file_failed": "  Error: {rel} — {error}",

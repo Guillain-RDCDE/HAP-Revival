@@ -604,6 +604,7 @@
   "gui.status.covers_looking": "MusicBrainz で検索中: {i}/{total} — {rel}",
   "gui.status.covers_catalogue": "プレーヤーのカタログを読み込み中…",
   "gui.log.covers_catalogue_failed": "プレーヤーのカタログを取得できません（{error}）。代わりにアルバムのファイルを読み込みます。",
+  "gui.log.covers_quiet_failed": "ジャケットのバックグラウンド更新に失敗しました（{error}）。「ジャケットを確認」をクリックしてやり直してください。",
   "gui.covers.last_check": "前回のチェック（{when}）：ジャケットあり {have} 件、なし {missing} 件。バックグラウンドで更新中…",
   "gui.log.covers_offline": "MusicBrainz に接続できません (オフライン?): わかっている結果だけを表示します。",
   "gui.log.cover_file_failed": "  失敗: {rel} — {error}",
