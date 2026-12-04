@@ -1101,3 +1101,73 @@ def test_the_mac_app_sends_an_update_to_the_release_page(app, monkeypatch):
     monkeypatch.setattr(hap_update, "apply", lambda *a, **k: pytest.fail("no self-replace"))
     app.on_update()
     assert opened == [_release().url]
+
+
+def test_the_tabs_stand_up_in_a_side_column(app):
+    import hap_sidenav
+
+    nav = app.notebook
+    assert isinstance(nav, hap_sidenav.SideNav)
+    # The Music heading shows its first page; its three pages sit under it.
+    app.show_tab("music")
+    assert nav.select() == str(app._tab_frames["music"])
+    music = nav._entries[str(app._tab_frames["music"])]
+    assert len(music.children) == 3
+    assert str(nav.current()) == str(music.children[0])
+    nav.select(music.children[2])
+    assert nav.select() == str(app._tab_frames["music"])  # still under Music
+    # Retranslating renames the entries.
+    app._set_language("fr")
+    assert nav._entries[str(app._tab_frames["covers"])].label.cget("text") == "Pochettes"
+    app._set_language("en")
+    assert nav._entries[str(app._tab_frames["covers"])].label.cget("text") == "Covers"
+
+
+def test_the_covers_tab_shows_the_last_check_at_once(app, monkeypatch):
+    import hap_sync
+
+    cfg = app._cfg()
+    hap_sync.write_json(
+        hap_sync.cover_summary_file(cfg, create=True),
+        {
+            "when": "2026-12-03 20:00",
+            "have": 1990,
+            "missing": [
+                {
+                    "rel": "Air/Moon Safari",
+                    "artist": "Air",
+                    "album": "Moon Safari",
+                    "status": "found",
+                    "detail": "",
+                    "found": "Air — Moon Safari",
+                }
+            ],
+        },
+    )
+    started = []
+    monkeypatch.setattr(app, "on_covers_check", lambda quiet=False: started.append(quiet))
+    app._cover_report = None
+    app._covers_refreshed = False
+    app.show_tab("covers")
+    app.root.update()
+    assert started == [True]  # the quiet refresh, once
+    assert app.covers_summary.cget("text").startswith("Last check (2026-12-03 20:00): 1990")
+    [iid] = app.covers_tree.get_children()
+    assert app.covers_tree.item(iid, "values")[1:] == (
+        "Air/Moon Safari",
+        "Air",
+        "Moon Safari",
+        "Found: Air — Moon Safari",
+    )
+    app.show_tab("player")
+    app.show_tab("covers")
+    app.root.update()
+    assert started == [True]
+
+
+def test_the_quiet_refresh_asks_nothing(app, monkeypatch):
+    warned = []
+    monkeypatch.setattr(app, "_warn", lambda key, **k: warned.append(key))
+    app.host_var.set("")
+    app.on_covers_check(quiet=True)
+    assert warned == [] and not app.busy

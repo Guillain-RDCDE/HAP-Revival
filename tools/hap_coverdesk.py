@@ -58,6 +58,8 @@ class CoverDesk:
         self.revision = 0  # bumped on every change: the page reloads its list on it
         #: Makes the MusicBrainz client from the cache folder (tests pass a fake).
         self.finder_factory: Callable[[Path], hap_covers.CoverFinder] = hap_covers.CoverFinder
+        #: Which folders the player already shows with a cover (tests pass a fake).
+        self.player_index: Callable[..., dict] = hap_sync.player_cover_index
 
     # ---- configuration (read from disk each time: HAP Manager may change it)
 
@@ -120,6 +122,7 @@ class CoverDesk:
             finder = self.finder_factory(hap_sync.cache_dir(cfg))
             with self._lock:
                 self.finder = finder
+            player_art = self.player_index(cfg, on_event=self._check_event)
             report = hap_sync.audit_covers(
                 cfg,
                 lazy,
@@ -128,6 +131,7 @@ class CoverDesk:
                 on_event=self._check_event,
                 should_cancel=self._stop.is_set,
                 finder=finder,
+                player_art=player_art,
             )
             with self._lock:
                 self.report, self.items = report, list(report.missing)
@@ -143,7 +147,9 @@ class CoverDesk:
 
     def _check_event(self, kind: str, **d: Any) -> None:
         with self._lock:
-            if kind == "cover_check":
+            if kind == "covers_catalogue":
+                self.progress = {"phase": "listing"}
+            elif kind == "cover_check":
                 self.progress = {"phase": "checking", "i": d["i"], "total": d["total"]}
             elif kind == "cover_lookup":
                 self.progress = {"phase": "looking", "i": d["i"], "total": d["total"]}

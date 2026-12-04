@@ -1079,9 +1079,13 @@ def audit(
     embedded_on_player: Callable[[str, int], bool] | None = None,
     on_event: Callable[..., None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
+    player_shows: Callable[[AuditAlbum], bool] | None = None,
 ) -> list[AuditAlbum]:
     """Check every album's art, then look up the ones without. Writes nothing (but the
     lookup cache). Returns the albums missing a cover, in path order.
+
+    `player_shows(album)`: True when the player's own catalogue already shows a cover
+    for it; such an album is settled without reading a single file.
 
     `on_event(kind, **data)`: 'cover_check' (i, total, rel) every PROGRESS_EVERY albums,
     'cover_lookup' (i, total, rel), 'covers_offline' once, 'cover_result' (album).
@@ -1093,6 +1097,9 @@ def audit(
             return missing
         if i == 1 or i % PROGRESS_EVERY == 0:
             emit("cover_check", i=i, total=len(albums), rel=a.rel)
+        if player_shows is not None and player_shows(a):
+            a.status = "has_art"
+            continue
         try:
             check_art(a, read_remote, embedded_on_player)
         except Exception as e:  # an SMB read of the player's copy failed

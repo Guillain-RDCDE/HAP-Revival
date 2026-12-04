@@ -53,6 +53,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import hap_list_gui
+import hap_sidenav
 import hap_update
 
 import discover
@@ -141,8 +142,8 @@ class App:
         self._i18n: list = []  # (apply_fn, key) pairs retranslated on language change
         self.root.title(self._T("gui.window_title"))
         _set_window_icon(self.root)
-        self.root.geometry("940x700")
-        self.root.minsize(800, 560)
+        self.root.geometry("1100x720")
+        self.root.minsize(960, 600)
 
         self.q: queue.Queue = queue.Queue()
         self.stop_event = threading.Event()
@@ -176,6 +177,7 @@ class App:
         self._cover_rows: dict[str, object] = {}  # tree item -> hap_covers.AuditAlbum
         self._cover_ticks: dict[str, bool] = {}
         self._cover_sort: tuple[str, bool] = ("", False)
+        self._covers_refreshed = False  # the quiet refresh runs on the tab's first visit
         self.map_rows: list[dict] = []
 
         self._build_menu()
@@ -219,8 +221,8 @@ class App:
         self._i18n.append((lambda s: widget.configure(text=s), key))
         widget.configure(text=self._T(key))
 
-    def _reg_tab(self, nb: ttk.Notebook, tab, key: str) -> None:
-        """Register a Notebook tab's title for retranslation."""
+    def _reg_tab(self, nb: hap_sidenav.SideNav, tab, key: str) -> None:
+        """Register a tab's title for retranslation."""
         self._i18n.append((lambda s: nb.tab(tab, text=s), key))
         nb.tab(tab, text=self._T(key))
 
@@ -319,35 +321,50 @@ class App:
         self.update_btn = ttk.Button(footer, command=self.on_update)
         self._i18n.append((lambda s: self._refresh_update_button(), "gui.update.btn"))
 
+    #: The symbol beside each page in the side column.
+    TAB_ICONS = {
+        "player": "▶",
+        "music": "♫",
+        "transfer": "⇅",
+        "validate": "✓",
+        "compare": "≡",
+        "covers": "▦",
+        "spotify": "♥",
+        "repairs": "⚙",
+    }
+
     def _build_tabs(self) -> None:
-        nb = ttk.Notebook(self.root)
-        nb.pack(fill="both", expand=True, padx=10, pady=(10, 4))
+        """The pages, behind a column of tabs standing up on the left (hap_sidenav)."""
+        nb = hap_sidenav.SideNav(self.root, title="HAP Manager", on_change=self._on_page_shown)
+        nb.pack(fill="both", expand=True)
         self.notebook = nb
-        self._tab_frames: dict[str, ttk.Frame] = {}
+        self._tab_frames: dict[str, tk.Widget] = {}
         self._build_player_tab(nb)
         music = ttk.Frame(nb)
-        nb.add(music, text="Music")
+        nb.add(music, text="Music", icon=self.TAB_ICONS["music"])
         self._reg_tab(nb, music, "gui.tab.music")
         self._tab_frames["music"] = music
-        inner = ttk.Notebook(music)
-        inner.pack(fill="both", expand=True, padx=4, pady=4)
-        self.music_notebook = inner
-        self._build_transfer_tab(inner)
-        self._build_validate_tab(inner)
-        self._build_diff_tab(inner)
+        with nb.group(music):
+            self._build_transfer_tab(nb)
+            self._build_validate_tab(nb)
+            self._build_diff_tab(nb)
         self._build_covers_tab(nb)
         self._build_spotify_tab(nb)
         self._build_fix_tab(nb)
+
+    def _on_page_shown(self, frame: tk.Widget) -> None:
+        if str(frame) == str(self._tab_frames.get("covers", "")):
+            self.root.after_idle(self._on_covers_shown)
 
     def show_tab(self, name: str) -> None:
         frame = self._tab_frames.get(name)
         if frame is not None:
             self.notebook.select(frame)
 
-    def _build_player_tab(self, nb: ttk.Notebook) -> None:
+    def _build_player_tab(self, nb: hap_sidenav.SideNav) -> None:
         """Find the player, see that it answers, wake it, and start the phone remote."""
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Player")
+        nb.add(tab, text="Player", icon=self.TAB_ICONS["player"])
         self._reg_tab(nb, tab, "gui.tab.player")
         self._tab_frames["player"] = tab
 
@@ -415,9 +432,9 @@ class App:
         )
         self.player_log = self._make_log(tab)
 
-    def _build_spotify_tab(self, nb: ttk.Notebook) -> None:
+    def _build_spotify_tab(self, nb: hap_sidenav.SideNav) -> None:
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Spotify")
+        nb.add(tab, text="Spotify", icon=self.TAB_ICONS["spotify"])
         self._reg_tab(nb, tab, "gui.tab.spotify")
         self._tab_frames["spotify"] = tab
         self.spotify = hap_list_gui.SpotifyTab(
@@ -446,11 +463,11 @@ class App:
     #: The Covers tab's columns, after the tick box.
     COVER_COLUMNS = ("folder", "artist", "album", "result")
 
-    def _build_covers_tab(self, nb: ttk.Notebook) -> None:
+    def _build_covers_tab(self, nb: hap_sidenav.SideNav) -> None:
         """The cover audit: a sentence, a checklist of the albums without a cover, where
         to put them, Apply. Tk shows no JPEG without an image library, so no thumbnails."""
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Covers")
+        nb.add(tab, text="Covers", icon=self.TAB_ICONS["covers"])
         self._reg_tab(nb, tab, "gui.tab.covers")
         self._tab_frames["covers"] = tab
         help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=820)
@@ -464,7 +481,7 @@ class App:
         b_visual = ttk.Button(row, command=self.on_covers_visual)
         self._reg(b_visual, "gui.btn.covers_visual")
         b_visual.pack(side="left", padx=(6, 0))
-        self.covers_summary = ttk.Label(row, justify="left", wraplength=560)
+        self.covers_summary = ttk.Label(row, justify="left", wraplength=470)
         self.covers_summary.pack(side="left", padx=10)
 
         frame = ttk.Frame(tab)
@@ -510,9 +527,9 @@ class App:
         self._action_widgets += [b_check, b_apply]
         self.covers_log = self._make_log(tab)
 
-    def _build_transfer_tab(self, nb: ttk.Notebook) -> None:
+    def _build_transfer_tab(self, nb: hap_sidenav.SideNav) -> None:
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Transfer")
+        nb.add(tab, text="Transfer", icon=self.TAB_ICONS["transfer"])
         self._reg_tab(nb, tab, "gui.tab.transfer")
 
         maps_box = ttk.LabelFrame(tab)
@@ -555,9 +572,9 @@ class App:
         ttk.Label(tab, textvariable=self.status_var).pack(anchor="w", padx=8, pady=(2, 4))
         self.transfer_log = self._make_log(tab)
 
-    def _build_validate_tab(self, nb: ttk.Notebook) -> None:
+    def _build_validate_tab(self, nb: hap_sidenav.SideNav) -> None:
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Validate")
+        nb.add(tab, text="Validate", icon=self.TAB_ICONS["validate"])
         self._reg_tab(nb, tab, "gui.tab.validate")
         self.validate_dir = tk.StringVar()
         row = ttk.Frame(tab)
@@ -580,9 +597,9 @@ class App:
         help_lbl.pack(anchor="w", padx=8, pady=(0, 4))
         self.validate_log = self._make_log(tab)
 
-    def _build_diff_tab(self, nb: ttk.Notebook) -> None:
+    def _build_diff_tab(self, nb: hap_sidenav.SideNav) -> None:
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Compare library")
+        nb.add(tab, text="Compare library", icon=self.TAB_ICONS["compare"])
         self._reg_tab(nb, tab, "gui.tab.compare")
         self.diff_db = tk.StringVar()
         self.diff_dir = tk.StringVar()
@@ -613,7 +630,7 @@ class App:
         help_lbl.pack(anchor="w", padx=8, pady=(0, 4))
         self.diff_log = self._make_log(tab)
 
-    def _build_fix_tab(self, nb: ttk.Notebook) -> None:
+    def _build_fix_tab(self, nb: hap_sidenav.SideNav) -> None:
         """What the player's own catalog says is wrong, and where those files are.
 
         This is the tab that turns a report into work: pick a line, open its
@@ -622,7 +639,7 @@ class App:
         rather than failing silently.
         """
         tab = ttk.Frame(nb)
-        nb.add(tab, text="Repairs")
+        nb.add(tab, text="Repairs", icon=self.TAB_ICONS["repairs"])
         self._reg_tab(nb, tab, "gui.tab.fix")
         self._tab_frames["repairs"] = tab
 
@@ -1744,9 +1761,20 @@ class App:
 
     # ---------- covers ----------
 
-    def on_covers_check(self) -> None:
-        """Count the albums with a cover, look the others up, and list them to tick."""
-        if not (self._need_host() and self._need_maps() and self._need_pysmb()):
+    def on_covers_check(self, quiet: bool = False) -> None:
+        """Count the albums with a cover, look the others up, and list them to tick.
+
+        The player's own catalogue settles the albums it already shows with a cover
+        (seconds, not hours); only the others are read. `quiet`: the automatic
+        refresh when the tab opens, which asks nothing and warns about nothing."""
+        if quiet:
+            if self.busy or not self.host_var.get().strip() or not self._collect_maps():
+                return
+            try:
+                import smb  # noqa: F401
+            except ImportError:
+                return
+        elif not (self._need_host() and self._need_maps() and self._need_pysmb()):
             return
         self._persist()
         opts = self._scan_options()
@@ -1754,6 +1782,7 @@ class App:
         def job():
             lazy = core.LazySmb(opts["cfg"]["host"])
             try:
+                player_art = core.player_cover_index(opts["cfg"], on_event=self._cover_audit_event)
                 report = core.audit_covers(
                     opts["cfg"],
                     lazy,
@@ -1761,6 +1790,7 @@ class App:
                     opts["refresh"],
                     on_event=self._cover_audit_event,
                     should_cancel=self.stop_event.is_set,
+                    player_art=player_art,
                 )
             finally:
                 lazy.close()
@@ -1769,9 +1799,52 @@ class App:
 
         self._run_async(job, self.covers_log)
 
+    def _show_last_cover_check(self) -> None:
+        """The last finished check, at once, before the quiet refresh replaces it."""
+        data = core.load_cover_summary(self._cfg())
+        if not data or self._cover_report is not None:
+            return
+        rows = [r for r in data["missing"] if isinstance(r, dict)]
+        self.covers_summary.configure(
+            text=self._T(
+                "gui.covers.last_check",
+                when=str(data.get("when", "")),
+                have=int(data.get("have") or 0),
+                missing=len(rows),
+            )
+        )
+        tree = self.covers_tree
+        tree.delete(*tree.get_children())
+        for r in rows:
+            a = hap_covers.AuditAlbum(
+                "",
+                str(r.get("rel", "")),
+                artist=str(r.get("artist", "")),
+                album=str(r.get("album", "")),
+                status=str(r.get("status", "")),
+                detail=str(r.get("detail", "")),
+            )
+            result = self._cover_result(a) if a.status else ""
+            found = str(r.get("found", ""))
+            if found and a.status in ("found", "uncertain"):
+                result = self._T(f"gui.covers.r.{a.status}", found=found, detail=a.detail)
+            tree.insert("", "end", values=("", a.rel, a.artist, a.album, result))
+
+    def _on_covers_shown(self) -> None:
+        """First visit of the Covers tab: the last check now, a quiet refresh behind it."""
+        if self._covers_refreshed:
+            return
+        self._covers_refreshed = True
+        self._show_last_cover_check()
+        self.on_covers_check(quiet=True)
+
     def _cover_audit_event(self, kind: str, **d) -> None:
         """Audit progress (worker thread): the status line; the lost connection once."""
-        if kind == "cover_check":
+        if kind == "covers_catalogue":
+            self._status_t("gui.status.covers_catalogue")
+        elif kind == "covers_catalogue_failed":
+            self._log_t("gui.log.covers_catalogue_failed", error=d.get("error", ""))
+        elif kind == "cover_check":
             self._status_t("gui.status.covers_checking", i=d["i"], total=d["total"])
         elif kind == "cover_lookup":
             self._status_t("gui.status.covers_looking", i=d["i"], total=d["total"], rel=d["rel"])

@@ -86,6 +86,7 @@ from typing import Any, NamedTuple
 import hap_update
 
 import hap_covers
+import hap_db
 import hap_embed
 from hap_common import (
     API_PORT,
@@ -410,22 +411,43 @@ def local_index(root: str, include_unsupported: bool) -> tuple[list[LocalFile], 
     """
     files: list[LocalFile] = []
     skipped = {"junk": 0, "unsupported": 0}
-    for dirpath, _dirs, names in os.walk(root):
-        for fn in names:
-            kind = classify(fn)
+
+    # os.walk's order (a folder's files, then each sub-folder in turn), but with the
+    # size and date the directory listing already holds: on Windows `DirEntry.stat()`
+    # costs no extra call, where `os.stat` per file took 7 s of a 20 s cover check
+    # for 96 000 files (2026-12-04), and much more on a cold disk.
+    def visit(dirpath: str, prefix: str) -> None:
+        try:
+            with os.scandir(dirpath) as it:
+                entries = list(it)
+        except OSError:
+            return
+        subdirs = []
+        for entry in entries:
+            try:
+                if entry.is_dir():
+                    if not entry.is_symlink():  # os.walk does not follow links either
+                        subdirs.append(entry)
+                    continue
+            except OSError:
+                continue
+            kind = classify(entry.name)
             if kind == "junk":
                 skipped["junk"] += 1
                 continue
             if kind == "unsupported" and not include_unsupported:
                 skipped["unsupported"] += 1
                 continue
-            ap = os.path.join(dirpath, fn)
-            rel = os.path.relpath(ap, root).replace(os.sep, "/")
             try:
-                st = os.stat(ap)
+                st = entry.stat()
             except OSError:
                 continue
-            files.append(LocalFile(rel, ap, st.st_size, kind, st.st_mtime))
+            ap = os.path.join(dirpath, entry.name)
+            files.append(LocalFile(prefix + entry.name, ap, st.st_size, kind, st.st_mtime))
+        for d in subdirs:
+            visit(os.path.join(dirpath, d.name), prefix + d.name + "/")
+
+    visit(root, "")
     return files, skipped
 
 
@@ -979,9 +1001,18 @@ class CoverAudit(NamedTuple):
     finder: hap_covers.CoverFinder
 
 
-def _smb_reader_factory(lazy: LazySmb, share: str, state: dict):
-    """read_remote(rel, size) -> Tags for the audit: the cached answer, else the share."""
+#: The cover state is written every this many files read on the share, so a check
+#: that is stopped or cut off keeps what it learned (it used to be written only at
+#: the end of a share: an interrupted first check started again from nothing).
+COVER_STATE_SAVE_EVERY = 25
+
+
+def _smb_reader_factory(lazy: LazySmb, share: str, state: dict, save=None):
+    """read_remote(rel, size) -> Tags for the audit: the cached answer, else the share.
+
+    `save()` is called every COVER_STATE_SAVE_EVERY new answers."""
     broken: list[str] = []
+    unsaved = [0]
 
     def read_remote(rel: str, size: int) -> hap_covers.Tags:
         hit = state["art"].get(rel)
@@ -996,9 +1027,43 @@ def _smb_reader_factory(lazy: LazySmb, share: str, state: dict):
             raise
         tags = hap_covers.read_tags(hap_covers.SmbReader(conn, share, "/" + rel, size), rel, size)
         state["art"][rel] = [size, tags.picture, tags.artist, tags.album_artist, tags.album]
+        unsaved[0] += 1
+        if save is not None and unsaved[0] >= COVER_STATE_SAVE_EVERY:
+            unsaved[0] = 0
+            with contextlib.suppress(OSError):
+                save()
         return tags
 
     return read_remote
+
+
+def player_cover_index(cfg: dict, on_event=None, client=None) -> dict[int, dict[str, bool]]:
+    """Which album folders the player already shows with a cover, from its own catalogue.
+
+    The catalogue (`hap_db`) is brought up to date first: an answer of "nothing
+    changed" when it is current, a small diff, or one 60 MB copy (15 s) the first
+    time. {} when the player does not hand it over: the check then reads the files,
+    as it always did.
+    """
+    emit = on_event or (lambda *a, **k: None)
+    host = cfg.get("host") or ""
+    if not host:
+        return {}
+    path = hap_db.cache_path(host)
+    emit("covers_catalogue")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # A short answer time: a sleeping player must not hold the check for minutes.
+        hap_db.sync(client or hap_db.DatabaseClient(host, timeout=15.0), path, max_full=1)
+    except Exception as e:  # player busy or asleep, old firmware: an older copy still helps
+        emit("covers_catalogue_failed", error=str(e))
+    if not path.exists():
+        return {}
+    try:
+        return hap_db.folder_art(path)
+    except Exception as e:  # a damaged copy: read the files instead
+        emit("covers_catalogue_failed", error=str(e))
+        return {}
 
 
 def audit_covers(
@@ -1009,8 +1074,14 @@ def audit_covers(
     on_event=None,
     should_cancel=None,
     finder: hap_covers.CoverFinder | None = None,
+    player_art: dict[int, dict[str, bool]] | None = None,
 ) -> CoverAudit:
-    """Check the covers of every album of the HAP maps. Writes nothing but caches."""
+    """Check the covers of every album of the HAP maps. Writes nothing but caches.
+
+    `player_art` (`player_cover_index`) settles at once every album folder the
+    player already shows with a cover; only the others are read. Without it, the
+    first tracks of every album are read, as before.
+    """
     finder = finder or hap_covers.CoverFinder(cache_dir(cfg))
     albums: list = []
     remotes: dict = {}
@@ -1023,7 +1094,11 @@ def audit_covers(
         if share not in remotes:
             remotes[share] = get_remote(cfg, lazy, share, refresh)[0]
             states[share] = load_cover_state(cfg, share)
-            readers[share] = _smb_reader_factory(lazy, share, states[share])
+
+            def save(share=share) -> None:
+                save_cover_state(cfg, share, states[share])
+
+            readers[share] = _smb_reader_factory(lazy, share, states[share], save)
         files, _skipped = local_index(os.path.abspath(m["local"]), include_unsupported=False)
         albums += hap_covers.album_folders(share, ((f.rel, f.path) for f in files), remotes[share])
     missing: list = []
@@ -1037,12 +1112,59 @@ def audit_covers(
             return isinstance(hit, list) and len(hit) == 5 and hit[0] == size and bool(hit[1])
 
         mine = [a for a in albums if a.target == share]
-        missing += hap_covers.audit(
-            mine, finder, readers[share], on_hap, on_event=on_event, should_cancel=should_cancel
-        )
+        shown = hap_db.match_share(player_art, remotes[share]) if player_art else {}
+
+        def player_shows(a, shown=shown) -> bool:
+            return bool(a.remote) and shown.get(hap_db.folder_key(a.rel), False)
+
+        try:
+            missing += hap_covers.audit(
+                mine,
+                finder,
+                readers[share],
+                on_hap,
+                on_event=on_event,
+                should_cancel=should_cancel,
+                player_shows=player_shows if shown else None,
+            )
+        finally:
+            with contextlib.suppress(OSError):
+                save_cover_state(cfg, share, state)
+    report = CoverAudit(albums, missing, remotes, states, finder)
+    if not (should_cancel and should_cancel()):
         with contextlib.suppress(OSError):
-            save_cover_state(cfg, share, state)
-    return CoverAudit(albums, missing, remotes, states, finder)
+            save_cover_summary(cfg, report)
+    return report
+
+
+def cover_summary_file(cfg: dict, create: bool = False) -> Path:
+    return cache_dir(cfg, create=create) / "covers-last-check.json"
+
+
+def save_cover_summary(cfg: dict, report: CoverAudit) -> None:
+    """The last finished check, in words, so the Covers tab shows it at once next time."""
+    n = hap_covers.counts(report.albums, report.missing)
+    rows = [
+        {
+            "rel": a.rel,
+            "artist": a.artist,
+            "album": a.album,
+            "status": a.status,
+            "detail": a.detail,
+            "found": a.found,
+        }
+        for a in report.missing
+    ]
+    data = {"when": local_timestamp(), "have": n["have"], "missing": rows}
+    write_json(cover_summary_file(cfg, create=True), data, atomic=True)
+
+
+def load_cover_summary(cfg: dict) -> dict | None:
+    """The last finished check ({when, have, missing: [rows]}), or None."""
+    data = read_json_dict(cover_summary_file(cfg))
+    if not data or not isinstance(data.get("missing"), list):
+        return None
+    return data
 
 
 def smb_replace(smb: Smb, share: str, rel: str, path: str, exists: bool) -> None:
@@ -1378,7 +1500,11 @@ COVER_CHOICES = {
 
 
 def _print_audit_event(kind: str, **d) -> None:
-    if kind == "cover_check" and d["i"] == 1:
+    if kind == "covers_catalogue":
+        print("Reading the player's catalogue (which albums it already shows with a cover)…")
+    elif kind == "covers_catalogue_failed":
+        print(f"! The player's catalogue is not available ({d.get('error')}): reading the files.")
+    elif kind == "cover_check" and d["i"] == 1:
         print(f"Checking the covers of {d['total']} album folder(s)…")
     elif kind == "cover_lookup" and d["i"] == 1:
         print(f"Looking up {d['total']} album(s) on MusicBrainz (one per second)…")
@@ -1421,7 +1547,10 @@ def cmd_covers(cfg: dict, args: argparse.Namespace, ask: Callable[[str], str] = 
     lazy = LazySmb(cfg["host"])
     try:
         maps = selected_maps(cfg, getattr(args, "only", None))
-        report = audit_covers(cfg, lazy, maps, args.refresh, on_event=_print_audit_event)
+        player_art = player_cover_index(cfg, on_event=_print_audit_event)
+        report = audit_covers(
+            cfg, lazy, maps, args.refresh, on_event=_print_audit_event, player_art=player_art
+        )
         chosen = print_cover_report(report, args.include_uncertain)
         if not chosen:
             return 0

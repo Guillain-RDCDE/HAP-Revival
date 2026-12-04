@@ -36,6 +36,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/artistbase/fetch_famous.py`: the well-known musicians of Wikidata (31 680 with 15
   Wikipedia articles or more), fetched and cropped batch by batch for the base.
 
+## [hap-sync-v1.2.0] — 2026-12-04
+
+HAP Manager 1.2.0: the cover check takes seconds instead of an hour, and the tabs stand up in a
+side column.
+
+### Changed (2026-12-04, the cover check)
+
+- **The player says which albums already show a cover.** Its own catalogue (`hdd_browse.db`, the
+  file the web remote already copies) keeps one thumbnail per album and the whole folder tree, so
+  `hap_db.folder_art` settles every album folder it shows with a cover without reading a file;
+  only the others are read, as before. An album the player groups across several folders (two
+  "Greatest Hits") cannot vouch for any of them and is read. Measured on the reference library
+  (6 286 album folders, 96 000 files): **3.5 s** when the catalogue is current (it answers
+  "nothing changed" in half a second), 1 min 36 s the very first time; the old check ran for
+  more than 10 minutes on the same data, and about an hour the morning it was reported.
+- **Nothing learned is lost.** The cover state is written every 25 files read on the share; it
+  used to be written only at the end, so a check stopped or cut off started again from nothing.
+- **The Covers tab opens on the last check** (`covers-last-check.json` next to the settings) and
+  refreshes it quietly in the background the first time it is shown.
+- **Listing your music folders is faster**: `local_index` takes the size and date from the
+  directory listing instead of asking for each file again (7 s saved on 96 000 files, much more
+  on a cold disk).
+- `hap_db.sync` runs one copy at a time, so the Covers tab and the web remote never download the
+  catalogue over each other.
+
+### Changed (2026-12-04, the window)
+
+- **The tabs stand up**: a dark column on the left with the web remote's colours, a symbol and a
+  word per page, an orange mark on the page you are on, and the three Music pages set in under
+  their heading ([`tools/hap_sidenav.py`](tools/hap_sidenav.py)). The window opens a little wider.
+
 ## [hap-sync-v1.1.0] — 2026-12-03
 
 HAP Manager 1.1.0: the web remote it starts is now the phone apps in a browser, the covers can be

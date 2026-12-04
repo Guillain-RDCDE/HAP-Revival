@@ -46,13 +46,16 @@ import argparse
 import http.client
 import json
 import os
+import posixpath
 import re
 import sqlite3
 import sys
 import threading
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -401,7 +404,20 @@ class SyncResult:
     behind: bool = False
 
 
+#: One sync at a time per program: HAP Manager's Covers tab and the web remote it
+#: serves may both ask, and two downloads would write the same `.new` file.
+_SYNC_LOCK = threading.Lock()
+
+
 def sync(
+    client: DatabaseClient, path: Path, progress=None, max_full: int | None = None
+) -> SyncResult:
+    """Bring the cached copy at `path` up to date with the player (one sync at a time)."""
+    with _SYNC_LOCK:
+        return _sync(client, path, progress, max_full)
+
+
+def _sync(
     client: DatabaseClient, path: Path, progress=None, max_full: int | None = None
 ) -> SyncResult:
     """Bring the cached copy at `path` up to date with the player.
@@ -464,6 +480,83 @@ def sync(
         raise DatabaseSyncError(f"unexpected answer from downloadByDiff: {answer}")
     out.serial, out.version = local_state(path)
     return out
+
+
+# ---------------------------------------------------------------- covers, per folder
+
+
+def folder_key(rel: str) -> str:
+    """How a folder path is compared between the player's catalogue and a share listing."""
+    return unicodedata.normalize("NFC", rel.strip("/")).casefold()
+
+
+def folder_art(path: Path) -> dict[int, dict[str, bool]]:
+    """Which album folders the player shows with a cover, from a cached catalogue.
+
+    {import type: {folder_key(folder): has a cover}}. The import type is one per
+    share (0 and 131073 on the reference player; `match_share` says which is
+    which). The player keeps one 46 px thumbnail per album, taken from the art
+    embedded in its files, so a folder counts as covered when every album of its
+    tracks has one. An album the player groups across several folders (two
+    "Greatest Hits" by the same artist) cannot vouch for any of them: those
+    folders are False, and the caller reads their files as before.
+
+    Reading this takes well under a second for 80 000 tracks, where reading three
+    files of each of 2 000 albums takes many minutes.
+    """
+    db = _connect(Path(path), readonly=True)
+    try:
+        names: dict[int, str] = {}
+        ids: dict[int, str] = {}
+        for fid, name, id_path in db.execute("SELECT PROP3601, PROP7020, PROP7023 FROM FT0000"):
+            names[fid] = name or ""
+            ids[fid] = id_path or ""
+        thumbs = {
+            aid
+            for (aid,) in db.execute(
+                "SELECT PROP3601 FROM FT000A WHERE PROPAA10 = 1 AND length(PROP78D9) > 0"
+            )
+        }
+        rows = db.execute("SELECT PROP1086, PROP3006, PROPB2BB FROM FT0002").fetchall()
+    finally:
+        db.close()
+    album_folders: dict[int, set[int]] = {}
+    for _imp, folder, album in rows:
+        album_folders.setdefault(album, set()).add(folder)
+    paths: dict[int, str | None] = {}
+
+    def folder_path(fid: int) -> str | None:
+        if fid not in paths:
+            parts = [int(x) for x in ids.get(fid, "").strip("/").split("/") if x]
+            ok = fid in ids and parts and all(p in names for p in parts)
+            paths[fid] = folder_key("/".join(names[p] for p in parts)) if ok else None
+        return paths[fid]
+
+    out: dict[int, dict[str, bool]] = {}
+    for imp, folder, album in rows:
+        key = folder_path(folder)
+        if key is None:
+            continue
+        covered = album in thumbs and len(album_folders[album]) == 1
+        per = out.setdefault(int(imp), {})
+        per[key] = per.get(key, True) and covered
+    return out
+
+
+def match_share(art: dict[int, dict[str, bool]], remote: Iterable[str]) -> dict[str, bool]:
+    """The `folder_art` part that describes one share, given the share's file paths.
+
+    The import type whose folders the share's files sit in most wins; {} when none
+    does (another player's catalogue, or an empty share).
+    """
+    folders = {folder_key(posixpath.dirname(rel)) for rel in remote if "/" in rel}
+    best: dict[str, bool] = {}
+    best_hits = 0
+    for per in art.values():
+        hits = sum(1 for f in folders if f in per)
+        if hits > best_hits:
+            best, best_hits = per, hits
+    return best
 
 
 # ---------------------------------------------------------------- queries
