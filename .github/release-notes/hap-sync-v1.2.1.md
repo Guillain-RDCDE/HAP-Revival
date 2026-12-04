@@ -1,11 +1,11 @@
-**HAP Manager 1.2.0: checking the covers takes seconds, and the tabs stand up.**
+**HAP Manager 1.2.1: checking the covers takes seconds, and the tabs stand up.**
 
 - **Windows:** download `HAPManager.exe` below and double-click it (SmartScreen: *More info → Run
   anyway*). Already installed? Your copy offers this version in its footer and updates itself.
 - **macOS (Apple silicon):** download `HAP-Manager-macOS.zip`, open it, move `HAP Manager.app` to
   Applications. Signed and notarized by Apple.
 
-### New since 1.1.0
+### New since 1.1.0 (1.2.0 was never published)
 
 - **Covers checked in seconds.** The player's own catalogue already knows which albums show a
   cover: HAP Manager asks it first and only reads the albums it is not sure about. On a library of

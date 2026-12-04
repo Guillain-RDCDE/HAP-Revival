@@ -220,7 +220,7 @@ this run. With no internet, the check says so once and lists what it already kno
 in `.hap_sync_cache/covers.json` (the images in `.hap_sync_cache/covers/`), so a second check asks
 nothing again; an album that found nothing is asked again after 30 days.
 
-How long it takes: **seconds** (since HAP Manager 1.2.0). The check first asks the player for its
+How long it takes: **seconds** (since HAP Manager 1.2.1). The check first asks the player for its
 own catalogue, the file its database lives in (`hdd_browse.db`, see
 [`hap_db.py`](../tools/hap_db.py)): it holds the whole folder tree and one small cover per album,
 so every album the player already shows with a cover is settled without reading a single file.

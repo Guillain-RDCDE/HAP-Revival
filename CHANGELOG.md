@@ -36,10 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/artistbase/fetch_famous.py`: the well-known musicians of Wikidata (31 680 with 15
   Wikipedia articles or more), fetched and cropped batch by batch for the base.
 
-## [hap-sync-v1.2.0] — 2026-12-04
+## [hap-sync-v1.2.1] — 2026-12-04
 
-HAP Manager 1.2.0: the cover check takes seconds instead of an hour, and the tabs stand up in a
-side column.
+HAP Manager 1.2.1: the cover check takes seconds instead of an hour, and the tabs stand up in a
+side column. (1.2.0 was built the same day but never published: a quiet refresh that failed
+still opened a dialog. Everything below is in 1.2.1.)
 
 ### Changed (2026-12-04, the cover check)
 
