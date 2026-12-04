@@ -3,6 +3,18 @@
 A native SwiftUI remote for the Sony HAP-Z1ES and HAP-S1. It talks to the player
 directly over your home network; no helper computer, no web view.
 
+On a real HAP-Z1ES, with its own library (the App Store screenshots):
+
+| Now Playing | Album | Library | Player |
+|---|---|---|---|
+| ![Now Playing](screenshots/real-now-playing.png) | ![Album](screenshots/real-album.png) | ![Library](screenshots/real-library.png) | ![Player](screenshots/real-player.png) |
+
+Unfolded on the iPhone Duo, the library and Now Playing side by side:
+
+![iPhone Duo](screenshots/real-duo.png)
+
+Against the mock player (development):
+
 | Home | Now Playing | Library | Album |
 |---|---|---|---|
 | ![Home](screenshots/01-home.png) | ![Now Playing](screenshots/02-now-playing.png) | ![Library](screenshots/03-library.png) | ![Album](screenshots/04-album.png) |
@@ -84,7 +96,8 @@ prints the app's `PERF` marks (ms since launch, memory) and the player's request
 Run against the mock without a player: `python3 Tools/demo_player.py`, then launch the app in the
 simulator with the argument `-HAPHost 127.0.0.1` (or type `127.0.0.1` on the connect screen).
 `Tools/screenshots.sh <simulator-udid>` recaptures the screenshots.
-App Store screenshots come from the built-in demo instead (no mock needed):
+The App Store screenshots are taken on a real player (launch argument `-HAPHost <ip>`), so they show real covers.
+The built-in demo can produce them without a player too:
 `Tools/store_screenshots.sh <simulator-udid> <out-dir> [fr en de es it ja]` (launch arguments `-HAPDemo`,
 `-HAPDemoFresh`, `-HAPHideDemoBar`, `-HAPNoUpdateCheck`).
 

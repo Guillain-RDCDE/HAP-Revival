@@ -29,7 +29,7 @@ old name, for exactly that; you do not need both.
 ### Phone apps: HAP Revival for iPhone and Android
 
 A native remote that talks to the player directly: now playing, your whole library, whole albums,
-playlists, covers. Both are in store review, coming soon:
+playlists, covers. Both are now in the stores:
 [App Store](https://apps.apple.com/app/id6841986729) ·
 [Google Play](https://play.google.com/store/apps/details?id=us.poulpe.haprevival).
 

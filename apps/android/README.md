@@ -5,7 +5,11 @@ gone from the stores. Kotlin, Jetpack Compose, Material 3; minSdk 26, compiled a
 targeting API 37. It talks to the player directly over your network: no WebView, no helper
 computer, no account.
 
-![Home](screenshots/01-home.png)
+On a real HAP-Z1ES, with its own library (the Google Play screenshots):
+
+| Home | Now Playing | Album | Favourites | Settings |
+|---|---|---|---|---|
+| ![Home](screenshots/real-home.png) | ![Now Playing](screenshots/real-now-playing.png) | ![Album](screenshots/real-album.png) | ![Favourites](screenshots/real-favourites.png) | ![Settings](screenshots/real-settings.png) |
 
 ## What it does
 
@@ -98,7 +102,7 @@ They come from [`docs/16-gotchas.md`](../../docs/16-gotchas.md), and each one is
 |---|---|
 | `hapkit/` | The player's API in pure Kotlin (no Android): `HapClient` (JSON-RPC), `HapLibrary` (REST catalogue), `ListPlayer` (a list as the queue), `PlaylistWriter`, `Catalog` (search, disk format), `HapGate`, SSDP parsing. |
 | `app/` | The Compose app: `data/` (session, library cache, discovery, cover art), `media/` (the media session service), `ui/` (screens and components). |
-| `screenshots/` | Taken on an emulator against `tools/mock_hap.py`. |
+| `screenshots/` | `real-*`: on a real HAP-Z1ES (the Google Play screenshots). The others: on an emulator against `tools/mock_hap.py`. |
 
 ## Build and test
 

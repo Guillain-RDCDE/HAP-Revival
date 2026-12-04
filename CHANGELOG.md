@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### In the stores (2026-12-02 to 2026-12-04)
+
+- **HAP Revival for iPhone**: 1.0 approved by Apple on 3 December; **1.0.1** (the unfolded iPhone Duo:
+  the library on the left, Now Playing always open on the right) on sale since 4 December; **1.0.2**
+  (artist photos, the simpler first screen) in Apple's review.
+- **HAP Revival for Android**: 1.0.0 on Google Play since 3 December; the version with artist photos
+  and the simpler first screen in Google's review.
+- **Store screenshots taken on a real HAP-Z1ES**, with its own covers, in six languages (App Store,
+  iPhone Duo, Google Play), instead of the demo library. A few are now at the top of
+  [`apps/ios/README.md`](apps/ios/README.md) and [`apps/android/README.md`](apps/android/README.md).
+
+### Changed (2026-12-03, the first screen)
+
+- **The first screen says only what matters**, on iPhone and Android: the record spins while the app
+  looks for the player; a player found is one big button with its name; nothing found is one sentence
+  and *Search again*. Typing an address and the demo moved behind *Other options*.
+
 ### Added (2026-12-03, artist photos in the phone apps)
 
 - **HAP Revival for iPhone (1.0.2) and Android (1.0.1): artist photos.** Every artist with a picture
