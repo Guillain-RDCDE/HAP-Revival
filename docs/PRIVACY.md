@@ -1,6 +1,6 @@
 # HAP Revival — Privacy Policy / Politique de confidentialité
 
-Last updated / Dernière mise à jour : 2 December 2026 / 2 décembre 2026
+Last updated / Dernière mise à jour : 4 December 2026 / 4 décembre 2026
 
 [English](#english) · [Français](#français)
 
@@ -22,9 +22,16 @@ third-party SDK. The developer receives nothing from the app.
 - The demo mode ("Try without a player") runs entirely inside the app with an invented library; it sends
   nothing over any network.
 
-### The only request to the internet
+### Requests to the internet
 
-Once a day at most, and when you tap *Check for updates*, the app asks Apple's public App Store lookup service
+**Artist photos.** The app shows artist portraits from HAP Revival's own artist base, a set of plain files on
+HAP Revival's server (`hap.65-21-84-201.sslip.io`): faces from Wikimedia Commons, with the photographer's
+credit. The app downloads only the index files and pictures of the artists it shows (an index file covers
+about 1/256 of all names, so the server never receives your library), then keeps them on the phone. The
+requests carry no personal data and no identifier; as with any website, the server sees your IP address.
+The demo mode asks for nothing.
+
+**Updates.** Once a day at most, and when you tap *Check for updates*, the app asks Apple's public App Store lookup service
 (`itunes.apple.com`) whether a newer version of HAP Revival exists. The request contains only the app's
 identifier (`us.poulpe.haprevival`) and a two-letter country code. As with any internet request, Apple's servers
 see your IP address; Apple's own privacy policy applies to it. No personal data is sent.
@@ -58,9 +65,16 @@ pistage, aucun kit tiers. Le développeur ne reçoit rien de l'appli.
 - Le mode démo (« Essayer sans lecteur ») fonctionne entièrement dans l'appli, avec une bibliothèque inventée ;
   il n'envoie rien sur aucun réseau.
 
-### La seule requête vers internet
+### Requêtes vers internet
 
-Une fois par jour au plus, et quand vous touchez *Vérifier les mises à jour*, l'appli demande au service public
+**Photos des artistes.** L'appli affiche des portraits d'artistes tirés de la base de HAP Revival, de simples
+fichiers sur le serveur de HAP Revival (`hap.65-21-84-201.sslip.io`) : visages issus de Wikimedia Commons, avec
+le nom du photographe. L'appli ne télécharge que les fichiers d'index et les photos des artistes qu'elle
+affiche (un fichier d'index couvre environ 1/256 des noms : le serveur ne reçoit jamais votre bibliothèque),
+puis les garde sur le téléphone. Ces requêtes ne contiennent aucune donnée personnelle ni identifiant ; comme
+pour tout site web, le serveur voit votre adresse IP. Le mode démo ne demande rien.
+
+**Mises à jour.** Une fois par jour au plus, et quand vous touchez *Vérifier les mises à jour*, l'appli demande au service public
 de recherche de l'App Store d'Apple (`itunes.apple.com`) si une version plus récente de HAP Revival existe. La
 requête ne contient que l'identifiant de l'appli (`us.poulpe.haprevival`) et un code pays à deux lettres. Comme
 pour toute requête sur internet, les serveurs d'Apple voient votre adresse IP ; la politique de confidentialité
