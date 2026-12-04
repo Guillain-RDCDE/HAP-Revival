@@ -33,8 +33,9 @@ cleanly.
 
 > Double-click `HAPManager.exe` (Windows) or open `HAP Manager.app` (macOS, in
 > `HAP-Manager-macOS.zip`). No Python, no account,
-> no configuration file to edit. One window, five tabs: **Player** (find it, wake it, the phone
-> remote), **Music** (the copy), **Covers**, **Spotify** (your playlists rebuilt) and **Repairs**.
+> no configuration file to edit. One window, five pages in a column on the left: **Player** (find
+> it, wake it, the phone remote), **Music** (the copy), **Covers** (checked in seconds),
+> **Spotify** (your playlists rebuilt) and **Repairs**.
 
 <br>
 

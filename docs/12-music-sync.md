@@ -153,7 +153,8 @@ starts by checking:
 
 > 812 albums already have a cover. 4 don't: these, these and these. Where should their covers go?
 
-In HAP Sync, that is the **Covers** tab: click **Check covers**, read the sentence, look at the list
+In HAP Manager, that is the **Covers** tab: it opens on your last check and refreshes it quietly
+in the background. Click **Check covers** to check again, read the sentence, look at the list
 (sortable by any column), untick what you don't want, choose where, click **Apply**. From the
 command line:
 
@@ -219,10 +220,18 @@ this run. With no internet, the check says so once and lists what it already kno
 in `.hap_sync_cache/covers.json` (the images in `.hap_sync_cache/covers/`), so a second check asks
 nothing again; an album that found nothing is asked again after 30 days.
 
-How long it takes: reading the tags of thousands of albums on your disk takes seconds. Albums only on
-the HAP are read over the network, a few seconds each the first time, then remembered. Looking up
-takes about two seconds per album without a cover. Applying to the HAP sends each file of the album
-again, at the speed of a sync. **Stop** interrupts cleanly between albums.
+How long it takes: **seconds** (since HAP Manager 1.2.0). The check first asks the player for its
+own catalogue, the file its database lives in (`hdd_browse.db`, see
+[`hap_db.py`](../tools/hap_db.py)): it holds the whole folder tree and one small cover per album,
+so every album the player already shows with a cover is settled without reading a single file.
+The catalogue is downloaded once (about 15 s for 80 000 tracks); after that the player answers
+"nothing changed" in half a second, or sends only what changed. Only the albums it is not sure
+about are read: those without a cover, those it groups across several folders, those it has not
+indexed yet. Measured on a 6 300-album library: 3.5 s for a check, against an hour before.
+Albums only on the HAP are read over the network, a few seconds each the first time, then
+remembered, and what a check learns is saved as it goes: a check you stop picks up where it was.
+Looking up takes about two seconds per album without a cover. Applying to the HAP sends each file
+of the album again, at the speed of a sync. **Stop** interrupts cleanly between albums.
 
 ## What counts as "junk" or "unsupported"
 
