@@ -109,9 +109,16 @@ Two ways to reach SDP follow from that, lightest first:
 
 1. **Boot-failure fallback (no rework).** Hold the eMMC unreadable at power-on — a brief short on a
    uSDHC data or clock line, if a series resistor or test pad is reachable — so the ROM finds no
-   valid header and drops to the serial downloader. Whether any uSDHC line is reachable without
-   rework is a bench question (check the MAIN-board schematic sheets for series resistors on the
-   eMMC bus).
+   valid header and drops to the serial downloader. **There is a reachable series resistor on the
+   clock line: `R502` (27 Ω) on `SD4_CLK`**, on the uSDHC4 bus between the SoC and the eMMC (schematic
+   sheet 45; its companion `R501`, 10 kΩ, is the `SD4_CMD` pull-up). On the PWB layout (service-manual
+   page 40) `R502` sits on **MAIN board Side B, immediately next to the `IC501` eMMC footprint** — a
+   locatable, non-BGA part. Grounding its signal-side pad during the power-on read window is the
+   lightest way to force the boot-fail fallback, with no rework. Lead contributed by @GAGA-mel
+   ([#20](https://github.com/Guillain-RDCDE/HAP-Revival/issues/20)); his note had `R501`/`R502` on the
+   opposite nets (R501 as the CLK resistor), but the schematic puts `R502` on CLK and `R501` on CMD —
+   either way `R502` is the series part to short, and it still wants a multimeter check of its exact
+   role on the bench before anyone relies on it.
 2. **One-resistor rework (permanent, trivial for a tech).** Move the two `BOOT_MODE` straps to
    `0b01` (serial downloader): `BOOT_MODE0` L→H, `BOOT_MODE1` H→L. These are top-side strap
    resistors near the SoC, not the links buried under the DSP board that defeated the UART. This is
@@ -175,8 +182,10 @@ Still to confirm on the bench, in order:
    yet read. This is the make-or-break test and it is free.
 2. **Which connector** carries `USB_OTG_DP`/`USB_OTG_DN`, and whether a VBUS-cut A-to-A cable on it
    reaches the SoC (the VBUS switch on sheet 49 may gate it).
-3. **How to trigger SDP** without rework — is any uSDHC line reachable for the boot-fail short, or do
-   we accept the one-resistor `BOOT_MODE` rework by a tech?
+3. **How to trigger SDP** without rework — `R502` (27 Ω, `SD4_CLK`, MAIN Side B next to `IC501`) is
+   the candidate: confirm on the bench that grounding its signal-side pad during the power-on read
+   window makes the ROM fall through to SDP, before relying on it. Otherwise accept the one-resistor
+   `BOOT_MODE` rework by a tech.
 
 ## Provenance
 

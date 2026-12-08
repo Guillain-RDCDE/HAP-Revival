@@ -410,7 +410,7 @@ ones a remote control makes.
 - **The front panel is mirrorable and scriptable over HTTP.** Fetch the 480×272 display as a PNG,
   press its keys: `python tools/hap_screen.py <ip> show`
   ([write-up](../research/notes/2026-08-27-hap-tool-endpoint.md)). Everything Sony left in the
-  on-device menus is reachable from the network — no firmware, no UART, no NAND.
+  on-device menus is reachable from the network — no firmware, no UART, no eMMC dump.
 - **The library API was never dead** — the finding that reshaped the project. It answers fine; it
   is simply slow, and every tool here had a six-second timeout
   ([measurements](../research/notes/2026-08-29-contentdb-was-never-dead.md)).
@@ -421,7 +421,7 @@ ones a remote control makes.
 - The hardware is identified from the metal up, including both DSPs and the kernel driver's ioctl
   surface.
 - Sony's update host is alive and is a plain HTTP file server, so the firmware image may be
-  downloadable rather than needing a NAND dump ([`docs/07-firmware.md`](../docs/07-firmware.md)).
+  downloadable rather than needing an eMMC dump ([`docs/07-firmware.md`](../docs/07-firmware.md)).
 
 <br>
 
@@ -556,7 +556,7 @@ New here? [**Start Here**](../docs/START-HERE.md). The project in one page:
 | [Hardware](../docs/01-hardware.md) | [Software stack](../docs/02-software-stack.md) | [Network API](../docs/03-network-api.md) | [SMB share](../docs/04-smb.md) |
 | [Diag modes](../docs/05-diag-modes.md) | [HDD swap](../docs/06-hdd-swap.md) | [Firmware](../docs/07-firmware.md) | [Prior art](../docs/08-prior-art.md) |
 | [Disk layout](../docs/09-disk-layout.md) | [UART console](../docs/10-uart-console.md) | [Audio path](../docs/11-audio-path.md) | [Music sync](../docs/12-music-sync.md) |
-| [Control app](../docs/13-control-app.md) | [NAND extraction](../docs/14-nand-extract.md) | [Forza ioctl](../docs/15-forza-ioctl.md) | [**Gotchas**](../docs/16-gotchas.md) |
+| [Control app](../docs/13-control-app.md) | [Rootfs extraction](../docs/14-nand-extract.md) | [Forza ioctl](../docs/15-forza-ioctl.md) | [**Gotchas**](../docs/16-gotchas.md) |
 | [Amp control](../docs/17-amp-control.md) | [Community findings](../docs/18-community-findings.md) | [i.MX6 serial download](../docs/19-imx6-serial-download.md) | [Spotify likes as favourites](../docs/20-spotify-to-favourites.md) |
 | [Playlists and HAP List](../docs/21-playlists-and-hap-list.md) | | | |
 

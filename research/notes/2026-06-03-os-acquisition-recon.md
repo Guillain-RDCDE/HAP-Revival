@@ -1,5 +1,13 @@
 # 2026-06-03 — OS acquisition: firmware is unobtainable publicly, live-device software recon, decision to go UART
 
+> **Correction (2026-12-08) — read first.** This note (and section 4 below) concluded the OS sits on
+> a raw **NAND** chip with a JFFS2 rootfs at `/dev/mtdblock2`, plus an SPI-NOR `M25P32` for U-Boot +
+> kernel. That was read off the GPL *kernel config*, not the board, and is **wrong**. The MAIN board
+> carries a single flash part — the eMMC `IC501` — which holds U-Boot, kernel and rootfs; the rootfs
+> is **ext4**, `root=/dev/mmcblk0p1`. The body below is kept unedited as the record of the 2026-06-03
+> reasoning. The corrected hardware picture is in [`docs/01-hardware.md`](../../docs/01-hardware.md);
+> flagged by @GAGA-mel ([#20](https://github.com/Guillain-RDCDE/HAP-Revival/issues/20)).
+
 Goal of the session: get the device's **OS / rootfs** (Python control daemon, indexer, GStreamer
 elements) now that the 2026-06-02 disk read proved the HDD holds **no rootfs** (only `/data` +
 `/mnt/internal`; the OS lives on internal NAND). Summary: the firmware blob is not obtainable

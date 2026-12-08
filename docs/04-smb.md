@@ -14,7 +14,7 @@ and anonymous access is **read *and* write**, not read-only (confirmed by enumer
 | `IPC$` | `/tmp` | Inter-process — not directly useful |
 
 The internal HDD is **not** a monolithic music disk: it has two ext4 partitions, `/mnt/internal`
-(music, exposed here) and a separate `/data` (the SQLite catalog). The OS is on internal NAND, not
+(music, exposed here) and a separate `/data` (the SQLite catalog). The OS is on the internal eMMC, not
 the HDD. Full picture: [`09-disk-layout.md`](09-disk-layout.md).
 
 ```bash
@@ -38,7 +38,7 @@ records attack vectors already tried, so nobody re-burns the hours):
   needs ≥3.5.0) and the `usermap_script` bug (≤3.0.25); no reliable public ARM exploit.
 
 Net: SMB gets you files in/out of the music area, but **not** a path to the OS. That is why the
-OS-acquisition route is the UART console / NAND dump, not the network — see [`10-uart-console.md`](10-uart-console.md).
+OS-acquisition route is the UART console / eMMC dump, not the network — see [`10-uart-console.md`](10-uart-console.md).
 
 ## The SMB version trap
 

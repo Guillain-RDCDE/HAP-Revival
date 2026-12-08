@@ -220,11 +220,11 @@ DMA over PCIe described in [docs/11](11-audio-path.md)); these ioctls only
 
 - Derived from the **19404R GPL drop**; field meanings could differ in other
   firmware revisions. Verify against the on-device `forza.ko` once we have the
-  NAND dump.
+  eMMC dump.
 - The `mode` struct field is unread in this revision — reserved.
 - `_IOC_WRITE` direction + no `copy_to_user` means **read-back is via `dmesg`
   only** (`FORZA_DSP_VERSION`, `FORZA_DSP_STATUS`). A Phase-4 fork could add
   `copy_to_user` to surface these to userspace cleanly.
 
-Related: [audio path](11-audio-path.md) · [NAND extraction](14-nand-extract.md) ·
+Related: [audio path](11-audio-path.md) · [rootfs extraction](14-nand-extract.md) ·
 [software stack](02-software-stack.md) · [hardware](01-hardware.md)

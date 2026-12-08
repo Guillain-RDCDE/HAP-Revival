@@ -27,7 +27,7 @@ Linux (or WSL2 on Windows) — Windows can't mount ext4 on its own.
 | 2 | ~928 GB | `/mnt/internal` | the music files + cover-art cache |
 
 > **There is no operating system on the disk.** Confirmed: neither partition is a Linux root —
-> they are pure data. The OS is on internal flash (NAND/eMMC). This is *why* an HDD swap can never
+> they are pure data. The OS is on the internal eMMC (`IC501`). This is *why* an HDD swap can never
 > brick the bootloader (see [`06-hdd-swap.md`](06-hdd-swap.md)).
 
 How do we know the mount points? ext4 records the last mount path in its superblock: partition 1

@@ -1,12 +1,13 @@
 # UART serial console — getting a root shell / dumping the OS
 
 The HAP's operating system (kernel + rootfs: the Python control daemon, the library indexer, the
-proprietary GStreamer elements) lives on **internal NAND**, not the HDD (proved 2026-06-02) and is
+proprietary GStreamer elements) lives on the **internal eMMC** (`IC501`), not the HDD (proved 2026-06-02) and is
 **not downloadable** anywhere (firmware is OTA-only — see
 [`research/notes/2026-06-03-os-acquisition-recon.md`](../research/notes/2026-06-03-os-acquisition-recon.md)).
 The live-device software vectors (Samba symlink traversal, HTTP path traversal) are blocked. That
 leaves the **UART serial console** — long flagged here as the highest-leverage hardware
-opportunity — as the realistic path to a root shell and a NAND/rootfs dump.
+opportunity — as a path to a root shell and an eMMC/rootfs dump. (A second, UART-free path over USB
+is written up in [`19-imx6-serial-download.md`](19-imx6-serial-download.md).)
 
 This page is the working guide. Status (2026-11-23): **the console is located but silent.** The
 wiring is traced, the bench works end to end, and the player was listened to at boot, after boot
@@ -146,7 +147,7 @@ Photographed 2026-09-26 on the reference HAP-Z1ES
 
 | Board | Sony ref | What it is |
 |---|---|---|
-| MAIN (Spiritoso) | — | i.MX6 Dual IC101, 2 × H5TQ1G63EFR DDR3, KLM4G1FE3B 4 GB eMMC-class NAND (IC501), AR8035 Ethernet PHY, SATA to the HDD. Sits **under** the DSP board. |
+| MAIN (Spiritoso) | — | i.MX6 Dual IC101, 2 × H5TQ1G63EFR DDR3, KLM4G1FE3B 4 GB eMMC (IC501) — the only flash on the board, AR8035 Ethernet PHY, SATA to the HDD. Sits **under** the DSP board. |
 | FPGA-DSP | `1-888-626-11` | daughter board on top of MAIN; yellow "DSP" sticker, `FORZA` marking, unpopulated CN101/CN102 pads (not a UART) |
 | IO ("DIGITAL") | `1-888-906-11` | USB, LAN, IR-out; **`CN4007` service port, `CN4008` console header** |
 | U-COM | — | MB9AF156 Cortex-M3 system controller (front panel, standby); talks to the i.MX6 on UART `CSI0_DAT12/13` — not the console |
@@ -270,60 +271,64 @@ ports it serves in normal use (60100–60400). DIAG mode opens no maintenance do
 ## Session plan (what we do once connected)
 
 1. Open PuTTY at 115200 8N1, then **power on the HAP**. The **U-Boot + kernel boot log** streams —
-   already a goldmine (firmware version, NAND layout, `bootargs`). If the terminal stays silent,
+   already a goldmine (firmware version, partition layout, `bootargs`). If the terminal stays silent,
    swap the two data wires; if it shows garbage, try 57600 then 38400.
 2. **Interrupt U-Boot**: mash a key during the "Hit any key to stop autoboot" countdown.
-3. At the U-Boot prompt, read the flash layout: `mtdparts`, `nand info`, and `printenv` (the
-   latter shows `bootargs`/`bootcmd` — how the rootfs is mounted).
+3. At the U-Boot prompt, read the layout: `mmc dev 3; mmc info; mmc part`, and `printenv` (the
+   latter shows `bootargs`/`bootcmd` — how the rootfs is mounted; expect `root=/dev/mmcblk0p1`).
 4. **Get a root shell.** Let it boot (or type `boot`). The serial console usually lands on a root
    prompt. If it demands a login we don't have, reboot → interrupt U-Boot → append `init=/bin/sh`
    (or `single`) to `bootargs` → `boot` → a root shell with no password.
-5. **Read the real flash map:** `cat /proc/mtd`, then `cat /proc/mounts`, `mount`, `df -h`.
-6. **Dump each MTD partition to the PC.** Two ways — pick whichever the device supports:
+5. **Read the real map:** `cat /proc/partitions`, then `cat /proc/mounts`, `mount`, `df -h`
+   (`/dev/mmcblk0*` is the eMMC; the `/dev/sd*` entries are the SATA HDD).
+6. **Dump each eMMC partition to the PC.** Two ways — pick whichever the device supports:
    - **(A) Over Ethernet with netcat (fast).** On the PC (WSL — `nc` is already installed):
-     `nc -l -p 9000 > nand_mtd2.img`. On the HAP: `dd if=/dev/mtd2 | nc <PC-IP> 9000`. Repeat per
+     `nc -l -p 9000 > rootfs_p1.img`. On the HAP: `dd if=/dev/mmcblk0p1 | nc <PC-IP> 9000`. Repeat per
      partition. (busybox `nc` is usually present in the rootfs.)
    - **(B) Via the SMB share we already read (no HAP-side network tools needed).** On the HAP:
-     `dd if=/dev/mtd2 of=/mnt/internal/internal/mtd2.img`, then pull `mtd2.img` from the PC with any
+     `dd if=/dev/mmcblk0p1 of=/mnt/internal/internal/rootfs_p1.img`, then pull `rootfs_p1.img` from the PC with any
      SMB client (e.g. `python tools/hap_sync.py list HAP_Internal`) and delete it afterwards.
-   Grab at least **mtd2 (the rootfs, JFFS2)**, and ideally **every partition** for a full-NAND backup.
-7. **Extract off-device:** unpack the JFFS2 with **[`research/tools/extract_rootfs.sh`](../research/tools/extract_rootfs.sh)**
-   (`research/tools/extract_rootfs.sh mtd2.img`) → the **Python control daemon source**, init scripts, the
-   library indexer, the proprietary GStreamer elements, and the DSP firmware blobs
-   (`/sony/lib/modules/dspfw/`). That's the OS, in clear, with no dependence on the OTA blob.
-   The full, **tested** extraction pipeline (and an important gotcha — WSL2's kernel has no MTD
-   modules, so use the userspace `jefferson` path, not `mtdram`/`nandsim`) is in
+   Grab at least **`mmcblk0p1` (the rootfs)**, and ideally **every partition** for a full-eMMC backup.
+7. **Extract off-device:** the rootfs is an **ext4** image, so just loop-mount it
+   (`sudo mount -o loop,ro rootfs_p1.img /mnt/rootfs`), or on WSL2 open it with `7z`/`debugfs` →
+   the **Python control daemon source**, init scripts, the library indexer, the proprietary GStreamer
+   elements, and the DSP firmware blobs (`/sony/lib/modules/dspfw/`). That's the OS, in clear, with no
+   dependence on the OTA blob. Full procedure in
    [`docs/14-nand-extract.md`](14-nand-extract.md).
 
-## Flash layout — what the GPL kernel already tells us (pre-UART)
+## Flash layout — what the service manual and GPL source tell us (pre-UART)
 
-Read from the Sony `linux-3.0.35` kernel patch (oss.sony.net), so we walk in knowing what to expect:
+The OS lives on a **single eMMC**, `IC501` (4 GB Samsung `KLM4G1FE3B`), on the i.MX6's **uSDHC4** bus
+(`SD4_CLK` / `SD4_CMD` / `SD4_DAT[0:7]` → `mmc dev 3`). There is no separate SPI-NOR and no separate
+NAND: U-Boot, the kernel and the rootfs all sit on that one chip.
 
-- **Kernel boot cmdline** (`CONFIG_CMDLINE`): `noinitrd console=ttymxc0,115200 root=/dev/mtdblock2 rw rootfstype=jffs2 ip=off`, with `CONFIG_CMDLINE_FROM_BOOTLOADER=y`.
-  - **Confirms** the console is `ttymxc0 @ 115200` (matches the M1/M3 pinout above).
-  - **The rootfs is `/dev/mtdblock2`, a writable JFFS2** on NAND — not a read-only squashfs.
-- **NAND**: Freescale **GPMI** controller (`gpmi-nand`).
-- **SPI-NOR**: an **M25P32 (4 MB)** on SPI0/CS1, partitioned `bootloader` (offset 0, 256 KB) + `kernel` (rest).
+- **What the device actually boots** (ANAP U-Boot bootargs, see [`19-imx6-serial-download.md`](19-imx6-serial-download.md)):
+  `root=/dev/mmcblk0p1`, an **ext4** partition on the eMMC. Console `ttymxc0 @ 115200` (matches the M1/M3 pinout above).
+- **Expected eMMC layout** (exact map comes from U-Boot — confirm with `mmc part` / `cat /proc/partitions`):
 
-Coherent predicted MTD map (exact map comes from U-Boot — confirm at the prompt with `cat /proc/mtd`):
-
-| mtd | Medium | Contents |
-|---|---|---|
-| mtd0 | SPI-NOR | U-Boot (256 KB) |
-| mtd1 | SPI-NOR | kernel (uImage) |
-| **mtd2** | **NAND** | **rootfs (JFFS2)** ← the OS we want |
-| mtd3+ | NAND | data / other |
+  | device | Contents |
+  |---|---|
+  | `mmcblk0boot0/1` | U-Boot (eMMC boot partitions) |
+  | **`mmcblk0p1`** | **rootfs (ext4)** ← the OS we want |
+  | `mmcblk0p2+` | kernel / data / other |
 
 **Consequences:**
 
-- To dump the OS: `dd if=/dev/mtdblock2 of=rootfs.jffs2` (then `unmount`/extract with `jffs2dump`
-  or mount via `mtdram`/`nandsim` off-device). Plus the full NAND for safety.
-- The rootfs being **writable JFFS2** means once we have a shell we can **persist changes** —
+- To dump the OS: `dd if=/dev/mmcblk0p1 of=rootfs.img`, then loop-mount it off-device
+  (`mount -o loop,ro`) — plus the whole `mmcblk0` for safety.
+- The rootfs being **writable ext4** means once we have a shell we can **persist changes** —
   enable dropbear at boot, drop in our own daemon — which is exactly what Phase 4 (custom userland)
-  needs. (Back up the NAND first.)
+  needs. (Back up the eMMC first.)
+
+> **Correction (2026-12-08).** This section used to read the layout off the GPL *kernel config* and
+> predicted an **SPI-NOR `M25P32`** (U-Boot + kernel) plus a separate **raw-NAND** rootfs
+> (`/dev/mtdblock2`, JFFS2). That was wrong: the service-manual BOM lists only the one eMMC (`IC501`),
+> the `NANDF_*` balls are "Not used" / GPIO, and the compiled-in `root=/dev/mtdblock2 rootfstype=jffs2`
+> cmdline is overridden because `CONFIG_CMDLINE_FROM_BOOTLOADER=y`. Flagged by @GAGA-mel
+> ([#20](https://github.com/Guillain-RDCDE/HAP-Revival/issues/20)); re-checked against the manual.
 
 Also documented in the IC101 pin table (p75–79): the i.MX6 **boot-mode straps** are hardwired
-(`EIM_A18/A20/A21/A23`, `EIM_RW`, `EIM_EB1`, `EIM_DA3/DA5/DA6/DA7` fixed H/L → boot from NAND), and
+(`BOOT_MODE[1:0]=0b10` plus the `EIM_*` `BOOT_CFG` straps `EIM_A18/A20/A21/A23`, `EIM_RW`, `EIM_EB1`, `EIM_DA3/DA5/DA6/DA7` → internal boot from the eMMC), and
 **JTAG** (TDO/TMS/TDI/TCK) is present but marked "Not used". The neighbouring UARTs are explicitly
 tied to other blocks — `CSI0_DAT12/13` (M2/T1) to the system controller, `CSI0_DAT14/15` to the
 remote-commander code-learning processor — which is what makes M1/M3 the general console.
@@ -412,9 +417,9 @@ the cause.
 
 ## Safety nets
 
-- **Read before write.** Just dumping (boot log + `dd` of NAND) changes nothing on the device.
-- Do **not** `nand erase`/`nand write` anything during the dump phase.
+- **Read before write.** Just dumping (boot log + `dd` of the eMMC) changes nothing on the device.
+- Do **not** `mmc write` / erase anything during the dump phase.
 - Keep the verified `/data` backup image (`D:\HAPZ1ES\images\p1_rootfs.img`) and don't factory-reset
-  until we have a full NAND dump archived.
+  until we have a full eMMC dump archived.
 - The STBY board (top right when the lid is off) carries **230 V** on bare pins. Keep fingers and
   probes away from it; the console work never needs to go near it.

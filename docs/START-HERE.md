@@ -140,7 +140,7 @@ The technical docs throw these around. Here's all you need to know:
 | **SMB** | The (old, fussy) way Windows copies files to the HAP. HAP Manager handles it so you don't have to. |
 | **Firmware** | The HAP's built-in software — the part Sony froze in 2021. |
 | **UART** | A tiny socket inside the case that experts use to get under the hood. Level 3 only. |
-| **NAND** | The chip where the HAP keeps its own software. Level 3 only. |
+| **eMMC** | The chip where the HAP keeps its own software. Level 3 only. |
 
 ---
 

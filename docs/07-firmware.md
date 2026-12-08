@@ -48,14 +48,14 @@ OTA payload size, not a clickable link.
 - **Canada**: <https://www.sony.ca/en/electronics/support/audio-components-hdd-audio-network-audio-players/hap-z1es/downloads/00017125>
 
 **Why nobody ever mirrored it:** the HDD-swap modding scene never needed the blob — the OS lives on
-internal NAND, so a blank replacement drive re-initializes on-device via factory reset (~5 min),
-restoring firmware + bundled music from NAND. (If anyone captures the OTA blob,
+the internal eMMC, so a blank replacement drive re-initializes on-device via factory reset (~5 min),
+restoring firmware + bundled music from the on-board flash. (If anyone captures the OTA blob,
 [`ma1co/fwtool.py`](https://github.com/ma1co/fwtool.py) is the likely unpacker for Sony's
 `.SonyAP`/FDAT container.)
 
 ### The update host is alive, and it is a plain file server (2026-08-21)
 
-That "the realistic path is a NAND dump" conclusion now looks too pessimistic. Probing
+That "the realistic path is an eMMC dump" conclusion now looks too pessimistic. Probing
 `info.update.sony.net` — no device involved, no credentials:
 
 | Fact | Value |
@@ -74,7 +74,7 @@ file. And it serves that file over **plain HTTP with range support and no HTTPS 
 what you would expect a 2014 device running Linux 3.0.35 to require.
 
 **So the blob is very likely a static file on a public CDN, fetchable with `curl`, if we learn its
-path.** That is a different problem from "dump the NAND over UART" — and a much smaller one.
+path.** That is a different problem from "dump the eMMC over UART" — and a much smaller one.
 
 > **Confirmed 2026-11-03.** That is exactly what it turned out to be: the URL contributed in
 > [issue #6](https://github.com/Guillain-RDCDE/HAP-Revival/issues/6) is a plain-HTTP path on
@@ -87,7 +87,7 @@ out to be part of the path, older firmwares may be directly addressable too — 
 archive, though **no longer for the `contentdb` API**: that API is alive on 19404R and always was
 ([2026-08-29](../research/notes/2026-08-29-contentdb-was-never-dead.md)).
 
-The UART/NAND route ([`10-uart-console.md`](10-uart-console.md)) remains the way to get the
+The UART/eMMC route ([`10-uart-console.md`](10-uart-console.md)) remains the way to get the
 *running* system and the proprietary userland. This CDN route, if it works, gets us the *shipped
 image* — cheaper, and with zero risk to hardware. Try it first.
 
@@ -194,19 +194,21 @@ These are Sony's proprietary application-layer pieces:
 - The firmware-update tool.
 - The FPGA bitstream.
 
-To recover those, we extract them **from the running device** — `dd` the NAND rootfs over a UART
-root shell (see [`10-uart-console.md`](10-uart-console.md)). We deliberately do **not** depend on the
-firmware blob, because it is unobtainable (above).
+To recover those, we extract them **from the running device** — `dd` the eMMC rootfs over a UART
+root shell (see [`10-uart-console.md`](10-uart-console.md)), or read it over USB without the UART at
+all via the i.MX6 serial downloader ([`19-imx6-serial-download.md`](19-imx6-serial-download.md)). We
+deliberately do **not** depend on the firmware blob, because it is unobtainable (above).
 
-## The realistic acquisition path: NAND dump, not blob unpack
+## The realistic acquisition path: eMMC dump, not blob unpack
 
-Since the `.SonyAP` blob cannot be downloaded, the green-field opportunity is the **NAND dump**, which
+Since the `.SonyAP` blob cannot be downloaded, the green-field opportunity is the **eMMC dump**, which
 yields the same proprietary pieces (control daemon, GStreamer elements, indexer) as *live files* with
 no container to reverse:
 
-1. Get a UART root shell (pinout + procedure: [`10-uart-console.md`](10-uart-console.md)).
-2. `cat /proc/mtd` to read the live partition map, then `dd if=/dev/mtdblockN of=…` each partition.
-   The rootfs is `/dev/mtdblock2` (writable JFFS2) — mount/extract it off-device.
+1. Get a root shell — UART (pinout + procedure: [`10-uart-console.md`](10-uart-console.md)) or the
+   USB serial-download route ([`19-imx6-serial-download.md`](19-imx6-serial-download.md)).
+2. `cat /proc/partitions` to read the live map, then `dd if=/dev/mmcblk0p1 of=…` (and any other
+   partition). The rootfs is an **ext4 partition on the eMMC** — loop-mount it off-device.
 3. Document findings in `research/notes/` with sizes + SHA-256 for reproducibility.
    **Do not commit dumped proprietary contents.**
 
@@ -227,16 +229,14 @@ rootfs — i.e. you need the UART shell anyway.
 ## Partition layout (best current understanding)
 
 - **HDD — confirmed 2026-06-02** (direct disk read, see [`09-disk-layout.md`](09-disk-layout.md)): two ext4 partitions only — `/data` (3 GB, SQLite catalog) and `/mnt/internal` (928 GB, music). **No rootfs, no swap.** The `HAP_Internal` SMB share exposes `/mnt/internal/storage`.
-- **On-board flash — derived 2026-06-03 from the GPL `linux-3.0.35` kernel config** (see [`10-uart-console.md`](10-uart-console.md); live `cat /proc/mtd` will confirm offsets):
-  - **SPI-NOR = M25P32 (4 MB)** on SPI0/CS1, partitioned `bootloader` (offset 0, 256 KB) + `kernel`.
-  - **NAND via Freescale GPMI** holds the **rootfs = `/dev/mtdblock2`, a writable JFFS2** (`root=/dev/mtdblock2 rootfstype=jffs2` in the kernel cmdline; console `ttymxc0,115200`).
-  - Predicted MTD map: mtd0 U-Boot (SPI), mtd1 kernel (SPI), **mtd2 rootfs JFFS2 (NAND)**, mtd3+ data.
+- **On-board flash — one eMMC, `IC501` (4 GB Samsung `KLM4G1FE3B`)**, on the i.MX6's uSDHC4 bus. U-Boot, kernel and rootfs all live here; the rootfs is an **ext4 partition, `root=/dev/mmcblk0p1`** (the ANAP U-Boot bootargs — [`19-imx6-serial-download.md`](19-imx6-serial-download.md)). Console `ttymxc0,115200`.
+  - **Correction (2026-12-08).** This block used to predict an **SPI-NOR `M25P32` (4 MB)** on SPI0/CS1 plus a separate **raw-NAND** rootfs (`/dev/mtdblock2`, JFFS2), derived from the GPL kernel config. Both were artefacts of the config, not the board: the service-manual BOM lists no `M25P32`, the i.MX6 `NANDF_*` balls are "Not used" or GPIO, and `CONFIG_CMDLINE_FROM_BOOTLOADER=y` means the compiled-in `mtdblock2/jffs2` cmdline is overridden by U-Boot's real `root=/dev/mmcblk0p1`. Flagged by @GAGA-mel ([#20](https://github.com/Guillain-RDCDE/HAP-Revival/issues/20)), re-checked against the service manual. See [`01-hardware.md`](01-hardware.md).
 
 The exact partition table is confirmed the moment we have shell:
 
 ```bash
 cat /proc/partitions
-cat /proc/mtd  # SPI flash partitions
+ls -l /dev/mmcblk*  # eMMC: boot partitions + user area
 mount
 df -h
 ```

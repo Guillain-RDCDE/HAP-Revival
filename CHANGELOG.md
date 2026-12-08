@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-12-08, the on-board flash is one eMMC, not SPI-NOR + NAND)
+
+- **Corrected the storage story across the docs.** The MAIN board has a single flash chip — the eMMC
+  `IC501` (4 GB Samsung `KLM4G1FE3B`) — and it holds U-Boot, the kernel and the rootfs; the rootfs is
+  **ext4**, `root=/dev/mmcblk0p1`. The old pages claimed a separate **SPI-NOR `M25P32` (4 MB)** for
+  U-Boot + kernel and a separate **raw-NAND** rootfs (`/dev/mtdblock2`, JFFS2). Both were artefacts of
+  reading the GPL *kernel config* (a generic `M25P80` driver was compiled in; the `mtdblock2/jffs2`
+  cmdline is a `CONFIG_CMDLINE` default that `CONFIG_CMDLINE_FROM_BOOTLOADER=y` overrides) rather than
+  the board. The service-manual BOM lists no `M25P32`, and the i.MX6 `NANDF_*` balls are "Not used" or
+  GPIO, so no NAND is wired. Updated `01-hardware`, `02-software-stack`, `04-smb`, `07-firmware`,
+  `09-disk-layout`, `10-uart-console`, `14-nand-extract` (rewritten to an eMMC/ext4 pipeline),
+  `15-forza-ioctl`, `00-overview`, `START-HERE`, `REFERENCE`, and a correction banner on the
+  2026-06-03 recon note.
+- **`14-nand-extract.md`** now dumps the eMMC partition and loop-mounts the ext4 rootfs (or `7z` /
+  `debugfs` on WSL2); the old `jefferson`/JFFS2 pipeline is kept as an appendix explaining why it does
+  not apply here.
+- **`19-imx6-serial-download.md`**: the boot-fail-fallback route now names the reachable series
+  resistor on the eMMC clock line — `R502` (27 Ω, `SD4_CLK`, MAIN board Side B next to `IC501`) — as
+  the part to short to force serial-download mode, answering the page's own open question 3.
+- Flagged by @GAGA-mel in [#20](https://github.com/Guillain-RDCDE/HAP-Revival/issues/20); his SPI-NOR
+  and JTAG corrections check out against our service-manual copy. (His note had `R501`/`R502` on
+  swapped nets — the schematic puts `R502` on CLK, `R501` on CMD — which does not change which part to
+  short.)
+
 ### In the stores (2026-12-02 to 2026-12-04)
 
 - **HAP Revival for iPhone**: 1.0 approved by Apple on 3 December; **1.0.1** (the unfolded iPhone Duo:

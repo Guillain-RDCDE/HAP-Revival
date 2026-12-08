@@ -65,10 +65,9 @@ This is the part Sony invested in. The Linux SoC does not touch the audio sample
 - **Internal**: 1 TB 2.5" SATA HDD (factory). Holds **only data** — the music library (`/mnt/internal`) and the SQLite metadata catalog (`/data`). **Not the rootfs** (confirmed by direct disk read 2026-06-02; see [`09-disk-layout.md`](09-disk-layout.md)).
 - **Maximum supported internal**: 2 TB (MBR limit on Sony's firmware).
 - **External**: USB drives up to 4 TB — our reference HAP-Z1ES on firmware 19404R plays from `storage:usb1` daily, confirmed working.
-- **The OS lives on on-board flash, not the HDD** (derived from the GPL `linux-3.0.35` kernel config, 2026-06-03; live `cat /proc/mtd` will confirm offsets):
-  - **U-Boot + kernel** on an **SPI-NOR `M25P32` (4 MB)** (SPI0/CS1), partitioned `bootloader` (256 KB) + `kernel`.
-  - **rootfs** on **NAND (Freescale GPMI controller)** — it is `/dev/mtdblock2`, a **writable JFFS2** (`root=/dev/mtdblock2 rootfstype=jffs2`).
+- **The OS lives on on-board flash, not the HDD.** There is exactly **one** flash chip on the MAIN board: **`IC501` = Samsung `KLM4G1FE3B-B001T03`, a 4 GB e·MMC** (the schematic block labels it "FLASH MEMORY"; it is the only flash part in the service-manual BOM). U-Boot, the kernel and the rootfs all live on it, reached over the i.MX6's **uSDHC4** bus (`SD4_CLK` / `SD4_CMD` / `SD4_DAT[0:7]` → `mmc dev 3`). The rootfs is an **ext4 partition, `root=/dev/mmcblk0p1`** (the bootargs the ANAP U-Boot actually passes — see [`19-imx6-serial-download.md`](19-imx6-serial-download.md)).
   - This is why HDD swaps don't brick the bootloader, and why factory-reset works regardless of disk state. See [`06-hdd-swap.md`](06-hdd-swap.md) and [`10-uart-console.md`](10-uart-console.md).
+  - **Correction (2026-12-08).** Earlier revisions of this page put U-Boot + kernel on a separate **SPI-NOR `M25P32` (4 MB)** and the rootfs on a separate **raw-NAND** chip (`/dev/mtdblock2`, JFFS2). Both were wrong — artefacts of reading the GPL *kernel config* (a generic `M25P80` SPI driver was compiled in, and `CONFIG_CMDLINE` carried `root=/dev/mtdblock2 rootfstype=jffs2`) instead of the board. The BOM lists no `M25P32`; the i.MX6 `NANDF_*` balls are "Not used" or repurposed as GPIO (resets, LED drive, learning-circuit power), so the GPMI controller drives no NAND. The single eMMC holds everything. Flagged by @GAGA-mel ([#20](https://github.com/Guillain-RDCDE/HAP-Revival/issues/20)) and re-checked against our own service-manual copy (BOM p113, schematic sheet 45, ball list p75–77).
 
 ## Front panel
 
@@ -91,7 +90,7 @@ Per the HAP-S1 service manual ([`manuals/sony-service-manual-hap-s1.pdf`](manual
   - **ball M1 = `CSI0_DAT10` = console TX** ("Transmit data output terminal")
   - **ball M3 = `CSI0_DAT11` = console RX** ("Receive data input terminal")
   - (Separately, `CSI0_DAT12/13` is the UART to the U-COM Cortex-M3, and `CSI0_DAT14/15` to the remote-commander learning block — *not* the console.)
-  - Boot-mode straps are hardwired for NAND boot (`EIM_A18/20/21/23`, `EIM_RW`, `EIM_EB1`, `EIM_DA3/5/6/7`). Full procedure: [`10-uart-console.md`](10-uart-console.md).
+  - Boot-mode straps are hardwired for **internal boot from the eMMC** — `BOOT_MODE[1:0]=0b10`, and the `EIM_*` `BOOT_CFG` straps (`EIM_A18/20/21/23`, `EIM_RW`, `EIM_EB1`, `EIM_DA3/5/6/7`) point the ROM at uSDHC4. Full procedure: [`10-uart-console.md`](10-uart-console.md).
 - **SYS/MPU PROG**: programming header for the U-COM Cortex-M3 (housekeeping MCU, not the application SoC).
 - **SYS/JIG**: factory test jig connector.
 
