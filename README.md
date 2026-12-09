@@ -44,6 +44,41 @@ For tinkerers: [the reference](docs/REFERENCE.md#own-a-hap-start-here) &nbsp;·&
 
 <br>
 
+> [!IMPORTANT]
+> **🤠 WANTED — a dead Sony HAP, and the secret handshake to its USB port.**
+>
+> *Reward: eternal glory, the first root shell on a HAP, and — no joke — I pay the invoice.*
+>
+> We've hit an honest wall. Everything that *plays music* now works — the apps, the remote, the
+> covers, the playlists, your Spotify likes rebuilt on the player. What's left is the real prize:
+> **root** — opening the player's own software, so we can hand it back the things Sony switched off.
+>
+> To get there we have to read one chip: the **eMMC**, where Sony's firmware and its AES key live.
+> The only credible door left is the i.MX6 boot ROM's **Serial Download mode, over the player's rear
+> USB-A port**. The snag: the player won't offer that door on its own — it boots from its own chip.
+> You have to make that chip **trip like a circuit breaker** — briefly interrupt the eMMC clock line
+> (`R502`, 27 Ω on `SD4_CLK`, right next to the `IC501` eMMC on the MAIN board) at power-on, so the
+> boot ROM finds nothing, shrugs, and falls through to USB. Full reasoning:
+> [`docs/19-imx6-serial-download.md`](docs/19-imx6-serial-download.md).
+>
+> **We will *not* do this on a working player** — it's a physical short on a ~€2,000 machine that
+> still sings, and one slip bricks it. So we're asking out loud, for two things:
+>
+> **1. A HAP to sacrifice. 🔪** &nbsp; Any **dead, broken or spare HAP-Z1ES or HAP-S1** — one that
+> won't even power on is perfect, and a bare **MAIN board** is plenty. The firmware is shared between
+> both models, so **a single dump frees every owner in the world.** From anywhere on the planet:
+> **I pay for the unit and the shipping.**
+>
+> **2. The secret handshake. 🤝** &nbsp; Have you forced a HAP (or a close Sony i.MX6 audio board)
+> into Serial Download mode? Do you know **how the factory or a service centre reflashed these
+> boards** — a USB jig, a test pad, the exact timing of that `R502` short? Tell us. Confirmed
+> trigger, the real series resistor, the factory procedure — any of it moves this forward.
+>
+> **→ Reach us:** open an issue on this repo, or write **[guillain@poulpe.us](mailto:guillain@poulpe.us)**. Bring photos, a
+> multimeter reading, or a dead HAP. Especially a dead HAP.
+
+<br>
+
 > [!CAUTION]
 > **Sony switched off Spotify on the HAP-Z1ES and the HAP-S1 on 17 November 2026.**
 >
