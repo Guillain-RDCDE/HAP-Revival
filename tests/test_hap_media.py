@@ -162,3 +162,29 @@ def test_pcm_sample_rate_dispatches_on_extension(tmp_path):
     assert hap_media.pcm_sample_rate(str(tmp_path / "b.wav")) == 384000
     assert hap_media.pcm_sample_rate(str(tmp_path / "c.mp3")) is None
     assert hap_media.pcm_sample_rate(str(tmp_path / "missing.flac")) is None
+
+
+# ---------- DSD, as the library describes it ----------
+
+
+@pytest.mark.parametrize(
+    "codec,rate,real",
+    [
+        # The library (catalogue and REST alike): the DSD rate / 32, at 32 bits.
+        ("dsf", 88_200, 2_822_400),
+        ("DSF", 176_400, 5_644_800),
+        ("dsdiff", 88_200, 2_822_400),
+        ("DSDIFF", 176_400, 5_644_800),
+        # What is playing: the real rate, whatever the codec says.
+        ("dsd", 2_822_400, 2_822_400),
+        ("dsf", "2822400", 2_822_400),
+        ("", 5_644_800, 5_644_800),
+        # Not DSD, and nothing to go on.
+        ("flac", 88_200, 0),
+        ("FLAC", 192_000, 0),
+        ("dsf", 0, 0),
+        (None, None, 0),
+    ],
+)
+def test_dsd_rate_hz(codec, rate, real):
+    assert hap_media.dsd_rate_hz(codec, rate) == real

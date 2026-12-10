@@ -38,7 +38,8 @@ def build_db(path):
         -- a CD-quality FLAC, a hi-res FLAC, a DSD track, an MP3, a >192k WAV, a dupe, a corrupt entry
         INSERT INTO FT0002 VALUES (100, 'So What', 49, 562, 44100, 16, 1000, 1, 1, 1, 1, 10, 'a.flac', 0, 2, 'so what');
         INSERT INTO FT0002 VALUES (101, 'Blue in Green', 49, 300, 96000, 24, 4000, 2, 1, 1, 1, 10, 'b.flac', 0, 2, 'blue');
-        INSERT INTO FT0002 VALUES (102, 'Flamenco', 49, 500, 2822400, 1, 5000, 3, 1, 1, 1, 10, 'c.dsf', 0, 2, 'flamenco');
+        -- DSD as a real catalogue holds it: code 145, the DSD rate / 32, 32 bits
+        INSERT INTO FT0002 VALUES (102, 'Flamenco', 145, 500, 88200, 32, 5644800, 3, 1, 1, 1, 10, 'c.dsf', 0, 2, 'flamenco');
         INSERT INTO FT0002 VALUES (103, 'Mysterons', 81, 300, 44100, 16, 320, 1, 1, 2, 1, 11, 'd.mp3', 1, 6, 'mysterons');
         INSERT INTO FT0002 VALUES (104, 'Sour Times', 17, 250, 352800, 24, 9000, 2, 1, 2, 1, 11, 'e.wav', 0, 2, 'sour');
         INSERT INTO FT0002 VALUES (105, 'Sour Times', 17, 250, 44100, 16, 1000, 3, 2, 2, 1, 11, 'f.wav', 0, 2, 'sour');
@@ -64,7 +65,7 @@ def test_audit_totals_and_buckets(db_path):
     # The saturated "Ghost" entry lands in hires by its numbers; the report then
     # lists it separately under `corrupt` rather than hiding it.
     assert report["buckets"] == {"hires": 3, "cd": 2, "lossy": 1, "dsd": 1, "unknown": 0}
-    assert report["codec_count"] == {"FLAC": 4, "WAV": 2, "MP3": 1}
+    assert report["codec_count"] == {"FLAC": 3, "WAV": 2, "MP3": 1, "DSF": 1}
     assert report["source"] == "hdd_browse.db" and report["has_drm_and_channels"] is True
     assert report["drm"] == 1 and report["multich"] == 1
 
@@ -251,6 +252,9 @@ def test_browser_formatting_helpers():
     assert library_browser.fmt_quality(96000, 24) == "96 kHz / 24-bit"
     assert library_browser.fmt_quality(44100, 0) == "44.1 kHz"
     assert library_browser.fmt_quality(0, 16) == ""
+    assert library_browser.fmt_quality(88200, 32, "DSF") == "DSD64 · 2.8224 MHz"
+    assert library_browser.fmt_quality(176400, 32, "DSDIFF") == "DSD128 · 5.6448 MHz"
+    assert library_browser.fmt_quality(88200, 24, "FLAC") == "88.2 kHz / 24-bit"
     assert library_browser.cover_style(3, 10) == "background-image:url(/cover/3)"
     assert library_browser.cover_style(3, 0) == ""
 

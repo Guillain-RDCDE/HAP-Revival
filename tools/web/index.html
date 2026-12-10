@@ -782,14 +782,20 @@ function grad(seed) {
 function artistName(x) { return typeof x === "string" ? x : (x && x.name) || ""; }
 function plural(n, one, many) { return t(n === 1 ? one : many, {n: n.toLocaleString(LANG)}); }
 
-/* quality: "FLAC 24/96", "DSD64", "MP3 320"; hi = above CD (orange) */
+/* quality: "FLAC 24/96", "DSD64", "MP3 320"; hi = above CD (orange).
+   The library gives a DSD file the DSD rate / 32 at 32 bits (DSD64 reads 88 200 Hz,
+   "dsf" or "dsdiff"); what is playing comes with the real rate (2 822 400 Hz, "dsd").
+   Same rule as hap_media.dsd_rate_hz. */
 function quality(c) {
   if (!c) return null;
   const type = String(c.codec_type || c.codec || "").toLowerCase();
   const sr = +(c.sample_rate || c.sample_rate_hz || 0), bits = +(c.bit_width || c.bit_depth || 0);
   if (!type && !sr) return null;
-  if (type.startsWith("dsd") || type === "dsf" || type === "dff" || sr >= 2822400)
-    return {label: "DSD" + (sr ? Math.round(sr / 44100) : ""), long: "DSD" + (sr ? Math.round(sr / 44100) + " · " + (sr / 1e6).toFixed(1) + " MHz" : ""), hi: true};
+  const dsd = sr >= 2822400 ? sr : (["dsd", "dsf", "dff", "dsdiff"].includes(type) ? sr * 32 : 0);
+  if (dsd || type.startsWith("dsd") || type === "dsf" || type === "dff") {
+    const m = Math.round(dsd / 44100);
+    return {label: "DSD" + (m || ""), long: "DSD" + (m ? m + " · " + (dsd / 1e6).toFixed(1) + " MHz" : ""), hi: true};
+  }
   const k = sr ? (sr % 1000 ? (sr / 1000).toFixed(1) : String(sr / 1000)) : "";
   const lossless = ["flac", "alac", "wav", "aiff", "pcm", "lpcm", "aif"].includes(type);
   if (lossless || !type) {

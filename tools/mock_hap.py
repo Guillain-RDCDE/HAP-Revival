@@ -167,7 +167,7 @@ DEMO_TRACKS: list[Track] = [
         "01 - So What.dsf",
         "dsd",
         2822400,
-        1,
+        32,
         5644800,
         562.0,
         "storage:internal",
@@ -243,6 +243,28 @@ def _album_id(name: str) -> int:
     return _distinct("album").index(name) + 1
 
 
+def _library_codec(t: Track) -> dict:
+    """The `codec` of a track in the REST library, as a real player gives it.
+
+    A DSD file is not described there as it is while playing: the library names
+    the container ("dsf", "dsdiff") and gives the DSD rate / 32 at 32 bits, so
+    DSD64 reads 88 200 Hz (a HAP-S1, 0019404R; hap_media.dsd_rate_hz).
+    """
+    if t.codec == "dsd":
+        return {
+            "codec_type": "dsdiff" if t.file_name.lower().endswith(".dff") else "dsf",
+            "sample_rate": t.frequency // 32,
+            "bit_width": 32,
+            "bit_rate": t.bitrate,
+        }
+    return {
+        "codec_type": t.codec,
+        "sample_rate": t.frequency,
+        "bit_width": t.bandwidth,
+        "bit_rate": t.bitrate,
+    }
+
+
 def _track_json(t: Track, host: str) -> dict:
     base = f"http://{host}{CONTENTDB_BASE}"
     return {
@@ -258,12 +280,7 @@ def _track_json(t: Track, host: str) -> dict:
         "number_of_plays": 0,
         "favorite_type": t.favorite_type,
         "playable": "true",
-        "codec": {
-            "codec_type": t.codec,
-            "sample_rate": t.frequency,
-            "bit_width": t.bandwidth,
-            "bit_rate": t.bitrate,
-        },
+        "codec": _library_codec(t),
         "artist": {
             "artistid": _artist_id(t.artist),
             "name": t.artist,

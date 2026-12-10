@@ -17,6 +17,8 @@ import hap_catalog
         (129, "WMA"),
         (17, "WAV"),
         (33, "AIFF"),
+        (145, "DSF"),
+        (146, "DSDIFF"),
         (0, "?"),
         (None, "?"),
         (7, "#7"),
@@ -49,3 +51,14 @@ def test_open_catalog_is_read_only_and_tolerant(tmp_path):
 def test_open_catalog_refuses_a_missing_file(tmp_path):
     with pytest.raises(sqlite3.OperationalError):
         hap_catalog.open_catalog(str(tmp_path / "absent.db"))
+
+
+def test_the_copy_names_codecs_as_the_catalogue_does():
+    # hap_db gives a downloaded copy the REST API's lower-case names; both maps
+    # must know the same codes, DSD's 145 and 146 included.
+    import hap_db
+
+    assert set(hap_db.CODEC_TYPES) == set(hap_catalog.CODECS)
+    for code, name in hap_catalog.CODECS.items():
+        if code:
+            assert hap_db.CODEC_TYPES[code] == name.lower()

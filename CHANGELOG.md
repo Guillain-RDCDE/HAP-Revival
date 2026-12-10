@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-12-09, DSD tracks in the library)
+
+- **DSD tracks read from the library were taken for PCM.** On a HAP-S1 (`0019404R`) the library
+  gives a DSD file the DSD rate divided by 32, at 32 bits: DSD64 reads 88 200 Hz / 32-bit, under
+  the catalogue codes `145` (`.dsf`) and `146` (`.dff`), and as `codec_type` `dsf` or `dsdiff` in
+  the REST track objects. Only now-playing gives the real rate (`dsd`, 2 822 400 Hz). The web
+  remote's badge read such a track as `PCM 32/88.2` from the library copy and `DSD2` over REST, and
+  `library_audit.py` counted it as hi-res PCM from the disk catalogue, or as unknown over REST.
+- `hap_media.dsd_rate_hz` turns either form into the real rate. `hap_catalog.CODECS` and
+  `hap_db.CODEC_TYPES` know codes 145 and 146. The audit, `library_browser.py` and the web
+  remote's badge use the real rate, so a DSD64 file shows as `DSD64`. The mock describes its DSD
+  track both ways, as the player does. Codes and rates in
+  [`docs/09-disk-layout.md`](docs/09-disk-layout.md#codec-enum-prop304b--ground-truth).
+
 ### Fixed (2026-12-08, the on-board flash is one eMMC, not SPI-NOR + NAND)
 
 - **Corrected the storage story across the docs.** The MAIN board has a single flash chip — the eMMC

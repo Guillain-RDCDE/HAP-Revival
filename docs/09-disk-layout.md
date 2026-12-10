@@ -124,10 +124,17 @@ Naming convention: `FT<XX>02` where `<XX>` is the low byte of the entity's id pr
 | 81 | MP3 | | 129 | WMA |
 | 97 | AAC | | 17 | WAV/PCM |
 | 33 | AIFF | | 0 | unscanned |
+| 145 | DSD, `.dsf` | | 146 | DSD, `.dff` (DSDIFF) |
 
 (High nibble groups the family: 0x10 PCM, 0x20 AIFF, 0x30 FLAC, 0x40 ALAC, 0x50 MP3, 0x60 AAC,
-0x80 WMA.) On the reference unit: ~72k FLAC, ~5k MP3, the rest a long tail. Resolutions span
+0x80 WMA, 0x90 DSD.) On the reference unit: ~72k FLAC, ~5k MP3, the rest a long tail. Resolutions span
 44.1 kHz/16-bit (the bulk) up to 24-bit/192 kHz. No DSD in this particular library.
+
+**DSD is not stored at its real rate.** On a HAP-S1 (`0019404R`), a DSD track's `PROP3048` is the DSD
+rate divided by 32 and its `PROP10DE` is 32: DSD64 reads 88 200 Hz / 32-bit, DSD128 176 400 Hz /
+32-bit. The REST track objects say the same, with `codec_type` `dsf` or `dsdiff`. Only what is
+playing comes with the real rate (`getPlayingContentInfo`: `dsd`, 2 822 400 Hz).
+`hap_media.dsd_rate_hz` turns either form into the real rate.
 
 Complete `.schema` dumps: [`research/db-schema/`](../research/db-schema/).
 

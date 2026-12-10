@@ -144,3 +144,24 @@ def test_build_report_runs_unchanged_on_this_source():
     assert r["buckets"]["dsd"] == 1
     # And it renders without raising.
     library_audit.render_html(r)
+
+
+def test_dsd_as_the_library_describes_it():
+    # A real player's REST track objects give a DSD file the DSD rate / 32 at
+    # 32 bits, under the container's name: DSD64 in a .dsf reads 88 200 Hz.
+    rows = library_audit.RestAudit(
+        {
+            "tracks": [
+                track("DSD64", "dsf", 88200, 32),
+                track("DSD128", "dsdiff", 176400, 32),
+                track("Hi-res", "flac", 88200, 24),
+            ]
+        }
+    ).tracks()
+    assert [(r["codec"], r["srate"], r["bits"]) for r in rows] == [
+        ("DSF", 2822400, 1),
+        ("DSDIFF", 5644800, 1),
+        ("FLAC", 88200, 24),
+    ]
+    classes = [library_audit.classify(r["codec"], r["srate"], r["bits"]) for r in rows]
+    assert classes == ["dsd", "dsd", "hires"]

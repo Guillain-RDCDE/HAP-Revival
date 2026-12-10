@@ -9,7 +9,8 @@ ones the tools use, so nobody has to rediscover them (see docs/09-disk-layout.md
     FT000A albums    PROP3601 id, PROP7020 name, PROP7055 album artist,
                      PROP6844 year, PROP78D9 cover thumbnail (BLOB)
     FT0002 tracks    PROP3601 id, PROP7020 title, PROP304B codec, PROP3047 duration (s),
-                     PROP3048 sample rate (Hz), PROP10DE bit depth, PROP304C bitrate,
+                     PROP3048 sample rate (Hz; for DSD the rate / 32, see
+                     hap_media.dsd_rate_hz), PROP10DE bit depth, PROP304C bitrate,
                      PROP2053 track no, PROP10A3 disc no, PROP7052 artist id,
                      PROP7045 genre id, PROPB2BB album id, PROP7007 file name,
                      PROP58D3 DRM flag, PROP10DD channel count
@@ -33,6 +34,10 @@ CODECS: dict[int, str] = {
     129: "WMA",
     17: "WAV",
     33: "AIFF",
+    # DSD, by container, named as the REST API names the same files ("dsf",
+    # "dsdiff"). Seen on a HAP-S1, firmware 0019404R.
+    145: "DSF",
+    146: "DSDIFF",
     0: "?",
 }
 

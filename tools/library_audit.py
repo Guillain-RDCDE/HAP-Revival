@@ -51,7 +51,7 @@ import hap_update
 import hap_library
 from hap_catalog import codec_name, open_catalog
 from hap_common import force_utf8_stdio
-from hap_media import DSD_THRESHOLD_HZ, PCM_CEILING_HZ
+from hap_media import DSD_THRESHOLD_HZ, PCM_CEILING_HZ, dsd_rate_hz
 
 # The PROP-code schema is decoded once, in hap_catalog.py (docs/09-disk-layout.md).
 
@@ -92,6 +92,16 @@ def classify(name: str, srate: int, bits: int) -> str:
             return "hires"
         return "cd"
     return "unknown"
+
+
+def _real_rate(name: str, srate, bits) -> tuple[int, int]:
+    """(rate, bits) as the report counts them: a DSD track at its real rate, 1 bit.
+
+    The library gives a DSD file the DSD rate / 32 at 32 bits (DSD64 reads
+    88.2 kHz / 32-bit), which would pass it off as hi-res PCM.
+    """
+    dsd = dsd_rate_hz(name, srate)
+    return (dsd, 1) if dsd else (srate, bits)
 
 
 def fmt_int(n) -> str:
@@ -147,17 +157,21 @@ class Audit:
         )
         # Normalise the codec to a name here, so build_report never has to know
         # which source it is reading from.
-        return [
-            {
-                "codec": codec_name(r["codec"]),
-                "srate": r["srate"],
-                "bits": r["bits"],
-                "dur": r["dur"],
-                "drm": r["drm"],
-                "multich": r["multich"],
-            }
-            for r in rows
-        ]
+        out = []
+        for r in rows:
+            name = codec_name(r["codec"])
+            srate, bits = _real_rate(name, r["srate"], r["bits"])
+            out.append(
+                {
+                    "codec": name,
+                    "srate": srate,
+                    "bits": bits,
+                    "dur": r["dur"],
+                    "drm": r["drm"],
+                    "multich": r["multich"],
+                }
+            )
+        return out
 
     def albums_missing_cover(self):
         return self.q(
@@ -236,14 +250,16 @@ class RestAudit:
         out = []
         for t in self._tracks:
             c = t.get("codec") or {}
+            # The device spells codecs in lower case ("flac"); the disk catalog's
+            # names are upper. Match the latter so both sources produce the same
+            # report.
+            name = (c.get("codec_type") or "?").upper()
+            srate, bits = _real_rate(name, c.get("sample_rate") or 0, c.get("bit_width") or 0)
             out.append(
                 {
-                    # The device spells codecs in lower case ("flac"); the disk
-                    # catalog's names are upper. Match the latter so both sources
-                    # produce the same report.
-                    "codec": (c.get("codec_type") or "?").upper(),
-                    "srate": c.get("sample_rate") or 0,
-                    "bits": c.get("bit_width") or 0,
+                    "codec": name,
+                    "srate": srate,
+                    "bits": bits,
                     "dur": t.get("duration") or 0,
                     "drm": 0,
                     "multich": 0,
