@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remote's badge use the real rate, so a DSD64 file shows as `DSD64`. The mock describes its DSD
   track both ways, as the player does. Codes and rates in
   [`docs/09-disk-layout.md`](docs/09-disk-layout.md#codec-enum-prop304b--ground-truth).
+- **The phone apps too: HAP Revival for iPhone 1.0.3 and Android 1.0.2.** Same rule in Swift
+  (`AudioFormat.dsdRate`) and Kotlin (`AudioFormat.dsdRateHz`); `LibraryReader` knows codes 145 and
+  146 on both. A DSD64 track from the library copy or over REST now shows as `DSD64`, not `32/88.2`,
+  `DSD2` or `5644`. The two places to fix were pointed out in the PR.
+- Found and fixed by @miofaccialibro in [#21](https://github.com/Guillain-RDCDE/HAP-Revival/pull/21).
 
 ### Fixed (2026-12-08, the on-board flash is one eMMC, not SPI-NOR + NAND)
 
@@ -49,9 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **HAP Revival for iPhone**: 1.0 approved by Apple on 3 December; **1.0.1** (the unfolded iPhone Duo:
   the library on the left, Now Playing always open on the right) on sale since 4 December; **1.0.2**
-  (artist photos, the simpler first screen) in Apple's review.
-- **HAP Revival for Android**: 1.0.0 on Google Play since 3 December; the version with artist photos
-  and the simpler first screen in Google's review.
+  (artist photos, the simpler first screen) on sale.
+- **HAP Revival for Android**: 1.0.0 on Google Play since 3 December; 1.0.1 (artist photos and the
+  simpler first screen) on Google Play.
 - **Store screenshots taken on a real HAP-Z1ES**, with its own covers, in six languages (App Store,
   iPhone Duo, Google Play), instead of the demo library. A few are now at the top of
   [`apps/ios/README.md`](apps/ios/README.md) and [`apps/android/README.md`](apps/android/README.md).

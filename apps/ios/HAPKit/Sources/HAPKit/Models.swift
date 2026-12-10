@@ -16,8 +16,17 @@ public struct AudioFormat: Sendable, Hashable, Codable {
         self.bitRate = bitRate
     }
 
-    /// DSD64 is 2.8224 MHz, so a "sample rate" this high is DSD, not PCM.
-    public var isDSD: Bool { codec.lowercased().hasPrefix("ds") || sampleRate >= 2_000_000 }
+    /// The real rate of a DSD track in Hz (2 822 400 for DSD64), or 0 if it isn't DSD.
+    /// DSD64 is 2.8224 MHz, so a "sample rate" this high is DSD, not PCM. But the
+    /// player's library (catalogue copy and REST tracks) gives a DSD file the rate
+    /// divided by 32, at 32 bits, as "dsf" or "dsdiff": DSD64 reads 88 200 Hz. Only
+    /// now-playing gives the real rate. Same rule as `tools/hap_media.dsd_rate_hz`.
+    public var dsdRate: Int {
+        if sampleRate >= 2_000_000 { return sampleRate }
+        if sampleRate > 0, ["dsd", "dsf", "dff", "dsdiff"].contains(codec.lowercased()) { return sampleRate * 32 }
+        return 0
+    }
+    public var isDSD: Bool { codec.lowercased().hasPrefix("ds") || dsdRate > 0 }
     public var isLossy: Bool { ["mp3", "aac", "wma", "atrac", "oma", "m4a", "ogg"].contains(codec.lowercased()) }
     /// Better than CD: more than 16 bits or more than 48 kHz, or any DSD.
     public var isHiRes: Bool { isDSD || (!isLossy && (bitDepth > 16 || sampleRate > 48_000)) }
@@ -28,7 +37,7 @@ public struct AudioFormat: Sendable, Hashable, Codable {
         let c = codec.lowercased()
         switch c {
         case "": return ""
-        case "dsd", "dsf", "dff": return "DSD"
+        case "dsd", "dsf", "dff", "dsdiff": return "DSD"
         case "lpcm", "pcm", "wav": return "WAV"
         default: return c.uppercased()
         }
@@ -37,8 +46,8 @@ public struct AudioFormat: Sendable, Hashable, Codable {
     /// "24/96", "16/44.1", "DSD64", "320k".
     public var resolutionLabel: String {
         if isDSD {
-            guard sampleRate > 0 else { return "" }
-            let multiple = Int((Double(sampleRate) / 44_100).rounded())
+            guard dsdRate > 0 else { return "" }
+            let multiple = Int((Double(dsdRate) / 44_100).rounded())
             return "DSD\(multiple)"
         }
         if isLossy {

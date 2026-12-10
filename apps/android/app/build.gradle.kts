@@ -25,7 +25,7 @@ android {
         targetSdk = 37
         // A store build passes -PversionCode=<n> (each upload needs a higher one).
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = "1.0.1"
+        versionName = "1.0.2"
     }
 
     signingConfigs {

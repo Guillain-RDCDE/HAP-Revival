@@ -171,7 +171,8 @@ class LibraryReader(private val db: SqlDb) : Closeable {
 
     companion object {
         /** `PROP304B` -> REST `codec_type`, checked live on one track of each. */
-        val CODECS = mapOf(49 to "flac", 81 to "mp3", 97 to "aac", 65 to "alac", 129 to "wma", 17 to "wav", 33 to "aiff", 0 to "")
+        val CODECS = mapOf(49 to "flac", 81 to "mp3", 97 to "aac", 65 to "alac", 129 to "wma", 17 to "wav", 33 to "aiff",
+            145 to "dsf", 146 to "dsdiff", 0 to "")
 
         /** The player's full-size cover id of an album: `A` + the id in 7 hex digits. */
         fun coverId(albumId: Long): String = "A%07X".format(albumId)

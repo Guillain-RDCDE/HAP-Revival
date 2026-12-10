@@ -31,7 +31,8 @@ public actor LibraryReader {
     }
 
     /// `PROP304B` -> REST `codec_type`, checked live on one track of each.
-    static let codecs: [Int: String] = [49: "flac", 81: "mp3", 97: "aac", 65: "alac", 129: "wma", 17: "wav", 33: "aiff", 0: ""]
+    static let codecs: [Int: String] = [49: "flac", 81: "mp3", 97: "aac", 65: "alac", 129: "wma", 17: "wav", 33: "aiff",
+                                         145: "dsf", 146: "dsdiff", 0: ""]
 
     // MARK: Counts
 

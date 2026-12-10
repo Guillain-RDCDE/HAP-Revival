@@ -144,6 +144,9 @@ struct FormatTests {
         (AudioFormat(codec: "flac", sampleRate: 44100, bitDepth: 16), "FLAC 16/44.1", false),
         (AudioFormat(codec: "dsd", sampleRate: 2_822_400, bitDepth: 1), "DSD64", true),
         (AudioFormat(codec: "dsf", sampleRate: 5_644_800, bitDepth: 1), "DSD128", true),
+        // The library gives DSD the rate / 32 at 32 bits (seen on a HAP-S1, 0019404R).
+        (AudioFormat(codec: "dsf", sampleRate: 88_200, bitDepth: 32), "DSD64", true),
+        (AudioFormat(codec: "dsdiff", sampleRate: 176_400, bitDepth: 32), "DSD128", true),
         (AudioFormat(codec: "mp3", sampleRate: 44100, bitDepth: 16, bitRate: 320_000), "MP3 320k", false),
         (AudioFormat(codec: "wav", sampleRate: 192_000, bitDepth: 24), "WAV 24/192", true),
         (AudioFormat(), "", false),

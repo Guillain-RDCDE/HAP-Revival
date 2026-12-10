@@ -129,6 +129,13 @@ class ParsingTest {
         assertEquals("MP3 320", AudioFormat("mp3", 44100, 16, 320_000).label)
         assertEquals("FLAC · 24-bit / 96 kHz", AudioFormat("flac", 96000, 24).longLabel)
         assertEquals("DSD64 · 2.8 MHz", AudioFormat("dsd", 2_822_400, 1).longLabel)
+        // The library gives DSD the rate / 32 at 32 bits (seen on a HAP-S1, 0019404R).
+        assertEquals("DSD64", AudioFormat("dsf", 88_200, 32).label)
+        assertEquals("DSD128", AudioFormat("dsdiff", 176_400, 32).label)
+        assertEquals("DSD64 · 2.8 MHz", AudioFormat("dsdiff", 88_200, 32).longLabel)
+        assertTrue(AudioFormat("dsf", 88_200, 32).isDsd)
+        assertEquals("dsf", LibraryReader.CODECS[145])
+        assertEquals("dsdiff", LibraryReader.CODECS[146])
         assertTrue(AudioFormat("flac", 96000, 24).isHiRes)
         assertFalse(AudioFormat("flac", 44100, 16).isHiRes)
         assertTrue(AudioFormat("dsd", 2_822_400, 1).isHiRes)

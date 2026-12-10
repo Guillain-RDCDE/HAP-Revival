@@ -48,8 +48,21 @@ data class AudioFormat(
     val bitDepth: Int = 0,
     val bitrate: Long = 0,
 ) {
-    val isDsd: Boolean get() = codec.lowercase().let { it.startsWith("dsd") || it == "dsf" || it == "dff" } ||
-        sampleRateHz >= DSD_THRESHOLD_HZ
+    /**
+     * The real rate of a DSD track in Hz (2 822 400 for DSD64), or 0 if it isn't DSD.
+     * The player's library (catalogue copy and REST tracks) gives a DSD file the rate
+     * divided by 32, at 32 bits, as "dsf" or "dsdiff": DSD64 reads 88 200 Hz. Only
+     * now-playing gives the real rate ("dsd", 2 822 400). Same rule as
+     * `tools/hap_media.dsd_rate_hz`.
+     */
+    val dsdRateHz: Long get() = when {
+        sampleRateHz >= DSD_THRESHOLD_HZ -> sampleRateHz
+        sampleRateHz > 0 && codec.lowercase() in DSD_CODECS -> sampleRateHz * 32
+        else -> 0
+    }
+
+    val isDsd: Boolean get() = codec.lowercase().let { it.startsWith("dsd") || it in DSD_CODECS } ||
+        dsdRateHz > 0
 
     val isLossless: Boolean get() = isDsd || codec.lowercase() in LOSSLESS
 
@@ -63,6 +76,7 @@ data class AudioFormat(
 
     companion object {
         const val DSD_THRESHOLD_HZ = 2_000_000L
+        private val DSD_CODECS = setOf("dsd", "dsf", "dff", "dsdiff")
         private val LOSSLESS = setOf("flac", "wav", "aiff", "aif", "alac", "pcm", "lpcm")
 
         fun fromCatalog(o: JsonObject?): AudioFormat? {
@@ -90,14 +104,14 @@ data class AudioFormat(
         }
 
         private fun codecName(codec: String): String = when (val c = codec.lowercase()) {
-            "dsf", "dff", "dsd" -> "DSD"
+            "dsf", "dff", "dsd", "dsdiff" -> "DSD"
             "aif" -> "AIFF"
             "oma", "aa3", "at3", "atrac" -> "ATRAC"
             else -> c.uppercase()
         }
 
         fun formatLabel(f: AudioFormat): String = when {
-            f.isDsd -> if (f.sampleRateHz > 0) dsdName(f.sampleRateHz) else "DSD"
+            f.isDsd -> if (f.dsdRateHz > 0) dsdName(f.dsdRateHz) else "DSD"
             f.isLossless && f.sampleRateHz > 0 && f.bitDepth > 0 ->
                 "${codecName(f.codec)} ${f.bitDepth}/${khz(f.sampleRateHz)}"
             !f.isLossless && f.bitrate >= 1000 -> "${codecName(f.codec)} ${f.bitrate / 1000}"
@@ -105,8 +119,8 @@ data class AudioFormat(
         }
 
         fun formatLong(f: AudioFormat): String = when {
-            f.isDsd -> if (f.sampleRateHz > 0) {
-                "${dsdName(f.sampleRateHz)} · %.1f MHz".format(java.util.Locale.ROOT, f.sampleRateHz / 1_000_000.0)
+            f.isDsd -> if (f.dsdRateHz > 0) {
+                "${dsdName(f.dsdRateHz)} · %.1f MHz".format(java.util.Locale.ROOT, f.dsdRateHz / 1_000_000.0)
             } else {
                 "DSD"
             }
