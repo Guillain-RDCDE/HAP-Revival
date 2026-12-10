@@ -112,6 +112,10 @@ CODEC_TYPES: dict[int, str] = {
     129: "wma",
     17: "wav",
     33: "aiff",
+    # DSD (a HAP-S1, 0019404R): the REST track keeps the library's rate, the DSD
+    # rate / 32 (hap_media.dsd_rate_hz), and so does this copy.
+    145: "dsf",
+    146: "dsdiff",
     0: "",
 }
 

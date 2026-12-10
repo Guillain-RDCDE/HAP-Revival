@@ -281,3 +281,19 @@ def test_client_play_track_against_live_mock(live_mock):
     np = hap.now_playing()
     assert np.title == "Teardrop"
     assert np.sample_rate_hz == 44100
+
+
+def test_a_dsd_track_is_described_two_ways_as_on_a_real_player():
+    # While it plays: the real rate. In the library: the DSD rate / 32 at 32 bits,
+    # under the container's name (a HAP-S1, 0019404R).
+    dsd = next(t for t in mock_hap.DEMO_TRACKS if t.codec == "dsd")
+    mock_hap.STATE.skip(mock_hap.DEMO_TRACKS.index(dsd))
+    info = _call("avContent", "getPlayingContentInfo")["audioInfo"][0]
+    assert (info["codec"], info["frequency"], info["bandwidth"]) == ("dsd", "2822400", "32")
+    codec = mock_hap._track_json(dsd, HOST)["codec"]
+    assert codec == {
+        "codec_type": "dsf",
+        "sample_rate": 88200,
+        "bit_width": 32,
+        "bit_rate": 5644800,
+    }

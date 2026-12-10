@@ -35,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hap_update
 
 from hap_catalog import codec_name, open_catalog
+from hap_media import dsd_rate_hz
 
 # The PROP-code schema is decoded once, in hap_catalog.py (docs/09-disk-layout.md).
 
@@ -48,7 +49,10 @@ def fmt_dur(seconds: int) -> str:
     return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
 
 
-def fmt_quality(srate: int, bits: int) -> str:
+def fmt_quality(srate: int, bits: int, codec: str = "") -> str:
+    dsd = dsd_rate_hz(codec, srate)
+    if dsd:
+        return f"DSD{round(dsd / 44_100)} · {dsd / 1_000_000:g} MHz"
     if not srate:
         return ""
     khz = srate / 1000
@@ -327,10 +331,11 @@ class Handler(BaseHTTPRequestHandler):
                 tags += '<span class="pill">multi-ch</span>'
             if t["drm"]:
                 tags += '<span class="pill">DRM</span>'
+            codec = codec_name(t["codec"])
             rows.append(
                 f'<tr><td class="n">{num}</td><td>{html.escape(t["title"] or "—")}{tags}</td>'
-                f'<td class="q">{codec_name(t["codec"])}</td>'
-                f'<td class="q">{html.escape(fmt_quality(t["srate"], t["bits"]))}</td>'
+                f'<td class="q">{codec}</td>'
+                f'<td class="q">{html.escape(fmt_quality(t["srate"], t["bits"], codec))}</td>'
                 f'<td class="n">{fmt_dur(t["dur"])}</td></tr>'
             )
         yr = f" · {album['year']}" if album["year"] else ""

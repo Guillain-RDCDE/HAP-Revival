@@ -81,9 +81,31 @@ JUNK_NAMES = frozenset({"thumbs.db", ".ds_store", "desktop.ini"})
 PCM_CEILING_HZ = 192_000
 #: DSD64 is 2.8224 MHz, so a "sample rate" this high is DSD, not PCM.
 DSD_THRESHOLD_HZ = 2_000_000
+#: The names a DSD track goes by: "dsd" while it plays, and in the library the
+#: container, "dsf" or "dsdiff" (the REST API's `codec_type`; hap_catalog gives
+#: the catalogue's codes 145 and 146 the same names).
+DSD_CODECS = frozenset({"dsd", "dsf", "dff", "dsdiff"})
 
 #: Suffixes the file-name locator treats as audio, derived from SUPPORTED_EXT.
 AUDIO_SUFFIXES = tuple(sorted(SUPPORTED_EXT))
+
+
+def dsd_rate_hz(codec: object, rate: object) -> int:
+    """The real rate of a DSD track in Hz (2 822 400 for DSD64), or 0 if it isn't DSD.
+
+    The player's library does not give a DSD file its real rate. The catalogue
+    (`PROP3048`, `PROP10DE`) and the REST track objects both say the rate divided
+    by 32, at 32 bits: DSD64 reads 88 200 Hz and DSD128 176 400 Hz, under the
+    codec "dsf" or "dsdiff". What is playing comes with the real rate instead
+    (`getPlayingContentInfo`: "dsd", 2 822 400). Seen on a HAP-S1, firmware
+    0019404R. Either form comes back as the real rate.
+    """
+    hz = int(rate or 0)
+    if hz >= DSD_THRESHOLD_HZ:
+        return hz
+    if hz > 0 and str(codec or "").lower() in DSD_CODECS:
+        return hz * 32
+    return 0
 
 
 def is_junk(name: str) -> bool:
