@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   count, nor does a link whose target is missing: what the copy has under that name stays.
 - **A source and a destination inside each other** are now recognised when the same folder is written
   two ways.
+- **On Windows, a mirror could remove a link to a folder inside the copy.** After it deleted an extra
+  file reached through a junction (Python before 3.12), it took the junction for an empty folder.
+  The files stayed in the folder it leads to, but no longer under that name. Links and junctions now
+  stay.
 - **No more doubles on the player.** A track the HAP already has under the other spelling was sent
   again as new. It now counts as there, and a changed track, a new track in a known folder and an
   album cover all keep the name the player already uses. Doubles made by an earlier sync are not

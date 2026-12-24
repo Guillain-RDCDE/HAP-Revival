@@ -868,6 +868,39 @@ def test_a_folder_the_copy_shows_under_two_names_loses_nothing(tmp_path, monkeyp
     assert (dest / "A" / "x.flac").read_bytes() == b"music"
 
 
+def _windows_rmdir(monkeypatch):
+    """Windows' `rmdir` takes a link to a folder away, however full the folder. Elsewhere it
+    refuses: every system then checks what only Windows would lose."""
+    real = os.rmdir
+    monkeypatch.setattr(
+        core.os, "rmdir", lambda path: os.unlink(path) if os.path.islink(path) else real(path)
+    )
+
+
+@pytest.mark.parametrize("kind", ["link", "junction"])
+def test_cleaning_up_behind_a_deletion_leaves_a_linked_folder(tmp_path, monkeypatch, kind):
+    """`A` leads to `B`. Once the extra `A/old.flac` is gone, `A` must not be taken for an
+    empty folder: `A/x.flac` is wanted."""
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "A/x.flac", b"music", mtime=1_500_000)
+    _write(dest, "B/x.flac", b"music", mtime=1_500_000)
+    _write(dest, "B/old.flac", b"old")
+    if kind == "link":
+        _link(dest / "A", dest / "B", is_dir=True)
+    elif sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(dest / "B"), str(dest / "A"))
+    else:
+        pytest.skip("junctions are Windows'")
+    _follow_links(monkeypatch)  # Python before 3.12 walks through junctions by itself
+    if sys.platform != "win32":
+        _windows_rmdir(monkeypatch)
+    _mirror(src, dest)
+    assert (dest / "A" / "x.flac").read_bytes() == b"music"
+    assert not (dest / "B" / "old.flac").exists()
+
+
 def test_a_big_folder_is_listed_once_by_the_scan(tmp_path, monkeypatch):
     src, dest = tmp_path / "src", tmp_path / "dest"
     names = [f"{i} é.flac" for i in range(40)]
@@ -937,6 +970,8 @@ def test_no_wanted_file_ever_leaves_the_copy(tmp_path, monkeypatch, key):
                 _unreadable(m, rng.choice([p for p in src.iterdir() if p.is_dir()]))
             if rng.random() < 0.3:
                 _follow_links(m)
+            if sys.platform != "win32":
+                _windows_rmdir(m)
             for _ in range(3):
                 had = {rel for rel in wanted if (dest / rel).is_file()}
                 _mirror(src, dest)

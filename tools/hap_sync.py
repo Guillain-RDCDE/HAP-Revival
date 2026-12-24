@@ -142,6 +142,8 @@ SYSTEM_FOLDERS = frozenset(
 )
 #: The only one of them found in every folder (a Synology NAS's thumbnails).
 SYSTEM_ANYWHERE = "@eadir"
+#: The mark of a Windows junction in `os.lstat` (`os.path.isjunction` needs Python 3.12).
+JUNCTION_TAG = 0xA0000003
 
 
 class SmbError(RuntimeError):
@@ -1154,12 +1156,21 @@ def _copy_file(src: str, dst: str) -> None:
     os.replace(part, dst)
 
 
+def _is_folder_link(path: str) -> bool:
+    st = os.lstat(path)
+    return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) == JUNCTION_TAG
+
+
 def _prune_empty_dirs(root: str, start: str) -> None:
-    """Remove `start` and its parents while they are empty, stopping at `root`."""
+    """Remove `start` and its parents while they are empty, stopping at `root` or at a link:
+    Windows removes a link to a folder even when that folder is full, and with it the name
+    its files are wanted under."""
     root = os.path.normcase(os.path.abspath(root))
     d = os.path.abspath(start)
     while os.path.normcase(d) != root and _inside(d, root):
         try:
+            if _is_folder_link(d):
+                return
             os.rmdir(d)  # fails, harmlessly, as soon as the folder still holds something
         except OSError:
             return
