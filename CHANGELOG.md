@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-12-24, one accent, two spellings)
+
+- **An exact mirror could delete accented files it had just copied.** `é` can be stored as one
+  character (NFC) or as a letter and its accent (NFD). macOS takes both for the same file name; HAP
+  Sync did not. With `Björk/Jóga.flac` in one spelling in the music folder and in the other in a
+  local copy set to "exact mirror", a sync on a Mac copied the file, then deleted it as extra; the
+  next sync copied it again. The two spellings now compare as equal on macOS. Windows and Linux
+  keep them as two files, and so does HAP Sync there.
+- **A mirror takes a last look before each deletion.** It asks the disk whether the "extra" file is
+  one it has just copied under another name, and whether the source has it after all (a file put back
+  since the plan, a disk unplugged). In doubt the file stays, and the log says `kept`. Files the
+  source only reaches through a linked folder are kept that way too: HAP Sync does not follow such
+  links, so it does not copy them either.
+- **A source folder that cannot be read stops the deletions.** Its files would look extra in the
+  copy. The mirror now deletes nothing as long as it is there, copies as usual, says which folder it
+  is, and what to do: make it readable, or choose a more precise source folder. The folders a system
+  keeps at the root of a disk (`.Spotlight-V100`, `.Trashes`, `System Volume Information`…) do not
+  count, nor does a link whose target is missing: what the copy has under that name stays.
+- **A source and a destination inside each other** are now recognised when the same folder is written
+  two ways.
+- **No more doubles on the player.** A track the HAP already has under the other spelling was sent
+  again as new. It now counts as there, and a changed track, a new track in a known folder and an
+  album cover all keep the name the player already uses. Doubles made by an earlier sync are not
+  removed: HAP Sync never deletes anything on the HAP.
+
 ### Fixed (2026-12-09, DSD tracks in the library)
 
 - **DSD tracks read from the library were taken for PCM.** On a HAP-S1 (`0019404R`) the library

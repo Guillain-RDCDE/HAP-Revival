@@ -739,6 +739,9 @@ def test_sync_copies_to_a_local_folder_after_the_hap(app, monkeypatch, tmp_path)
     assert "Done: 2 transferred, 0 failed" in text and "1 file(s) deleted" in text
     assert (dest / "Artist" / "Album" / "01.flac").read_bytes() == b"0123456789"
     assert not (dest / "Old").exists()
+    app._transfer_event("file_kept", i=1, total=1, share=str(dest), rel="Old/back.flac")
+    drain(app)
+    assert f"kept {dest}:/Old/back.flac" in log_text(app.transfer_log)
     app._remove_map_row(app.map_rows[-1])
 
 

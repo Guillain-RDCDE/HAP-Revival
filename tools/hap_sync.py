@@ -74,11 +74,14 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import os
 import shutil
+import stat
 import sys
 import tempfile
 import time
+import unicodedata
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -121,6 +124,24 @@ COVER_TARGETS = ("player", "files", "both")
 #: A local copy is written under this suffix, then renamed: an interrupted copy never
 #: leaves a truncated file under the real name.
 PART_SUFFIX = ".hapsync_part"
+#: What a system keeps at the root of a disk (index, trash, repairs), often closed to
+#: everyone. Never music: one that cannot be read says nothing about the library.
+SYSTEM_FOLDERS = frozenset(
+    {
+        ".spotlight-v100",
+        ".temporaryitems",
+        ".fseventsd",
+        ".trashes",
+        ".documentrevisions-v100",
+        "system volume information",
+        "$recycle.bin",
+        "lost+found",
+        "@eadir",
+        "#recycle",
+    }
+)
+#: The only one of them found in every folder (a Synology NAS's thumbnails).
+SYSTEM_ANYWHERE = "@eadir"
 
 
 class SmbError(RuntimeError):
@@ -144,6 +165,7 @@ class DestFile(NamedTuple):
     path: str
     size: int
     mtime: float
+    file_id: tuple[int, int] = (0, 0)  # (device, inode): two names, one file?
 
 
 class PlanEntry(NamedTuple):
@@ -426,11 +448,27 @@ def remote_index(
     return out, skipped
 
 
-def local_index(root: str, include_unsupported: bool) -> tuple[list[LocalFile], dict[str, int]]:
+def _is_system_folder(rel: str) -> bool:
+    """Is `rel` one of SYSTEM_FOLDERS, or inside one?"""
+    parts = rel.casefold().rstrip("/").split("/")
+    return parts[0] in SYSTEM_FOLDERS or SYSTEM_ANYWHERE in parts
+
+
+def local_index(
+    root: str,
+    include_unsupported: bool,
+    unreadable: list[str] | None = None,
+    unseen: list[str] | None = None,
+) -> tuple[list[LocalFile], dict[str, int]]:
     """Every file under `root` worth transferring, plus how many were skipped and why.
 
     Junk is always left out; unsupported formats only when `include_unsupported`.
+    `unreadable` collects the folders (and files) that are there but could not be read;
+    `unseen`, as relative paths, those that need not worry anyone: a link whose target is
+    not there, a system folder.
     """
+    unreadable = [] if unreadable is None else unreadable
+    unseen = [] if unseen is None else unseen
     files: list[LocalFile] = []
     skipped = {"junk": 0, "unsupported": 0}
 
@@ -443,6 +481,8 @@ def local_index(root: str, include_unsupported: bool) -> tuple[list[LocalFile], 
             with os.scandir(dirpath) as it:
                 entries = list(it)
         except OSError:
+            system = _is_system_folder(prefix)
+            (unseen if system else unreadable).append(prefix.rstrip("/") if system else dirpath)
             return
         subdirs = []
         for entry in entries:
@@ -452,6 +492,7 @@ def local_index(root: str, include_unsupported: bool) -> tuple[list[LocalFile], 
                         subdirs.append(entry)
                     continue
             except OSError:
+                unreadable.append(entry.path)
                 continue
             kind = classify(entry.name)
             if kind == "junk":
@@ -462,7 +503,11 @@ def local_index(root: str, include_unsupported: bool) -> tuple[list[LocalFile], 
                 continue
             try:
                 st = entry.stat()
+            except FileNotFoundError:
+                unseen.append(prefix + entry.name)
+                continue
             except OSError:
+                unreadable.append(entry.path)
                 continue
             ap = os.path.join(dirpath, entry.name)
             files.append(LocalFile(prefix + entry.name, ap, st.st_size, kind, st.st_mtime))
@@ -473,10 +518,61 @@ def local_index(root: str, include_unsupported: bool) -> tuple[list[LocalFile], 
     return files, skipped
 
 
+def nfc(rel: str) -> str:
+    """`rel` with each accented letter as one character. Unicode also allows two, the letter
+    then its accent (NFD, what many files that went through a Mac carry): both read the same."""
+    return unicodedata.normalize("NFC", rel)
+
+
 def path_key(rel: str) -> str:
     """How two relative paths are compared in a local folder: Windows and macOS ignore case,
-    so `Album/A.flac` and `album/a.flac` are the same file there, not a copy plus an orphan."""
-    return rel.casefold() if os.name == "nt" or sys.platform == "darwin" else rel
+    so `Album/A.flac` and `album/a.flac` are the same file there, not a copy plus an orphan.
+    macOS also ignores how an accent is written (see `nfc`). Windows and Linux do not: there
+    the two spellings really are two files."""
+    if sys.platform == "darwin":
+        return nfc(rel).casefold()
+    return rel.casefold() if os.name == "nt" else rel
+
+
+def loose_key(rel: str) -> str:
+    """The same for every way some disk may write one path (case, accents, a dot at the end
+    of a folder). Only good for finding names to compare on the disk itself."""
+    return "/".join(part.rstrip(". ") for part in nfc(rel).casefold().split("/"))
+
+
+def _disk_path(root: str, rel: str) -> str:
+    return os.path.join(root, *rel.split("/"))
+
+
+def _names_in(folder: str) -> set[str]:
+    return set(os.listdir(folder))
+
+
+def _same_entry(listed: str, path: str, names_in: Callable[[str], set[str]] = _names_in) -> bool:
+    """Is `path` another way to write the listed name `listed`, so that deleting one deletes
+    the other? False for two files, and for two names of one file (a hard link): those are
+    two entries, and one can go without the other. A doubt says True.
+
+    The folder is listed each time, right before a deletion; a scan passes a `names_in` that
+    remembers, or a folder of thousands of files would be listed thousands of times."""
+    if not os.path.samefile(listed, path):
+        return False
+    if not os.path.samefile(os.path.dirname(listed), os.path.dirname(path)):
+        return False
+    folder, a = os.path.split(listed)
+    b = os.path.basename(path)
+    if a == b:
+        return True
+    names = names_in(folder)
+    if a not in names:
+        return True
+    if b in names:
+        return False
+    # The disk lists `path` under some other name: `listed`, or a hard link beside it?
+    return loose_key(a) == loose_key(b) or not any(
+        n != a and loose_key(n) == loose_key(b) and os.path.samefile(path, os.path.join(folder, n))
+        for n in names
+    )
 
 
 def dest_index(root: str) -> dict[str, DestFile]:
@@ -491,7 +587,7 @@ def dest_index(root: str) -> dict[str, DestFile]:
                 st = os.stat(ap)
             except OSError:
                 continue
-            out[path_key(rel)] = DestFile(rel, ap, st.st_size, st.st_mtime)
+            out[path_key(rel)] = DestFile(rel, ap, st.st_size, st.st_mtime, (st.st_dev, st.st_ino))
     return out
 
 
@@ -534,16 +630,53 @@ def get_remote(
     return result
 
 
+def player_names(local: Iterable[LocalFile], remote: Iterable[str]) -> list[LocalFile]:
+    """`local`, each file under the name the player already has for it.
+
+    The player keeps the two spellings of an accent (see `nfc`) as two files. So a track, or
+    the folder a new track goes into, that is already there in the other spelling keeps the
+    player's: sent under ours, it would show twice. Two local files never get the same name."""
+    files = list(local)
+    there: set[str] = set()
+    spelled: dict[str, str] = {}
+    for rel in remote:
+        while rel and rel not in there:  # the file, then each of its folders
+            there.add(rel)
+            spelled.setdefault(nfc(rel), rel)
+            rel = rel.rpartition("/")[0]
+
+    def on_player(rel: str) -> str:
+        if rel in there:
+            return rel
+        known = spelled.get(nfc(rel))
+        if known is not None:
+            return known
+        folder, slash, name = rel.rpartition("/")
+        return on_player(folder) + slash + name if slash else rel
+
+    taken = {f.rel for f in files}
+    out: list[LocalFile] = []
+    for f in files:
+        rel = on_player(f.rel)
+        if rel != f.rel and rel not in taken:
+            taken.add(rel)
+            f = f._replace(rel=rel)
+        out.append(f)
+    return out
+
+
 def plan_entries(
     local: Iterable[LocalFile], remote: dict[str, int], embedded: dict | None = None
 ) -> list[PlanEntry]:
     """Which local files are absent from the HAP, or present with a different size.
 
     A file whose HAP copy got its cover from `covers --apply player` differs in size on
-    purpose: `embedded` (see `load_cover_state`) records it, and it is not 'changed'."""
+    purpose: `embedded` (see `load_cover_state`) records it, and it is not 'changed'.
+
+    The entries carry the player's own spelling of each name (see `player_names`)."""
     todo: list[PlanEntry] = []
     embedded = embedded or {}
-    for f in local:
+    for f in player_names(local, remote):
         rsize = remote.get(f.rel)
         if rsize is None:
             todo.append(PlanEntry(f.rel, f.path, f.size, "new"))
@@ -568,10 +701,63 @@ def plan_local_entries(local: Iterable[LocalFile], dest: dict[str, DestFile]) ->
     return todo
 
 
+def _adopt_other_spellings(files: list[LocalFile], dest: dict[str, DestFile], root: str) -> None:
+    """File each entry of the copy under the wanted name its disk also answers to.
+
+    `path_key` goes by the system, but the disk decides: a USB stick under Linux ignores case.
+    Without this, such a file would be both copied again and called extra, on every run."""
+    wanted = {path_key(f.rel) for f in files}
+    extra: dict[str, list[str]] = {}
+    for key, d in dest.items():
+        if key not in wanted:
+            extra.setdefault(loose_key(d.rel), []).append(key)
+    names_in = functools.cache(_names_in)
+    for f in files if extra else ():
+        if path_key(f.rel) in dest:
+            continue
+        keys = extra.get(loose_key(f.rel), [])
+        for key in keys:
+            with contextlib.suppress(OSError):  # not in the copy under this name: a new file
+                if _same_entry(dest[key].path, _disk_path(root, f.rel), names_in):
+                    dest[path_key(f.rel)] = dest.pop(key)
+                    keys.remove(key)
+                    break
+
+
+def _to_compare(
+    wanted: Iterable[str], dest: dict[str, DestFile], orphans: list[DestFile]
+) -> list[str]:
+    """The wanted names that could lead to one of the `orphans`: see `_wanted_check`.
+
+    Among them, any with the same file behind it: a link, or a folder the copy shows under two
+    names (a bind mount, a Windows junction)."""
+    if not orphans:
+        return []
+    listed = {d.rel: d for d in dest.values()}
+    close = {loose_key(d.rel) for d in orphans}
+    ids = {d.file_id for d in orphans}
+
+    def may_lead_there(rel: str) -> bool:
+        d = listed.get(rel)
+        if d is None or loose_key(rel) in close:
+            return True
+        return d.file_id in ids
+
+    return [rel for rel in wanted if may_lead_there(rel)]
+
+
 def _inside(a: str, b: str) -> bool:
-    """Is folder `a` the same as, or inside, folder `b`?"""
-    a, b = os.path.normcase(os.path.abspath(a)), os.path.normcase(os.path.abspath(b))
-    return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
+    """Is folder `a` the same as, or inside, folder `b`? The disk has the last word: one
+    folder can be written two ways (case, accents, a link)."""
+    na, nb = os.path.normcase(os.path.abspath(a)), os.path.normcase(os.path.abspath(b))
+    if na == nb or na.startswith(nb.rstrip(os.sep) + os.sep):
+        return True
+    real = Path(os.path.realpath(a))
+    for folder in (real, *real.parents):
+        with contextlib.suppress(OSError):  # not created yet
+            if os.path.samefile(folder, b):
+                return True
+    return False
 
 
 def local_map_problem(m: dict) -> str | None:
@@ -616,8 +802,11 @@ def scan_local_map(
     local_root, dest_root = os.path.abspath(m["local"]), os.path.abspath(m["dest"])
     mode = m.get("delete", "keep")
     # A backup carries every format; only junk is left out.
-    files, skipped = local_index(local_root, include_unsupported=True)
+    unreadable: list[str] = []
+    unseen: list[str] = []
+    files, skipped = local_index(local_root, True, unreadable, unseen)
     dest = dest_index(dest_root) if os.path.isdir(dest_root) else {}
+    _adopt_other_spellings(files, dest, dest_root)
     wanted = {path_key(f.rel) for f in files}
     orphans = sorted((d for k, d in dest.items() if k not in wanted), key=lambda d: d.rel.lower())
     s = {
@@ -630,9 +819,15 @@ def scan_local_map(
         "source": "local folder",
         "todo": plan_local_entries(files, dest),
         "orphans": orphans if mode != "keep" else [],
+        "compare": _to_compare([*(f.rel for f in files), *unseen], dest, orphans)
+        if mode == "mirror"
+        else [],
+        "unseen": unseen,  # what the copy has under these names stays
         "held": mode == "mirror"
         and not allow_mass_delete
         and mass_delete(len(files), len(dest), len(orphans)),
+        # What could not be read may hold any file of the copy: nothing is deleted.
+        "unreadable": unreadable,
         "skipped": skipped,
         "new_only": new_only,
     }
@@ -651,7 +846,9 @@ def scan_target(s: dict) -> str:
 
 def deletions(s: dict) -> list[DestFile]:
     """The files a sync will delete: only a mirror's, and only when not held back."""
-    if not is_local_scan(s) or s.get("delete") != "mirror" or s.get("held"):
+    if not is_local_scan(s) or s.get("delete") != "mirror":
+        return []
+    if s.get("held") or s.get("unreadable"):
         return []
     return s["orphans"]
 
@@ -752,6 +949,13 @@ def orphan_heading(s: dict) -> str | None:
     n = len(orphans)
     if s.get("delete") == "list":
         return f"EXTRA ({n}) — in the copy, not in the source; listed only, nothing is deleted:"
+    if s.get("unreadable"):
+        return (
+            f"EXTRA ({n}) — NOTHING IS DELETED: {len(s['unreadable'])} folder(s) or "
+            f"file(s) of the source could not be read ({s['unreadable'][0]}), so what is extra "
+            "is not certain. Make it readable, or choose a more precise source folder. The "
+            "copies go on as usual:"
+        )
     if s.get("held"):
         return (
             f"EXTRA ({n} of {len(s['remote'])} files) — deletion HELD BACK: that is more than "
@@ -962,13 +1166,85 @@ def _prune_empty_dirs(root: str, start: str) -> None:
         d = os.path.dirname(d)
 
 
+def _source_may_have(s: dict, rel: str, lookalikes: Iterable[str]) -> bool:
+    """Is `rel` in the source, or can we not tell? The plan may be old by now, and a folder
+    that could not be read left all its files out of it: neither makes a file extra."""
+    if classify(rel.rpartition("/")[2]) == "junk":
+        return False  # never copied: junk in a copy is there to be cleaned up
+    source = s["local"]
+    path = _disk_path(source, rel)
+    try:
+        if stat.S_ISDIR(os.lstat(path).st_mode):
+            return False
+    except (FileNotFoundError, NotADirectoryError):
+        return not os.path.isdir(source)  # the source's disk is gone, not the file
+    except OSError:
+        return True
+    # A source that ignores case still answers to `Album` once it is renamed `ALBUM`: that is
+    # the wanted file, and the old name is extra as long as the new one is in the copy.
+    for other in lookalikes:
+        with contextlib.suppress(OSError):
+            if _same_entry(_disk_path(source, other), path) and os.path.isfile(
+                _disk_path(s["dest"], other)
+            ):
+                return False
+    return True
+
+
+def _wanted_check(s: dict) -> Callable[[DestFile], bool]:
+    """The last look before a mirror deletes a file: is it, after all, one we want?
+
+    Names are not enough. Depending on its disk, one file answers to several names (case,
+    accents, a dot at the end of a folder), so what was just copied may be the very file the
+    plan calls extra. The disk is asked, once the copies are done. A doubt keeps the file.
+    """
+    by_id: dict[tuple[int, int], list[str]] = {}
+    by_name: dict[str, list[str]] = {}
+    for rel in s.get("compare", ()):
+        by_name.setdefault(loose_key(rel), []).append(rel)
+        path = _disk_path(s["dest"], rel)
+        with contextlib.suppress(OSError):  # its copy failed
+            st = os.stat(path)
+            by_id.setdefault((st.st_dev, st.st_ino), []).append(path)
+
+    unseen = {loose_key(rel) for rel in s.get("unseen", ())}
+
+    def under_unseen(rel: str) -> bool:
+        parts = loose_key(rel).split("/")
+        return any("/".join(parts[:n]) in unseen for n in range(1, len(parts) + 1))
+
+    def leads_to(path: str, d: DestFile) -> bool:
+        if os.path.islink(path):
+            return os.path.samefile(path, d.path)
+        return _same_entry(d.path, path)
+
+    def wanted(d: DestFile) -> bool:
+        if unseen and under_unseen(d.rel):
+            return True
+        lookalikes = by_name.get(loose_key(d.rel), [])
+        if _source_may_have(s, d.rel, lookalikes):
+            return True
+        if not os.path.lexists(d.path):
+            return False  # already gone: the deletion will say so
+        try:
+            st = os.stat(d.path)
+            # By name too: some disks (FAT) number their files afresh each time.
+            paths = [_disk_path(s["dest"], rel) for rel in lookalikes]
+            paths += by_id.get((st.st_dev, st.st_ino), [])
+            return any(leads_to(path, d) for path in paths)
+        except OSError:
+            return True  # e.g. the new spelling could not be copied: keep the old one
+
+    return wanted
+
+
 def sync_local(s: dict, on_event=None, should_cancel=None) -> tuple[int, int, int]:
     """Carry out one local-copy scan: copy what is new or changed, then, for a mirror,
     delete what is no longer in the source. Copies come first, so an interrupted run
-    never leaves the copy with less than it had.
+    never leaves the copy with less than it had. Nothing is deleted before `_wanted_check`.
 
     `on_event(kind, **data)` reports 'file_done' / 'file_failed' / 'file_deleted' /
-    'delete_failed' / 'cancelled', with `share` set to the destination folder so the
+    'file_kept' / 'delete_failed' / 'cancelled', with `share` set to the destination folder so the
     same display code serves both kinds of target. Returns (copied, failed, deleted).
     """
     on_event = on_event or (lambda *a, **k: None)
@@ -990,11 +1266,15 @@ def sync_local(s: dict, on_event=None, should_cancel=None) -> tuple[int, int, in
             continue
         done += 1
         on_event("file_done", i=i, total=total, share=dest, rel=entry.rel, size=entry.size)
+    wanted = _wanted_check(s) if removals else None
     for d in removals:
         i += 1
         if should_cancel and should_cancel():
             on_event("cancelled", i=i, total=total)
             break
+        if wanted is not None and wanted(d):
+            on_event("file_kept", i=i, total=total, share=dest, rel=d.rel)
+            continue
         try:
             os.remove(d.path)
         except OSError as e:
@@ -1122,6 +1402,7 @@ def audit_covers(
 
             readers[share] = _smb_reader_factory(lazy, share, states[share], save)
         files, _skipped = local_index(os.path.abspath(m["local"]), include_unsupported=False)
+        files = player_names(files, remotes[share])  # one album, however its accents are written
         albums += hap_covers.album_folders(share, ((f.rel, f.path) for f in files), remotes[share])
     missing: list = []
     for share in remotes:
@@ -1440,6 +1721,8 @@ def _print_event(kind: str, **d) -> None:
         print(f"  [{d['i']}/{d['total']}] FAILED {where} — {d['error']}")
     elif kind == "file_deleted":
         print(f"  [{d['i']}/{d['total']}] deleted {where}")
+    elif kind == "file_kept":
+        print(f"  [{d['i']}/{d['total']}] kept {where} — the source may still have it")
     elif kind == "delete_failed":
         print(f"  [{d['i']}/{d['total']}] FAILED to delete {where} — {d['error']}")
 

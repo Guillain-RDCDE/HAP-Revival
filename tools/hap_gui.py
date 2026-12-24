@@ -1751,6 +1751,11 @@ class App:
             self._log_t(
                 "gui.log.file_deleted", i=e["i"], total=e["total"], share=e["share"], rel=e["rel"]
             )
+        elif kind == "file_kept":
+            self._emit("progress", value=e["i"])
+            self._log_t(
+                "gui.log.file_kept", i=e["i"], total=e["total"], share=e["share"], rel=e["rel"]
+            )
         elif kind == "delete_failed":
             self._emit("progress", value=e["i"])
             self._log_t(
@@ -2179,6 +2184,13 @@ class App:
             return
         if s.get("delete") == "list":
             head = self._T("gui.log.orphans_list", n=len(orphans))
+        elif s.get("unreadable"):
+            head = self._T(
+                "gui.log.orphans_unreadable",
+                n=len(orphans),
+                bad=len(s["unreadable"]),
+                first=s["unreadable"][0],
+            )
         elif s.get("held"):
             head = self._T("gui.log.orphans_held", n=len(orphans), total=len(s["remote"]))
         else:

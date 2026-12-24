@@ -4,6 +4,7 @@ No network: MusicBrainz is the fake from test_hap_covers."""
 
 import io
 import os
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -266,3 +267,23 @@ def test_apply_lists_every_file_it_changed(world):
     assert mine == sorted(str(world.album / n) for n in world.tracks)
     assert hap == sorted(f"{SHARE}/Portishead/Dummy (1994)/{n}" for n in world.tracks)
     assert core.cover_change_roots(world.cfg, r) == ([str(world.music)], [SHARE])
+
+
+@pytest.mark.parametrize("where", ["player", "both"])
+def test_a_cover_leaves_no_double_of_an_accented_album(world, where):
+    """Your files and the player can write one accent two ways (NFD / NFC): one album."""
+    data = _flac("Portishead", "Dummy")
+    nfd = unicodedata.normalize("NFD", "Portishead/Été/01.flac")
+    mine = world.music / nfd
+    mine.parent.mkdir()
+    mine.write_bytes(data)
+    world.conn.files["/Portishead/Été/01.flac"] = data
+    world.remote["Portishead/Été/01.flac"] = len(data)
+    report = _audit(world)
+    [a] = [a for a in report.albums if a.rel != "Portishead/Dummy (1994)"]
+    assert a.rel == "Portishead/Été" and a.local and a.remote
+    before = sorted(world.conn.files)
+    r = core.apply_covers(world.cfg, world.lazy, report, [a], where)
+    assert (r.files, r.failed) == (1, 0)
+    assert sorted(world.conn.files) == before, "the player's own name is the one rewritten"
+    assert _plan(world) == []

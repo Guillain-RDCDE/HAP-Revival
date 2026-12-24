@@ -2,7 +2,13 @@
 built from a local tree and a remote index, how the cache round-trips, and the
 CLI's error handling. The SMB session itself needs a device and is not here."""
 
+import contextlib
 import json
+import os
+import random
+import shutil
+import sys
+import unicodedata
 
 import pytest
 
@@ -336,8 +342,6 @@ def test_transfer_honours_cancellation(tmp_path):
 
 def test_smb_raises_smb_error_not_system_exit(monkeypatch):
     # The GUI shows this in a dialog; SystemExit would have killed its worker.
-    import sys
-
     monkeypatch.setitem(sys.modules, "smb", None)
     monkeypatch.setitem(sys.modules, "smb.SMBConnection", None)
     with pytest.raises(core.SmbError, match="pysmb"):
@@ -431,8 +435,6 @@ def test_main_plan_from_cache_counts_the_files(tmp_path, monkeypatch, capsys):
 
 
 def _write(root, rel, data, mtime=None):
-    import os
-
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(data)
@@ -613,3 +615,382 @@ def test_main_sync_mirrors_a_local_copy_without_touching_the_hap(tmp_path, monke
     out = capsys.readouterr().out
     assert "Done: 1 transferred, 0 failed, 1 deleted" in out
     assert sorted(p.name for p in dest.iterdir()) == ["a.flac"]
+
+
+# ---------- one accent, two spellings (NFC / NFD) ----------
+
+
+def _nfd(rel):
+    return unicodedata.normalize("NFD", rel)
+
+
+ACCENTED = ["Beyoncé/Déjà vu.flac", "Björk/Jóga.flac"]
+
+
+def _names(root):
+    return sorted(core.nfc(p.relative_to(root).as_posix()) for p in root.rglob("*") if p.is_file())
+
+
+def test_a_mirror_never_loses_a_file_to_the_spelling_of_an_accent(tmp_path):
+    """On macOS the two spellings are one file: nothing to do. On Windows and Linux they are
+    two: the copy takes the source's. Either way the whole library is there afterwards."""
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    names = ACCENTED + [f"Miles/{i:02}.flac" for i in range(30)]
+    for name in names:
+        _write(src, _nfd(name), core.nfc(name).encode(), mtime=1_500_000)
+        _write(dest, core.nfc(name), core.nfc(name).encode(), mtime=1_500_000)
+
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet)
+    if sys.platform == "darwin":
+        assert s["todo"] == [] and s["orphans"] == []
+    _done, failed, _deleted = core.sync_local(s)
+    assert failed == 0 and _names(dest) == sorted(names)
+    for name in names:
+        assert (dest / _nfd(name)).read_bytes() == core.nfc(name).encode()
+    again = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet)
+    assert core.pending(again) == 0
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="one file there, whatever the spelling")
+def test_two_spellings_are_two_files_where_the_disk_says_so(tmp_path):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "é.flac", b"composed")
+    _write(src, _nfd("é.flac"), b"decomposed!")
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet)
+    assert core.sync_local(s) == (2, 0, 0)
+    assert (dest / "é.flac").read_bytes() == b"composed"
+    assert (dest / _nfd("é.flac")).read_bytes() == b"decomposed!"
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs a disk that ignores the spelling")
+def test_the_last_look_alone_saves_the_file(tmp_path, monkeypatch):
+    """A disk may match names in ways `path_key` does not know: the plan is then wrong."""
+    monkeypatch.setattr(core, "path_key", lambda rel: rel)
+    monkeypatch.setattr(core, "_adopt_other_spellings", lambda *a: None)
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    for name in ACCENTED:
+        _write(src, _nfd(name), b"same")
+        _write(dest, core.nfc(name), b"same")
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet, allow_mass_delete=True)
+    assert len(core.deletions(s)) == 2
+    events = []
+    assert core.sync_local(s, on_event=lambda kind, **d: events.append(kind)) == (2, 0, 0)
+    assert events.count("file_kept") == 2 and _names(dest) == sorted(ACCENTED)
+
+
+def _link(link, target, is_dir=False):
+    try:
+        link.symlink_to(target, target_is_directory=is_dir)
+    except OSError:
+        pytest.skip("no right to create links here")
+
+
+def _mirror(src, dest):
+    """Scan and sync; returns (what sync_local says, what it kept)."""
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet, allow_mass_delete=True)
+    kept = []
+    result = core.sync_local(
+        s, on_event=lambda kind, **d: kept.append(d["rel"]) if kind == "file_kept" else None
+    )
+    return result, kept
+
+
+def test_a_copy_whose_disk_takes_two_names_for_one_settles(tmp_path):
+    """`R.E.M.` and `R.E.M` are one folder on some disks; a link plays that part here."""
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "R.E.M./x.flac", b"re-tagged")
+    _write(dest, "R.E.M/x.flac", b"old")
+    _write(dest, "Gone/y.flac", b"gone")
+    _link(dest / "R.E.M.", dest / "R.E.M", is_dir=True)
+    assert _mirror(src, dest) == ((1, 0, 1), [])
+    assert (dest / "R.E.M" / "x.flac").read_bytes() == b"re-tagged"
+    assert not (dest / "Gone").exists(), "a real extra still goes"
+    assert _mirror(src, dest) == ((0, 0, 0), []), "nothing is copied again"
+
+
+def test_a_renamed_folder_goes_even_if_the_source_answers_to_its_old_name(tmp_path):
+    """A source that ignores case still finds `Album` once it is `ALBUM`; same stand-in."""
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "R.E.M./x.flac", b"music", mtime=1_500_000)
+    _link(src / "R.E.M", src / "R.E.M.", is_dir=True)
+    _write(dest, "R.E.M/x.flac", b"music", mtime=1_500_000)
+    assert _mirror(src, dest) == ((1, 0, 1), [])
+    assert _names(dest) == ["R.E.M./x.flac"]
+    _write(dest, "R.E.M/x.flac", b"left by an earlier sync")
+    assert _mirror(src, dest) == ((0, 0, 1), [])
+    assert _mirror(src, dest) == ((0, 0, 0), [])
+
+
+@pytest.mark.parametrize("extra", ["Old/x.flac", "A/other.flac"])
+def test_an_extra_hard_link_goes_and_the_wanted_name_stays(tmp_path, extra):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "A/x.flac", b"music", mtime=1_500_000)
+    wanted = _write(dest, "A/x.flac", b"music", mtime=1_500_000)
+    (dest / extra).parent.mkdir(exist_ok=True)
+    try:
+        os.link(wanted, dest / extra)
+    except OSError:
+        pytest.skip("no hard links on this disk")
+    assert _mirror(src, dest) == ((0, 0, 1), [])
+    assert _names(dest) == ["A/x.flac"] and wanted.read_bytes() == b"music"
+
+
+def test_a_file_that_a_wanted_link_leads_to_is_kept(tmp_path):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "A/x.flac", b"music", mtime=1_500_000)
+    target = _write(dest, "Store/1.flac", b"music", mtime=1_500_000)
+    (dest / "A").mkdir()
+    _link(dest / "A" / "x.flac", target)
+    assert _mirror(src, dest) == ((0, 0, 0), ["Store/1.flac"])
+    assert (dest / "A" / "x.flac").read_bytes() == b"music"
+
+
+def test_the_old_spelling_stays_when_the_new_one_could_not_be_copied(tmp_path, monkeypatch):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    monkeypatch.setattr(core, "path_key", lambda rel: rel)
+    _write(src, _nfd("é.flac"), b"re-tagged")
+    old = _write(dest, "é.flac", b"music")
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet)
+
+    def disk_full(_src, _dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(core, "_copy_file", disk_full)
+    assert core.sync_local(s) == (0, 1, 0)
+    assert old.read_bytes() == b"music"
+
+
+def test_a_file_back_in_the_source_or_a_source_gone_deletes_nothing(tmp_path):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "a.flac", b"a", mtime=1_500_000)
+    _write(dest, "a.flac", b"a", mtime=1_500_000)
+    _write(dest, "b.flac", b"b")
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet)
+    _write(src, "b.flac", b"b")  # after the plan
+    assert core.sync_local(s) == (0, 0, 0) and (dest / "b.flac").exists()
+    (src / "b.flac").unlink()
+    src.rename(tmp_path / "unplugged")
+    assert core.sync_local(s) == (0, 0, 0) and (dest / "b.flac").exists()
+    (tmp_path / "unplugged").rename(src)
+    assert core.sync_local(s) == (0, 0, 1) and not (dest / "b.flac").exists()
+
+
+def _unreadable(monkeypatch, *folders):
+    real = os.scandir
+
+    def scandir(path):
+        if str(path) in {str(f) for f in folders}:
+            raise PermissionError("denied")
+        return real(path)
+
+    monkeypatch.setattr(core.os, "scandir", scandir)
+
+
+def test_a_folder_the_scan_could_not_read_stops_every_deletion(tmp_path, monkeypatch):
+    """Its files may be in the copy under any name its disk accepts (`Album` for `ALBUM`), so
+    nothing is called extra for sure. The rest is still copied."""
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "ALBUM/1.flac", b"m", mtime=1_500_000)
+    _write(src, "B/new.flac", b"n")
+    _write(dest, "Other name/1.flac", b"m", mtime=1_500_000)
+    _unreadable(monkeypatch, src / "ALBUM")
+    s = core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet, allow_mass_delete=True)
+    assert [d.rel for d in s["orphans"]] == ["Other name/1.flac"] and core.deletions(s) == []
+    text = "\n".join(core.plan_file_lines(s))
+    assert "Make it readable, or choose a more precise source folder" in text
+    assert "NOTHING IS DELETED" in text and str(src / "ALBUM") in text
+    assert core.sync_local(s) == (1, 0, 0)
+    assert _names(dest) == ["B/new.flac", "Other name/1.flac"]
+    monkeypatch.undo()
+    assert _mirror(src, dest) == ((1, 0, 1), []), "readable again: the clean-up is done"
+
+
+@pytest.mark.parametrize("folder", [".Spotlight-V100", "$RECYCLE.BIN", "A/@eaDir"])
+def test_a_system_folder_nobody_can_read_does_not_stop_the_mirror(tmp_path, monkeypatch, folder):
+    """A whole disk as the source: there is always one."""
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    for root in (src, dest):
+        _write(root, "A/1.flac", b"m", mtime=1_500_000)
+        _write(root, f"{folder}/x.db", b"index")
+    _write(dest, "Gone/2.flac", b"g")
+    _unreadable(monkeypatch, src / folder)
+    assert _mirror(src, dest) == ((0, 0, 1), [f"{folder}/x.db"])
+    assert _names(dest) == sorted(["A/1.flac", f"{folder}/x.db"])
+
+
+def test_the_name_of_a_system_folder_deeper_in_the_music_is_no_excuse(tmp_path, monkeypatch):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "Artist/lost+found/1.flac", b"m")
+    _write(dest, "Gone/2.flac", b"g")
+    _unreadable(monkeypatch, src / "Artist" / "lost+found")
+    assert _mirror(src, dest) == ((0, 0, 0), []) and (dest / "Gone" / "2.flac").exists()
+
+
+def test_a_broken_link_keeps_its_old_copy_and_stops_nothing_else(tmp_path):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "A/1.flac", b"m", mtime=1_500_000)
+    _write(dest, "A/1.flac", b"m", mtime=1_500_000)
+    _link(src / "A" / "x.flac", tmp_path / "unplugged" / "x.flac")
+    _link(src / "Linked", tmp_path / "unplugged", is_dir=True)
+    _link(src / "R.E.M..flac", tmp_path / "unplugged" / "r.flac")
+    kept = ["A/x.flac", "Linked/y.flac", "r.e.m..flac"]  # the last: spelled another way
+    for name in [*kept, "Gone/2.flac"]:
+        _write(dest, name, b"old")
+    result, said = _mirror(src, dest)
+    assert result == (0, 0, 1) and sorted(said) == sorted(kept)
+    assert _names(dest) == sorted(["A/1.flac", *kept])
+
+
+def test_a_broken_link_keeps_a_copy_shown_under_two_names(tmp_path, monkeypatch):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    (src / "A").mkdir(parents=True)
+    _link(src / "A" / "x.flac", tmp_path / "unplugged")
+    _write(dest, "B/x.flac", b"old")
+    _link(dest / "A", dest / "B", is_dir=True)
+    _follow_links(monkeypatch)
+    assert _mirror(src, dest)[0] == (0, 0, 0) and (dest / "A" / "x.flac").exists()
+
+
+def _follow_links(monkeypatch):
+    """Have the copy listed as with a bind mount: the folder shows under both names."""
+    real = os.walk
+    monkeypatch.setattr(core.os, "walk", lambda root: real(root, followlinks=True))
+
+
+def test_a_folder_the_copy_shows_under_two_names_loses_nothing(tmp_path, monkeypatch):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    _write(src, "A/x.flac", b"music", mtime=1_500_000)
+    _write(dest, "B/x.flac", b"music", mtime=1_500_000)
+    _link(dest / "A", dest / "B", is_dir=True)
+    _follow_links(monkeypatch)
+    for _ in range(2):
+        assert _mirror(src, dest) == ((0, 0, 0), ["B/x.flac"])
+    assert (dest / "A" / "x.flac").read_bytes() == b"music"
+
+
+def test_a_big_folder_is_listed_once_by_the_scan(tmp_path, monkeypatch):
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    names = [f"{i} é.flac" for i in range(40)]
+    for name in names:
+        _write(src, _nfd(name), b"m", mtime=1_500_000)
+        _write(dest, name, b"m", mtime=1_500_000)
+    monkeypatch.setattr(core, "path_key", lambda rel: rel)
+    listed = []
+    real = os.listdir
+    monkeypatch.setattr(core.os, "listdir", lambda path: listed.append(path) or real(path))
+    core.scan_local_map(_local_map(src, dest, "mirror"), on_scan=_quiet)
+    assert len(listed) <= 1
+
+
+def _random_tree(root, rng, links):
+    """A few folders and files whose names some disks tell apart and others do not. Links to
+    folders only sit at the top, and only lead to real ones: no loops."""
+    folders = ["Album", "ALBUM", "é", _nfd("é"), "É", "R.E.M", "R.E.M.", "Z"]
+    names = ["a.flac", "A.flac", "é.flac", _nfd("é.flac"), "b.flac"]
+    root.mkdir(exist_ok=True)
+    made = []
+    for i in range(rng.randrange(1, 9)):
+        path = root / rng.choice(folders) / rng.choice(names)
+        if os.path.lexists(path):
+            continue
+        # A name may be taken by a dead link, or links refused here: that file is left out.
+        with contextlib.suppress(OSError):
+            path.parent.mkdir(exist_ok=True)
+            kind = rng.random() if links and made else 1
+            if kind < 0.2:
+                os.link(rng.choice(made), path)
+            elif kind < 0.35:
+                path.symlink_to(rng.choice(made))
+            else:
+                path.write_bytes(b"." * rng.randrange(1, 400))
+                os.utime(path, (1_500_000 + i * 100,) * 2)
+                made.append(path)
+    if links and made:
+        target = rng.choice(made).parent
+        link = root / rng.choice(folders)
+        if not os.path.lexists(link) and not target.is_symlink():
+            with contextlib.suppress(OSError):
+                link.symlink_to(target, target_is_directory=True)
+
+
+@pytest.mark.parametrize("key", ["this system's", "as spelled"])
+def test_no_wanted_file_ever_leaves_the_copy(tmp_path, monkeypatch, key):
+    """Random trees, one rule: a file of the source that the copy has, it still has after."""
+    if key == "as spelled":
+        monkeypatch.setattr(core, "path_key", lambda rel: rel)
+    for seed in range(150):
+        rng = random.Random(seed)  # noqa: S311 - a repeatable tree, not a secret
+        src, dest = tmp_path / f"s{seed}", tmp_path / f"d{seed}"
+        _random_tree(src, rng, links=rng.random() < 0.5)
+        if rng.random() < 0.5:
+            with contextlib.suppress(OSError):
+                shutil.copytree(src, dest)
+        _random_tree(dest, rng, links=rng.random() < 0.6)
+        wanted = [f.rel for f in core.local_index(str(src), include_unsupported=True)[0]]
+        links = [p for p in src.glob("*/*") if p.is_symlink() and not p.parent.is_symlink()]
+        if links and rng.random() < 0.5:  # its target goes: what the copy has of it stays
+            broken = rng.choice(sorted(links))
+            broken.unlink()
+            broken.symlink_to(tmp_path / "unplugged")
+        with monkeypatch.context() as m:
+            if rng.random() < 0.3:
+                _unreadable(m, rng.choice([p for p in src.iterdir() if p.is_dir()]))
+            if rng.random() < 0.3:
+                _follow_links(m)
+            for _ in range(3):
+                had = {rel for rel in wanted if (dest / rel).is_file()}
+                _mirror(src, dest)
+                lost = sorted(rel for rel in had if not (dest / rel).is_file())
+                assert not lost, f"seed {seed}"
+
+
+def test_an_overlap_is_seen_through_another_way_to_write_the_folder(tmp_path):
+    music = tmp_path / "Björk" / "Music"
+    music.mkdir(parents=True)
+    if sys.platform == "darwin":
+        other = tmp_path / _nfd("Björk")
+    else:
+        other = tmp_path / "other"
+        _link(other, tmp_path / "Björk", is_dir=True)
+    # Mirrored into its own parent, the music would be "extra" there, and deleted.
+    assert core.local_map_problem(_local_map(music, other, "mirror")) == "overlap"
+    assert core.local_map_problem(_local_map(other, music, "mirror")) == "overlap"
+    assert core.local_map_problem(_local_map(other, music / "new", "mirror")) == "overlap"
+
+
+def test_the_player_keeps_its_own_spelling_of_a_name():
+    remote = dict.fromkeys(ACCENTED, 10)
+    local = [_local(_nfd(n), 10) for n in ACCENTED]
+    assert core.plan_entries(local, remote) == [], "the same tracks, not new ones"
+    retagged = [_local(_nfd("Björk/Jóga.flac"), 12), _local(_nfd("Björk/Début.flac"), 5)]
+    assert [(t.rel, t.status) for t in core.plan_entries(retagged, remote)] == [
+        ("Björk/Jóga.flac", "changed"),
+        ("Björk/" + _nfd("Début.flac"), "new"),  # into the folder already there
+    ]
+
+
+def test_two_local_spellings_never_share_a_name_on_the_player():
+    both = [_local("é.flac", 10), _local(_nfd("é.flac"), 20)]
+    for files in (both, both[::-1]):
+        [entry] = core.plan_entries(files, {"é.flac": 10})
+        assert (entry.rel, entry.status) == (_nfd("é.flac"), "new")
+    assert core.plan_entries(both, {"é.flac": 10, _nfd("é.flac"): 20}) == []
+    folders = [_local("é/a.flac", 1), _local(_nfd("é") + "/a.flac", 2)]
+    todo = core.plan_entries(folders, {"é/b.flac": 1})
+    assert len({t.rel for t in todo}) == 2
+
+
+def test_syncing_an_accented_library_leaves_no_double_on_the_player(tmp_path):
+    """The whole way, from the scan to a share that, like the player, keeps both spellings."""
+    src = tmp_path / "src"
+    for name in ACCENTED:
+        _write(src, _nfd(name), b"re-tagged")
+    cfg = {"host": "h", "maps": [], "_path": str(tmp_path / "hap_sync.json")}
+    core.save_cache(cfg, "HAP_Internal", {ACCENTED[0]: 9, ACCENTED[1]: 5})
+    m = {"local": str(src), "share": "HAP_Internal"}
+    s = core.scan_map(cfg, core.LazySmb("h"), m, False, False, on_scan=_quiet)
+    conn = FakeConn()
+    assert core.transfer(FakeSmb(conn), core.jobs_for([s]), {"HAP_Internal": s["remote"]}) == (1, 0)
+    assert conn.stored == [("HAP_Internal", "/" + ACCENTED[1], b"re-tagged")]
+    assert sorted(s["remote"]) == sorted(ACCENTED)
+    assert core.plan_entries(core.local_index(str(src), False)[0], s["remote"]) == []
