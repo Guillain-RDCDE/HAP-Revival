@@ -34,11 +34,28 @@ records attack vectors already tried, so nobody re-burns the hours):
   every attempt (absolute and relative targets, both shares) — Sony hardened this.
 - **HTTP path traversal is also blocked** on lighttpd (`:60100`/`:60200`), including raw `../` and
   `%2e%2f` encodings — all `404`.
-- **No remote-code-execution shortcut on Samba 3.0.37/ARM**: it predates SambaCry (CVE-2017-7494,
-  needs ≥3.5.0) and the `usermap_script` bug (≤3.0.25); no reliable public ARM exploit.
+- **The `chain_reply` family (CVE-2010-2063, CVE-2012-0870) *does* reach 3.0.37 — on version.**
+  Both are memory-corruption bugs in `smbd`'s SMB1 batched-request (`AndX`) handling, in the
+  `chain_reply()` path. Affected range is Samba 3.0.0–3.3.12 (fixed in 3.3.13; the Samba advisory
+  for CVE-2010-2063 shipped a patch *against 3.0.37* specifically), so the unpatched 3.0.37 in the
+  stock firmware is in range, and the SMB1/NT1 + anonymous `smbd` surface is reachable without
+  credentials. Raised by a contributor in [#6](https://github.com/Guillain-RDCDE/HAP-Revival/issues/6).
+  - **But no *practical* shortcut on ARM.** All public tooling (Metasploit
+    `exploit/linux/samba/chain_reply`, exploit-db 16860) is **x86-only** — a heap overflow's
+    shellcode, gadget offsets and heap grooming are architecture-specific, and none targets the
+    i.MX6's **ARMv7 / Cortex-A9**. Fired as-is it does nothing useful, at best it crashes `smbd`.
+    Weaponising it on ARM means developing against the exact `smbd` binary, which lives in the
+    rootfs we don't yet have (chicken-and-egg), and a blind heap overflow on a working player risks
+    bricking it — against the "never risk the player" rule.
+  - **Safe path:** build Samba 3.0.37 for ARMv7 from the Sony GPL sources and develop/verify the
+    exploit in **QEMU** against the HAP Digital Twin — zero risk to hardware — before any live shot.
+- **The old one-shots don't apply:** SambaCry (CVE-2017-7494) needs Samba ≥3.5.0, and the
+  `usermap_script` RCE (CVE-2007-2447) was fixed in 3.0.25 — 3.0.37 sits between the two.
 
-Net: SMB gets you files in/out of the music area, but **not** a path to the OS. That is why the
-OS-acquisition route is the UART console / eMMC dump, not the network — see [`10-uart-console.md`](10-uart-console.md).
+Net: SMB gets you files in/out of the music area. The only credible *network* path to the OS is the
+`chain_reply` family above — and only via an ARM exploit built and proven in emulation, not a
+turnkey shortcut. The mature OS-acquisition routes remain the UART console / eMMC dump and the
+i.MX6 serial-download — see [`10-uart-console.md`](10-uart-console.md) and [`19-imx6-serial-download.md`](19-imx6-serial-download.md).
 
 ## The SMB version trap
 
