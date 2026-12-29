@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from one table so the six languages always share the same keys. -->
+<!-- Generated from one table so the eight languages always share the same keys. -->
 <resources>
     <string name="nav_home">Accueil</string>
     <string name="nav_search">Rechercher</string>
@@ -220,12 +220,12 @@
     <string name="appearance_title">Apparence</string>
     <string name="appearance_section">Affichage</string>
     <string name="appearance_follow_system">Suivre le mode clair ou sombre</string>
-    <string name="appearance_follow_system_note">Un thème clair le jour, votre thème sombre le soir, au rythme de l\'iPhone.</string>
+    <string name="appearance_follow_system_note">Un thème clair le jour, votre thème sombre le soir, au rythme du téléphone.</string>
     <string name="appearance_album_note">Couleur de l\'album reprend les teintes de la pochette en cours de lecture.</string>
     <string name="appicon_title">Icône de l\'app</string>
     <string name="language_title">Langue</string>
     <string name="common_info">Plus d\'informations</string>
-    <string name="library_database_note">La base de bibliothèque de la platine, conservée sur cet iPhone et mise à jour avec ses dernières modifications.</string>
+    <string name="library_database_note">La base de bibliothèque de la platine, conservée sur ce téléphone et mise à jour avec ses dernières modifications.</string>
     <string name="theme_ember">Braise</string>
     <string name="theme_deep_black">Noir profond</string>
     <string name="theme_graphite">Graphite</string>

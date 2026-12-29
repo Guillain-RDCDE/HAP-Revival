@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """Build the app's string catalogs (Localizable.xcstrings, InfoPlist.xcstrings).
 
-The original six languages use the tables below. Simplified Chinese is kept
-in Tools/zh-Hans.json, keyed by catalog and string ID. Where the
+The original six languages use the tables below. Simplified Chinese and Russian
+are kept in Tools/zh-Hans.json and Tools/ru.json, keyed by catalog and string ID.
+Where the
 web remote already says the same thing (sound settings, their notes, the slow
 first listing…), the wording is taken from tools/locales so the two apps agree;
 everything else is in OWN below.
@@ -11,12 +12,15 @@ everything else is in OWN below.
     python3 apps/ios/Tools/make_strings.py
 """
 import json
+import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 RES = HERE.parent / "HAPRevival" / "Resources"
 LANGS = ["en", "fr", "de", "es", "it", "ja"]
+# Languages kept in Tools/<language>.json, with the plural categories each needs.
+PLURAL_CATEGORIES = {"zh-Hans": ("other",), "ru": ("one", "few", "many", "other")}
 
 LOCALES = {l: json.loads((REPO / "tools" / "locales" / f"{l}.json").read_text(encoding="utf-8")) for l in LANGS}
 
@@ -361,21 +365,46 @@ def unit(value):
     return {"stringUnit": {"state": "translated", "value": value}}
 
 
-def add_chinese(strings, translations):
-    """Require coverage when adding new strings. Chinese uses only the other plural form."""
+def specifiers(text):
+    """The format specifiers of a string as (position, type), whatever order they appear in."""
+    found = re.findall(r"%(?:(\d+)\$)?(lld|@|%)", text)
+    args = [(pos, kind) for pos, kind in found if kind != "%"]
+    return sorted((int(pos or i), kind) for i, (pos, kind) in enumerate(args, 1))
+
+
+def add_translated(strings, language, translations):
+    """Add one language kept in Tools/<language>.json. Every string is required.
+
+    A plural string takes one value per category of PLURAL_CATEGORIES: a plain
+    string when the language only has "other", else an object keyed by category.
+    """
     missing = strings.keys() - translations.keys()
     if missing:
-        raise ValueError(f"Missing zh-Hans translations: {sorted(missing)}")
+        raise ValueError(f"Missing {language} translations: {sorted(missing)}")
+    categories = PLURAL_CATEGORIES[language]
     for key, entry in strings.items():
         locs = entry["localizations"]
-        value = unit(translations[key])
-        if "variations" in locs["en"]:
-            value = {"variations": {"plural": {"other": value}}}
-        locs["zh-Hans"] = value
+        english = locs["en"]
+        plural = "variations" in english
+        value = translations[key]
+        if plural and categories == ("other",) and isinstance(value, str):
+            value = {"other": value}
+        forms = value if plural else {"": value}
+        if plural and (not isinstance(forms, dict) or set(forms) != set(categories)):
+            raise ValueError(f"{language} {key}: needs the plural forms {categories}")
+        source = english["variations"]["plural"]["other"] if plural else english
+        expected = specifiers(source["stringUnit"]["value"])
+        for text in forms.values():
+            if not isinstance(text, str) or specifiers(text) != expected:
+                raise ValueError(f"{language} {key}: placeholders differ from English: {text!r}")
+        if plural:
+            locs[language] = {"variations": {"plural": {c: unit(forms[c]) for c in categories}}}
+        else:
+            locs[language] = unit(value)
 
 
 def main():
-    zh = json.loads((HERE / "zh-Hans.json").read_text(encoding="utf-8"))
+    extra = {l: json.loads((HERE / f"{l}.json").read_text(encoding="utf-8")) for l in PLURAL_CATEGORIES}
     strings = {}
     for key, web_key in BORROWED.items():
         strings[key] = {"localizations": {l: unit(LOCALES[l][web_key]) for l in LANGS}}
@@ -391,22 +420,26 @@ def main():
                 variations["one"] = unit(one)
             locs[l] = {"variations": {"plural": variations}}
         strings[key] = {"localizations": locs}
-    add_chinese(strings, zh["Localizable"])
+    for language, translations in extra.items():
+        add_translated(strings, language, translations["Localizable"])
     # The web catalogue's {n}-style placeholders never reach here; guard anyway.
     for key, entry in strings.items():
         for l, loc in entry["localizations"].items():
-            v = loc.get("stringUnit", {}).get("value", "")
-            assert "{" not in v, (key, l, v)
+            forms = loc.get("variations", {}).get("plural", {}).values() or [loc]
+            for form in forms:
+                v = form["stringUnit"]["value"]
+                assert "{" not in v, (key, l, v)
     catalog = {"sourceLanguage": "en", "strings": dict(sorted(strings.items())), "version": "1.0"}
     info = {
         "sourceLanguage": "en",
         "strings": {k: {"localizations": {l: unit(v) for l, v in zip(LANGS, vals)}} for k, vals in INFOPLIST.items()},
         "version": "1.0",
     }
-    add_chinese(info["strings"], zh["InfoPlist"])
+    for language, translations in extra.items():
+        add_translated(info["strings"], language, translations["InfoPlist"])
     (RES / "Localizable.xcstrings").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (RES / "InfoPlist.xcstrings").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"{len(strings)} strings × {len(LANGS) + 1} languages")
+    print(f"{len(strings)} strings × {len(LANGS) + len(PLURAL_CATEGORIES)} languages")
 
 
 if __name__ == "__main__":

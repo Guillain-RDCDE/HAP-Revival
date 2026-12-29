@@ -18,6 +18,8 @@ import i18n
         ("ja", "ja"),
         ("zh-Hans", "zh"),
         ("zh_CN.UTF-8", "zh"),
+        ("ru-RU", "ru"),
+        ("ru_RU.UTF-8", "ru"),
         ("de_DE", "de"),
         ("en-US", "en"),
         ("xx", None),
@@ -113,7 +115,7 @@ def test_t_falls_back_to_english_for_untranslated_key(monkeypatch):
 
 
 def test_supported_languages():
-    assert set(i18n.CATALOGS) == {"en", "fr", "ja", "de", "es", "it", "zh"}
+    assert set(i18n.CATALOGS) == {"en", "fr", "ja", "de", "es", "it", "zh", "ru"}
     assert i18n.DEFAULT_LANG == "en"
 
 

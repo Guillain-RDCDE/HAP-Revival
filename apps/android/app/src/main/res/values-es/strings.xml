@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from one table so the six languages always share the same keys. -->
+<!-- Generated from one table so the eight languages always share the same keys. -->
 <resources>
     <string name="nav_home">Inicio</string>
     <string name="nav_search">Buscar</string>
@@ -220,12 +220,12 @@
     <string name="appearance_title">Apariencia</string>
     <string name="appearance_section">Pantalla</string>
     <string name="appearance_follow_system">Seguir el modo claro u oscuro</string>
-    <string name="appearance_follow_system_note">Un tema claro de día y su tema oscuro de noche, según cambie el iPhone.</string>
+    <string name="appearance_follow_system_note">Un tema claro de día y su tema oscuro de noche, según cambie el teléfono.</string>
     <string name="appearance_album_note">Color del álbum toma los tonos de la portada que suena.</string>
     <string name="appicon_title">Icono de la app</string>
     <string name="language_title">Idioma</string>
     <string name="common_info">Más información</string>
-    <string name="library_database_note">La base de datos de la biblioteca del reproductor, guardada en este iPhone y actualizada con sus últimos cambios.</string>
+    <string name="library_database_note">La base de datos de la biblioteca del reproductor, guardada en este teléfono y actualizada con sus últimos cambios.</string>
     <string name="theme_ember">Brasa</string>
     <string name="theme_deep_black">Negro profundo</string>
     <string name="theme_graphite">Grafito</string>

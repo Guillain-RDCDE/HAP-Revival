@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-29, Russian and Simplified Chinese)
+
+- **HAP Manager 1.3.0, the web remote, the command-line tools, HAP Revival for iPhone 1.0.4 and for
+  Android 1.0.3 now speak Russian and Simplified Chinese.** Russian was asked for in
+  [#24](https://github.com/Guillain-RDCDE/HAP-Revival/issues/24). Chinese for HAP Manager, the web
+  remote and the iPhone app was contributed by @chenZ4 in
+  [#25](https://github.com/Guillain-RDCDE/HAP-Revival/pull/25) and
+  [#26](https://github.com/Guillain-RDCDE/HAP-Revival/pull/26). The Russian has not been reviewed by a
+  native speaker yet: corrections are welcome.
+
+### Fixed (2026-12-29, "iPhone" on Android)
+
+- Two notes of the Android app spoke of "this iPhone". They now say "phone".
+
+### Fixed (2026-12-29, player requests behind an HTTP proxy)
+
+- With a system HTTP proxy, the web remote could answer 502 because requests for the player's local
+  address went to the proxy. They now go straight to the player. Found and fixed by @chenZ4 in
+  [#27](https://github.com/Guillain-RDCDE/HAP-Revival/pull/27).
+
 ### Fixed (2026-12-24, one accent, two spellings)
 
 - **An exact mirror could delete accented files it had just copied.** `é` can be stored as one

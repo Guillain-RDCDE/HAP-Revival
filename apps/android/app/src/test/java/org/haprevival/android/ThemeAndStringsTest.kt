@@ -62,13 +62,32 @@ class ThemeAndStringsTest {
     }
 
     @Test
-    fun `the six languages have the same strings`() {
+    fun `the eight languages have the same strings`() {
         fun keys(dir: String): Set<String> =
             Regex("""<(string|plurals) name="([^"]+)"(?! translatable="false")""").findAll(File("src/main/res/$dir/strings.xml").readText()).map { it.groupValues[2] }.toSet()
         val en = keys("values")
-        for (lang in listOf("fr", "de", "es", "it", "ja")) {
+        for (lang in listOf("fr", "de", "es", "it", "ja", "ru", "b+zh+Hans")) {
             val other = keys("values-$lang")
             assertTrue("values-$lang: missing ${en - other}, extra ${other - en}", en == other)
+        }
+    }
+
+    @Test
+    fun `translations keep the placeholders and the plural forms`() {
+        fun entries(dir: String): Map<String, String> =
+            Regex("""<(string|plurals) name="([^"]+)">(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(File("src/main/res/$dir/strings.xml").readText()).associate { it.groupValues[2] to it.groupValues[3] }
+        fun placeholders(text: String) = Regex("""%(\d+\$)?[sd]|%%""").findAll(text).map { it.value }.toSet()
+        fun quantities(text: String) = Regex("""quantity="(\w+)"""").findAll(text).map { it.groupValues[1] }.toSet()
+        val en = entries("values")
+        for (lang in listOf("ru", "b+zh+Hans")) {
+            for ((key, text) in entries("values-$lang")) {
+                assertEquals("values-$lang: $key", placeholders(en.getValue(key)), placeholders(text))
+            }
+        }
+        for (key in listOf("n_tracks", "n_albums")) {
+            assertEquals(setOf("one", "few", "many", "other"), quantities(entries("values-ru").getValue(key)))
+            assertEquals(setOf("other"), quantities(entries("values-b+zh+Hans").getValue(key)))
         }
     }
 }

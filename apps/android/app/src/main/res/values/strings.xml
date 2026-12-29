@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from one table so the six languages always share the same keys. -->
+<!-- Generated from one table so the eight languages always share the same keys. -->
 <resources>
     <string name="app_name" translatable="false">HAP Revival</string>
     <string name="nav_home">Home</string>
@@ -219,12 +219,12 @@
     <string name="appearance_title">Appearance</string>
     <string name="appearance_section">Display</string>
     <string name="appearance_follow_system">Follow light and dark mode</string>
-    <string name="appearance_follow_system_note">A light theme by day, your dark theme at night, as the iPhone switches.</string>
+    <string name="appearance_follow_system_note">A light theme by day, your dark theme at night, as the phone switches.</string>
     <string name="appearance_album_note">Album Colour takes its tones from the cover of the album playing.</string>
     <string name="appicon_title">App icon</string>
     <string name="language_title">Language</string>
     <string name="common_info">More information</string>
-    <string name="library_database_note">The player\'s own library database, kept on this iPhone and updated with its latest changes.</string>
+    <string name="library_database_note">The player\'s own library database, kept on this phone and updated with its latest changes.</string>
     <string name="theme_ember">Ember</string>
     <string name="theme_deep_black">Deep Black</string>
     <string name="theme_graphite">Graphite</string>

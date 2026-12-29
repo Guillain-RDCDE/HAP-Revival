@@ -25,7 +25,7 @@ android {
         targetSdk = 37
         // A store build passes -PversionCode=<n> (each upload needs a higher one).
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = "1.0.2"
+        versionName = "1.0.3"
     }
 
     signingConfigs {
@@ -59,7 +59,7 @@ android {
     }
 
     androidResources {
-        // Lists the six languages in the system's per-app language settings (Android 13+).
+        // Lists the eight languages in the system's per-app language settings (Android 13+).
         generateLocaleConfig = true
     }
 

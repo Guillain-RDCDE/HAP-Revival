@@ -61,14 +61,14 @@ On a real HAP-Z1ES, with its own library (the Google Play screenshots):
   even WorkManager's): the controls live while the app is in use and for as long as Android keeps
   it afterwards, and the notification goes with them.
 - **Settings** in compact rows, each explanation behind an ⓘ; the sound settings in the words of
-  Sony's manuals, in all six languages. Thirteen themes (WCAG AA contrast checked in a test),
+  Sony's manuals. Thirteen themes (WCAG AA contrast checked in a test),
   light/dark following the system, an album-colour theme; the iOS app's eleven icons as launcher
   aliases (Ember by default); the app's own language on Android 13+.
 - **Updates in one tap** through Google Play's in-app updates (flexible; immediate when a release is
   published with priority 4 or 5). Settings shows the version and *Check for updates*.
 - **A demo player** inside the app (no network, a made-up library), from the connect screen: for
   people without a HAP, and for store reviewers.
-- **Six languages**: English, French, German, Spanish, Italian, Japanese.
+- **Eight languages**: English, French, German, Spanish, Italian, Japanese, Russian, Simplified Chinese.
 
 ## Rules it follows (and why)
 

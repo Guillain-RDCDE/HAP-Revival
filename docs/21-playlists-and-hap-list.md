@@ -130,7 +130,7 @@ Top to bottom:
    opens the checklist.
 6. **Apply to the player** asks for confirmation, then writes, with a progress bar.
 
-The window speaks the same seven languages as HAP Sync. Its settings are kept in `hap_list.json`
+The window speaks the same eight languages as HAP Sync. Its settings are kept in `hap_list.json`
 next to the program.
 
 ## Not done yet

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from one table so the six languages always share the same keys. -->
+<!-- Generated from one table so the eight languages always share the same keys. -->
 <resources>
     <string name="nav_home">Home</string>
     <string name="nav_search">Cerca</string>
@@ -220,12 +220,12 @@
     <string name="appearance_title">Aspetto</string>
     <string name="appearance_section">Visualizzazione</string>
     <string name="appearance_follow_system">Segui la modalità chiara o scura</string>
-    <string name="appearance_follow_system_note">Un tema chiaro di giorno e il tuo tema scuro di sera, come l\'iPhone.</string>
+    <string name="appearance_follow_system_note">Un tema chiaro di giorno e il tuo tema scuro di sera, come il telefono.</string>
     <string name="appearance_album_note">Colore dell\'album riprende i toni della copertina in riproduzione.</string>
     <string name="appicon_title">Icona dell\'app</string>
     <string name="language_title">Lingua</string>
     <string name="common_info">Ulteriori informazioni</string>
-    <string name="library_database_note">Il database della libreria del lettore, conservato su questo iPhone e aggiornato con le ultime modifiche.</string>
+    <string name="library_database_note">Il database della libreria del lettore, conservato su questo telefono e aggiornato con le ultime modifiche.</string>
     <string name="theme_ember">Brace</string>
     <string name="theme_deep_black">Nero profondo</string>
     <string name="theme_graphite">Grafite</string>

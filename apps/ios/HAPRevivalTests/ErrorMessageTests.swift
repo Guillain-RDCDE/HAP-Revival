@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Plain error messages")
 struct ErrorMessageTests {
-    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans", "ru"]
 
     private func sentence(_ kind: FailureKind, in language: String) throws -> String {
         let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "no \(language).lproj")

@@ -44,6 +44,12 @@
             "state": "translated",
             "value": "HAP Revival"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
         }
       }
     },
@@ -89,6 +95,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "HAP Revival 会在你的家庭网络上与你的索尼 HAP 播放器通信，用来显示正在播放的内容、浏览你的音乐并控制播放。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival связывается с вашим плеером Sony HAP в домашней сети, чтобы показывать, что сейчас играет, просматривать музыку и управлять воспроизведением."
           }
         }
       }

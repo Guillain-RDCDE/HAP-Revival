@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.launch
+import java.util.Locale
 import org.haprevival.android.BuildConfig
 import org.haprevival.android.HapApp
 import org.haprevival.android.MainActivity
@@ -105,8 +106,11 @@ private fun ActionText(text: String, color: androidx.compose.ui.graphics.Color =
     )
 }
 
-/** The six languages, each written in itself; empty = the phone's. */
-private val LANGUAGES = listOf("" to null, "en" to "English", "fr" to "Français", "de" to "Deutsch", "es" to "Español", "it" to "Italiano", "ja" to "日本語")
+/** The eight languages, each written in itself; empty = the phone's. */
+private val LANGUAGES = listOf("" to null, "en" to "English", "fr" to "Français", "de" to "Deutsch", "es" to "Español", "it" to "Italiano", "ja" to "日本語", "ru" to "Русский", "zh-Hans" to "简体中文")
+
+/** The picker's tag for a locale: Chinese is offered in Simplified script only, whatever its region. */
+private fun appLanguageTag(locale: Locale): String = if (locale.language == "zh") "zh-Hans" else locale.language
 
 private val CAPS_MB = listOf(0, 500, 1024, 2048, 5120)
 
@@ -489,7 +493,7 @@ private fun LanguagePicker() {
         return
     }
     val manager = context.getSystemService(LocaleManager::class.java)
-    var current by remember { mutableStateOf(manager.applicationLocales.takeIf { !it.isEmpty }?.get(0)?.language.orEmpty()) }
+    var current by remember { mutableStateOf(manager.applicationLocales.takeIf { !it.isEmpty }?.get(0)?.let { appLanguageTag(it) }.orEmpty()) }
     InfoRow(stringResource(R.string.language_title), stringResource(R.string.language_note))
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
         items(LANGUAGES) { (tag, name) ->

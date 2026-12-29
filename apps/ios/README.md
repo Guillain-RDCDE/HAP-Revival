@@ -56,10 +56,11 @@ Against the mock player (development):
 - Playlists: create, add (one track per call, paced), delete; swipe to remove a track, *Edit* to drag one
   elsewhere. Each change takes about half a minute on the player; if it fails the list goes back as it was.
 - Optional lock-screen and Control Center controls (Player tab › This app).
-- English, French, German, Spanish, Italian, Japanese and Simplified Chinese.
-  To update Simplified Chinese, edit [Tools/zh-Hans.json](Tools/zh-Hans.json) and run
-  `python3 apps/ios/Tools/make_strings.py` from the repository root. The generator
-  checks for missing Chinese keys and rebuilds both Xcode string catalogs.
+- English, French, German, Spanish, Italian, Japanese, Simplified Chinese and Russian.
+  To update Simplified Chinese or Russian, edit [Tools/zh-Hans.json](Tools/zh-Hans.json) or
+  [Tools/ru.json](Tools/ru.json) and run `python3 apps/ios/Tools/make_strings.py` from the repository
+  root. The generator checks for missing keys, plural forms (Russian: one, few, many, other) and
+  placeholders, and rebuilds both Xcode string catalogs.
 - **Demo mode** (connect screen › *Try without a player*): an imaginary HAP-S1 inside the app
   (`HAPKit/DemoPlayer.swift`, an `HTTPTransport`), so every screen and control works with no player and no
   network — playback, queue, volume, standby, sound settings, favourites, playlists, the first-run download. Its

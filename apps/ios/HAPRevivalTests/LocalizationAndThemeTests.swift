@@ -8,7 +8,7 @@ private let appRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
 
 @Suite("Every string in every language")
 struct LocalizationTests {
-    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans", "ru"]
     /// Words that stay the same in every language: names and technical terms.
     static let sameEverywhere: Set<String> = [
         "DSEE", "DSEE HX", "HAP Revival", "%lld min", "Graphite", "Champagne", "Normal", "Bordeaux", "Petrol",
@@ -51,7 +51,7 @@ struct LocalizationTests {
             }
             // No English left behind in another language (names and technical terms aside).
             if let en = locs["en"].map(values)?.first, en.count > 3, !Self.sameEverywhere.contains(en), !Self.cognates.contains(key) {
-                for lang in ["fr", "de", "ja"] where locs[lang].map(values)?.first == en {
+                for lang in ["fr", "de", "ja", "ru"] where locs[lang].map(values)?.first == en {
                     problems.append("\(key): \(lang) is the English text")
                 }
             }

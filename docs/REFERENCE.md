@@ -53,7 +53,7 @@ python tools/webui.py <hap-ip>        # then open http://localhost:8080
 ```
 
 The phone apps' screens in a browser: home shelves, search as you type, the library, albums,
-artists, playlists, a full-screen player, the sound settings, seven languages. It downloads the
+artists, playlists, a full-screen player, the sound settings, eight languages. It downloads the
 player's own catalogue at start-up, as the apps do, so every screen answers at once; updates arrive
 the instant the music changes, because the player pushes them. On a computer, a sidebar and the
 player always open; on a phone, tabs and a mini player. Details: [`13-control-app.md`](13-control-app.md).
@@ -534,7 +534,7 @@ Stdlib-only Python, no accounts, no telemetry.
 - [**hap_media**](../tools/hap_media.py) — the formats the player accepts, the junk it must never see.
 - [**hap_catalog**](../tools/hap_catalog.py) — the on-disk catalogue's schema and codec codes.
 - [**hap_png**](../tools/hap_png.py) — a stdlib PNG encoder for the mock's covers and the icons.
-- [**i18n**](../tools/i18n.py) and [`tools/locales/`](../tools/locales/) — the six catalogues every surface reads.
+- [**i18n**](../tools/i18n.py) and [`tools/locales/`](../tools/locales/) — the eight catalogues every surface reads.
 
 </details>
 

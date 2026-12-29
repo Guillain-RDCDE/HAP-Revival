@@ -179,7 +179,7 @@ struct AppTests {
 
 @Suite("Localisation")
 struct LocalisationTests {
-    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans", "ru"]
 
     private func bundle(_ lang: String) -> Bundle? {
         let main = Bundle(for: BundleToken.self).bundleURL.deletingLastPathComponent().deletingLastPathComponent()
@@ -204,6 +204,14 @@ struct LocalisationTests {
         #expect(LanguagePicker.selection(for: "zh-Hans-CN") == "zh-Hans")
         #expect(LanguagePicker.selection(for: "fr_CA") == "fr")
         #expect(LanguagePicker.selection(for: "zh-Hant") == "system")
+        #expect(LanguagePicker.selection(for: "ru-RU") == "ru")
+    }
+
+    @Test(arguments: [(1, "1 трек"), (2, "2 трека"), (5, "5 треков"), (11, "11 треков"), (21, "21 трек"), (104, "104 трека")])
+    func russianPicksItsPluralForm(count: Int, expected: String) throws {
+        let b = try #require(bundle("ru"))
+        let format = b.localizedString(forKey: "lib.trackCount %lld", value: nil, table: nil)
+        #expect(String(format: format, locale: Locale(identifier: "ru"), count) == expected)
     }
 
     @Test func frenchIsFrench() throws {

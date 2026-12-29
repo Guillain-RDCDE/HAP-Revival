@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from one table so the six languages always share the same keys. -->
+<!-- Generated from one table so the eight languages always share the same keys. -->
 <resources>
     <string name="nav_home">ホーム</string>
     <string name="nav_search">検索</string>
@@ -216,12 +216,12 @@
     <string name="appearance_title">外観</string>
     <string name="appearance_section">表示</string>
     <string name="appearance_follow_system">ライト／ダークモードに合わせる</string>
-    <string name="appearance_follow_system_note">iPhoneの切り替えに合わせ、昼はライトテーマ、夜は選んだダークテーマになります。</string>
+    <string name="appearance_follow_system_note">スマートフォンの切り替えに合わせ、昼はライトテーマ、夜は選んだダークテーマになります。</string>
     <string name="appearance_album_note">アルバムカラーは、再生中のアルバムのジャケットから色を取ります。</string>
     <string name="appicon_title">アプリアイコン</string>
     <string name="language_title">言語</string>
     <string name="common_info">詳しい説明</string>
-    <string name="library_database_note">プレーヤーのライブラリデータベースをこのiPhoneに保存し、最新の変更を反映しています。</string>
+    <string name="library_database_note">プレーヤーのライブラリデータベースをこのスマートフォンに保存し、最新の変更を反映しています。</string>
     <string name="theme_ember">エンバー</string>
     <string name="theme_deep_black">ディープブラック</string>
     <string name="theme_graphite">グラファイト</string>

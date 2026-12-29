@@ -583,7 +583,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lang",
-        help="Output language: en, fr, ja, de, es, it, zh (default: HAP_LANG or OS locale).",
+        help="Output language: en, fr, ja, de, es, it, zh, ru (default: HAP_LANG or OS locale).",
     )
     return parser
 

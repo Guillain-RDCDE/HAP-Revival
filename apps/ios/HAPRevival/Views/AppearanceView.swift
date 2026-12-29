@@ -100,7 +100,7 @@ struct ThemePreviewCard: View {
 
 /// The app follows the system language; this overrides it for HAP Revival only.
 struct LanguagePicker: View {
-    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans", "ru"]
     @State private var choice: String = LanguagePicker.current
     @State private var changed = false
 
