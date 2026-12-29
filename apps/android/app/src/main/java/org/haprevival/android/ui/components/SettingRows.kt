@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.haprevival.android.R
@@ -50,7 +52,8 @@ fun InfoRow(
             // The name and its ⓘ take what the control leaves.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f, fill = false)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // A long word ("Передискретизация") is hyphenated rather than cut anywhere.
+                    Text(title, style = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                 }
                 if (note != null) {

@@ -436,7 +436,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FormatBadge(np.format, large = true)
                 if (np.format != null) Spacer(Modifier.width(10.dp))
-                Text(sourceLabel(np), style = MaterialTheme.typography.labelMedium, color = Hap.OnSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f), maxLines = 1)
+                Text(sourceLabel(np), style = MaterialTheme.typography.labelMedium, color = Hap.OnSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f).padding(end = 8.dp), maxLines = 2)
                 if (np.listCount > 1) {
                     Text(
                         stringResource(R.string.np_track_of, (np.listIndex + 1).coerceAtMost(np.listCount), np.listCount),

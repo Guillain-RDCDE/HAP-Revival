@@ -58,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -310,7 +311,7 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
                                 modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
                                     .border(if (icon == appIcon) 3.dp else 0.dp, if (icon == appIcon) Hap.Gold else Hap.Surface, RoundedCornerShape(14.dp)),
                             )
-                            Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                            Text(name, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 }
@@ -413,16 +414,17 @@ fun SettingsScreen(bottomPadding: Dp, onChangePlayer: () -> Unit) {
                 InfoRow(
                     stringResource(R.string.about_version, BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"),
                     stringResource(R.string.update_note),
-                    subtitle = when (state) {
-                        Updates.State.NONE -> stringResource(R.string.update_none)
-                        Updates.State.DOWNLOADING -> stringResource(R.string.update_downloading)
-                        Updates.State.READY -> stringResource(R.string.update_ready)
-                        Updates.State.UNAVAILABLE -> stringResource(R.string.update_unavailable)
-                        else -> null
-                    },
                 ) {
                     ActionText(stringResource(R.string.update_check)) { updates?.check(start = true) }
                 }
+                // Under the row, at full width: these sentences are too long to sit beside the button.
+                when (state) {
+                    Updates.State.NONE -> R.string.update_none
+                    Updates.State.DOWNLOADING -> R.string.update_downloading
+                    Updates.State.READY -> R.string.update_ready
+                    Updates.State.UNAVAILABLE -> R.string.update_unavailable
+                    else -> null
+                }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
             }
         }
         item {
@@ -478,7 +480,7 @@ private fun ThemePicker() {
                     }
                     if (chosen) Icon(Icons.Rounded.Check, null, tint = p.text.color, modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(14.dp))
                 }
-                Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                Text(name, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

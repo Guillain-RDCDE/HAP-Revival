@@ -805,7 +805,10 @@ class HAPHandler(BaseHTTPRequestHandler):
             )
             return
 
-        findings = [f for f in hap_fixit.build_findings(harvest, index) if f.kind == kind]
+        lang = i18n.normalize_lang(args.get("lang", [""])[0])
+        findings = [
+            f for f in hap_fixit.build_findings(harvest, index, lang=lang) if f.kind == kind
+        ]
         self._send_json(
             200,
             {

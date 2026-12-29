@@ -396,6 +396,7 @@ def build_findings(
     top: int = 0,
     maps: dict[str, str] | None = None,
     local_index: dict | None = None,
+    lang: str | None = None,
 ) -> list[Finding]:
     """Join the audit's findings to real folders. Ordered worst-first.
 
@@ -421,13 +422,13 @@ def build_findings(
     for alb in audit.albums_missing_cover():
         names = [t.get("filename") or "" for t in by_album.get(alb["id"], [])]
         folders, _ = loc.locate([n for n in names if n])
-        tracks_txt = i18n.t("fix.d.tracks", n=alb["trks"])
+        tracks_txt = i18n.t("fix.d.tracks", lang, n=alb["trks"])
         if not folders:
             findings.append(
                 Finding(
                     "cover",
                     alb["name"] or "?",
-                    f"{tracks_txt} · {i18n.t('fix.d.not_found')}",
+                    f"{tracks_txt} · {i18n.t('fix.d.not_found', lang)}",
                     [],
                     host,
                     maps,
@@ -440,11 +441,11 @@ def build_findings(
         if images:
             # The artwork is already there — it just is not in the tags, which
             # is the only place the player looks.
-            parts.append(i18n.t("fix.d.loose_image", img=images[0]))
+            parts.append(i18n.t("fix.d.loose_image", lang, img=images[0]))
         else:
-            parts.append(i18n.t("fix.d.no_image"))
+            parts.append(i18n.t("fix.d.no_image", lang))
         if len(folders) > 1:
-            parts.append(i18n.t("fix.d.copies", n=len(folders)))
+            parts.append(i18n.t("fix.d.copies", lang, n=len(folders)))
         findings.append(
             Finding(
                 "cover",
@@ -483,7 +484,7 @@ def build_findings(
             Finding(
                 "corrupt",
                 bad["title"] or "?",
-                f"{bad['artist'] or '?'} · {i18n.t('fix.d.corrupt')}",
+                f"{bad['artist'] or '?'} · {i18n.t('fix.d.corrupt', lang)}",
                 [],
                 host,
                 maps,
@@ -545,10 +546,10 @@ def open_in_editor(path: str, editor: str = "") -> str:
 # ------------------------------------------------------------------ rendering
 
 
-def _counts_line(findings: list[Finding]) -> str:
+def _counts_line(findings: list[Finding], lang: str | None = None) -> str:
     kinds = collections.Counter(f.kind for f in findings)
     return i18n.t(
-        "fix.r.counts", cover=kinds["cover"], dup=kinds["duplicate"], corrupt=kinds["corrupt"]
+        "fix.r.counts", lang, cover=kinds["cover"], dup=kinds["duplicate"], corrupt=kinds["corrupt"]
     )
 
 
@@ -578,29 +579,32 @@ def print_report(findings: list[Finding], top: int) -> None:
     print("=" * 72)
 
 
-def render_html(findings: list[Finding], host: str) -> str:
+def render_html(findings: list[Finding], host: str, lang: str | None = None) -> str:
     e = html.escape
+    copy, copied = e(i18n.t("fix.r.copy", lang)), e(i18n.t("web.fix.copied", lang))
+
+    def button(path: str) -> str:
+        return f'<button onclick="cp(this)" data-p="{e(path)}" data-done="{copied}">{copy}</button>'
+
     rows = []
     for i, f in enumerate(findings, 1):
         rendered = [
-            f'<div class="p local"><span class="tag">{e(i18n.t("fix.r.local"))}</span>'
+            f'<div class="p local"><span class="tag">{e(i18n.t("fix.r.local", lang))}</span>'
             f"<code>{e(p)}</code>"
-            f'<button onclick="cp(this)" data-p="{e(p)}">{e(i18n.t("fix.r.copy"))}</button></div>'
+            f"{button(p)}</div>"
             for p in f.local_paths
-        ] + [
-            f'<div class="p"><code>{e(p)}</code>'
-            f'<button onclick="cp(this)" data-p="{e(p)}">{e(i18n.t("fix.r.copy"))}</button></div>'
-            for p in f.paths
-        ]
-        paths = "".join(rendered) or f'<div class="p none">{e(i18n.t("fix.d.not_found"))}</div>'
+        ] + [f'<div class="p"><code>{e(p)}</code>{button(p)}</div>' for p in f.paths]
+        paths = (
+            "".join(rendered) or f'<div class="p none">{e(i18n.t("fix.d.not_found", lang))}</div>'
+        )
         rows.append(
             f'<tr class="{e(f.kind)}"><td class="n">{i}</td>'
-            f'<td><span class="k">{e(i18n.t("fix.r.kind." + f.kind))}</span> '
+            f'<td><span class="k">{e(i18n.t("fix.r.kind." + f.kind, lang))}</span> '
             f"<b>{e(f.title)}</b>"
             f'<div class="d">{e(f.detail)}</div>{paths}</td></tr>'
         )
     return f"""<!doctype html><meta charset="utf-8">
-<title>{e(i18n.t("fix.r.title"))}</title>
+<title>{e(i18n.t("fix.r.title", lang))}</title>
 <style>
  body{{font:14px/1.5 -apple-system,Segoe UI,sans-serif;background:#111;color:#eee;
       margin:0;padding:32px;max-width:1100px}}
@@ -622,15 +626,15 @@ def render_html(findings: list[Finding], host: str) -> str:
  button{{background:#2a2a2a;color:#ddd;border:0;border-radius:4px;padding:3px 9px;
          font-size:11px;cursor:pointer}} button:hover{{background:#3a3a3a}}
 </style>
-<h1>{e(i18n.t("fix.r.title"))} — {e(host)}</h1>
-<div class="sub">{e(_counts_line(findings))} ·
-{e(i18n.t("fix.r.located", n=sum(1 for f in findings if f.folders), total=len(findings)))}<br>
-{e(i18n.t("fix.r.embedded_note"))}<br>
-{e(i18n.t("fix.r.local_note"))}</div>
+<h1>{e(i18n.t("fix.r.title", lang))} — {e(host)}</h1>
+<div class="sub">{e(_counts_line(findings, lang))} ·
+{e(i18n.t("fix.r.located", lang, n=sum(1 for f in findings if f.folders), total=len(findings)))}<br>
+{e(i18n.t("fix.r.embedded_note", lang))}<br>
+{e(i18n.t("fix.r.local_note", lang))}</div>
 <table>{"".join(rows)}</table>
 <script>
 function cp(b){{navigator.clipboard.writeText(b.dataset.p);
- const t=b.textContent;b.textContent='copied';setTimeout(()=>b.textContent=t,900);}}
+ const t=b.textContent;b.textContent=b.dataset.done;setTimeout(()=>b.textContent=t,900);}}
 </script>"""
 
 

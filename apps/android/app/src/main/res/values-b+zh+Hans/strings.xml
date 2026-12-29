@@ -246,7 +246,7 @@
     <string name="appicon_petrol">墨青</string>
     <string name="appicon_vintage">复古音响</string>
     <string name="appicon_walnut">胡桃木</string>
-    <string name="first_percent">下载中 · %d %%</string>
+    <string name="first_percent">下载中 · %d%%</string>
     <string name="first_done">%1$d 张专辑 · %2$d 位艺术家 · %3$d 首曲目</string>
     <string name="library_new_albums">播放器上新增 %d 张专辑</string>
     <string name="covers_channel">封面</string>
@@ -273,8 +273,8 @@
     <string name="storage_notify_note">为了在全部封面就绪时告诉你，应用会请求发送通知的权限。</string>
     <string name="display_this_list">此列表的显示方式</string>
     <string name="display_lists_note">自动列表、收藏和歌单中曲目的显示方式。每个列表也可以在各自的页面上单独切换。</string>
-    <string name="library_updated">已更新</string>
-    <string name="library_counts">%1$d 张专辑 · %2$d 位艺术家 · %3$d 首曲目</string>
+    <string name="library_updated">更新于</string>
+    <string name="library_counts">%1$d 张专辑 · %2$d 位艺术家 · %3$d 首曲\u2060目</string>
     <string name="library_rest_note">播放器的曲库数据库没有回应，应用改为读取速度较慢的列表。</string>
     <string name="search_index_start_short">现在创建</string>
     <string name="storage_paused_standby">播放器在待机——它开机后下载会自动继续。</string>

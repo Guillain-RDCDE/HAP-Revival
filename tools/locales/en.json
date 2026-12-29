@@ -658,5 +658,12 @@
   "list.watching": "Watching {folder} for the Exportify file…",
   "list.watch_stopped": "Stopped watching the Downloads folder. Click the Exportify button to try again.",
   "list.picked_up": "Got {name} from your Downloads folder. Click Analyse.",
-  "list.loaded": "List: {name}. Click Analyse."
+  "list.loaded": "List: {name}. Click Analyse.",
+  "list.kind.artists": "artists",
+  "list.kind.albums": "albums",
+  "list.kind.tracks": "tracks",
+  "list.status.reading_retry": "Reading {kind} again (attempt {attempt}, up to {seconds} s)…",
+  "gui.source.cache": "cache {when}",
+  "gui.source.live": "live scan, {n} files",
+  "gui.source.unreadable": "{n} dirs unreadable"
 }

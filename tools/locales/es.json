@@ -658,5 +658,12 @@
   "list.watching": "Esperando el archivo de Exportify en {folder}…",
   "list.watch_stopped": "Se dejó de vigilar la carpeta Descargas. Pulse el botón de Exportify para volver a intentarlo.",
   "list.picked_up": "{name} recogido de su carpeta Descargas. Pulse Analizar.",
-  "list.loaded": "Lista: {name}. Pulse Analizar."
+  "list.loaded": "Lista: {name}. Pulse Analizar.",
+  "list.kind.artists": "artistas",
+  "list.kind.albums": "álbumes",
+  "list.kind.tracks": "pistas",
+  "list.status.reading_retry": "Volviendo a leer {kind} (intento {attempt}, hasta {seconds} s)…",
+  "gui.source.cache": "caché del {when}",
+  "gui.source.live": "lectura directa, {n} archivos",
+  "gui.source.unreadable": "{n} carpetas ilegibles"
 }

@@ -386,6 +386,7 @@ struct StandbyCard: View {
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(Theme.accentGradient, in: Capsule())
                     .foregroundStyle(Theme.onAccent)
+                    .fixedSize() // the label never breaks in the middle of a word
             }
             .buttonStyle(PressScaleStyle())
         }

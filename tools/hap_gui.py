@@ -45,6 +45,7 @@ from __future__ import annotations
 import contextlib
 import os
 import queue
+import re
 import sys
 import threading
 import tkinter as tk
@@ -474,7 +475,8 @@ class App:
         self._tab_frames["covers"] = tab
         help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=820)
         self._reg(help_lbl, "gui.covers.help")
-        help_lbl.pack(anchor="w", padx=8, pady=(8, 2))
+        help_lbl.pack(fill="x", padx=8, pady=(8, 2))
+        hap_list_gui.wrap_to_width(help_lbl)
         row = ttk.Frame(tab)
         row.pack(fill="x", padx=8, pady=4)
         b_check = ttk.Button(row, command=self.on_covers_check)
@@ -491,7 +493,7 @@ class App:
         tree = ttk.Treeview(frame, columns=("tick", *self.COVER_COLUMNS), show="headings", height=7)
         tree.heading("tick", text="✓", command=lambda: self._sort_covers("tick"))
         tree.column("tick", width=34, anchor="center", stretch=False)
-        for col, width in (("folder", 230), ("artist", 150), ("album", 170), ("result", 260)):
+        for col, width in (("folder", 180), ("artist", 130), ("album", 150), ("result", 180)):
             tree.column(col, width=width)
             tree.heading(col, command=lambda c=col: self._sort_covers(c))
             self._i18n.append((lambda s, c=col: tree.heading(c, text=s), f"gui.covers.col.{col}"))
@@ -553,13 +555,13 @@ class App:
         opts.pack(fill="x", padx=8)
         cb_new = ttk.Checkbutton(opts, variable=self.new_only_var)
         self._reg(cb_new, "gui.opt.new_only")
-        cb_new.pack(side="left")
+        cb_new.pack(anchor="w")
         cb_unsup = ttk.Checkbutton(opts, variable=self.unsupported_var)
         self._reg(cb_unsup, "gui.opt.unsupported")
-        cb_unsup.pack(side="left", padx=16)
+        cb_unsup.pack(anchor="w")
         cb_rescan = ttk.Checkbutton(opts, variable=self.refresh_var)
         self._reg(cb_rescan, "gui.opt.rescan")
-        cb_rescan.pack(side="left")
+        cb_rescan.pack(anchor="w")
 
         actions = ttk.Frame(tab)
         actions.pack(fill="x", padx=8, pady=8)
@@ -601,7 +603,8 @@ class App:
         self._action_widgets += [b_browse, b_val]
         help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=700)
         self._reg(help_lbl, "gui.validate_help")
-        help_lbl.pack(anchor="w", padx=8, pady=(0, 4))
+        help_lbl.pack(fill="x", padx=8, pady=(0, 4))
+        hap_list_gui.wrap_to_width(help_lbl)
         self.validate_log = self._make_log(tab)
 
     def _build_diff_tab(self, nb: hap_sidenav.SideNav) -> None:
@@ -634,7 +637,8 @@ class App:
         self._action_widgets += [b_db, b_dir, b_diff]
         help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=700)
         self._reg(help_lbl, "gui.diff_help")
-        help_lbl.pack(anchor="w", padx=8, pady=(0, 4))
+        help_lbl.pack(fill="x", padx=8, pady=(0, 4))
+        hap_list_gui.wrap_to_width(help_lbl)
         self.diff_log = self._make_log(tab)
 
     def _build_fix_tab(self, nb: hap_sidenav.SideNav) -> None:
@@ -676,7 +680,8 @@ class App:
 
         help_lbl = ttk.Label(tab, foreground="#888", justify="left", wraplength=700)
         self._reg(help_lbl, "gui.fix_help")
-        help_lbl.pack(anchor="w", padx=8, pady=(0, 4))
+        help_lbl.pack(fill="x", padx=8, pady=(0, 4))
+        hap_list_gui.wrap_to_width(help_lbl)
 
         listrow = ttk.Frame(tab)
         listrow.pack(fill="both", expand=True, padx=8, pady=(0, 4))
@@ -773,7 +778,7 @@ class App:
         if harvest is None:
             return
         self._clear(self.fix_log)
-        self._fix_show(hap_fixit.build_findings(harvest, index))
+        self._fix_show(hap_fixit.build_findings(harvest, index, lang=self.lang))
 
     def on_fix_scan(self) -> None:
         """Index the shares (a few minutes). The library harvest is separate and
@@ -795,7 +800,10 @@ class App:
             index = hap_fixit.crawl_shares(ip, progress=note)
             hap_fixit.save_index(index)
             counts = {s: len(f) for s, f in index["shares"].items()}
-            self._log_t("gui.log.index_done", counts=counts)
+            self._log_t(
+                "gui.log.index_done",
+                counts=", ".join(f"{share}: {n}" for share, n in counts.items()),
+            )
 
         self._run_async(job, self.fix_log, use_progress=True)
 
@@ -878,9 +886,13 @@ class App:
         )
         if not target:
             return
-        findings = hap_fixit.build_findings(harvest, index)
+        findings = hap_fixit.build_findings(harvest, index, lang=self.lang)
         with open(target, "wb") as fh:
-            fh.write(hap_fixit.render_html(findings, self.host_var.get().strip()).encode("utf-8"))
+            fh.write(
+                hap_fixit.render_html(findings, self.host_var.get().strip(), self.lang).encode(
+                    "utf-8"
+                )
+            )
         self._log(self.fix_log, self._T("gui.log.report_written", path=target))
         hap_fixit.open_folder(os.path.dirname(target) or ".")
 
@@ -2112,6 +2124,18 @@ class App:
         line so the user sees the scan is alive (the bar keeps pulsing meanwhile)."""
         return lambda n: self._status_t("gui.status.listing", share=share, n=f"{n:,}")
 
+    def _source_label(self, source: str) -> str:
+        """hap_sync's English source label ("cache ...", "live scan, ...") translated."""
+        if source.startswith("cache "):
+            return self._T("gui.source.cache", when=source.removeprefix("cache "))
+        live = re.fullmatch(r"live scan, (\d+) files(?:, (\d+) dirs unreadable)?", source)
+        if not live:
+            return source
+        label = self._T("gui.source.live", n=live[1])
+        if live[2]:
+            label += " · " + self._T("gui.source.unreadable", n=live[2])
+        return label
+
     def _log_scan(self, s: dict) -> None:
         todo, remote = s["todo"], s["remote"]
         new_only = s.get("new_only")
@@ -2126,7 +2150,7 @@ class App:
         else:
             summary = self._T(
                 "gui.log.scan_summary",
-                source=s["source"],
+                source=self._source_label(s["source"]),
                 remote=len(remote),
                 n=len(to_go),
                 size=size,

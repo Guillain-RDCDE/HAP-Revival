@@ -28,7 +28,7 @@ struct DemoEntry: View {
     }
 }
 
-/// A thin bar over every tab while the demo runs: it says so, and leads out.
+/// A thin bar over every page of the tabs while the demo runs: it says so, and leads out.
 struct DemoBar: View {
     @Environment(AppModel.self) private var model
 
@@ -48,17 +48,5 @@ struct DemoBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .background(Theme.accentGradient)
-    }
-}
-
-/// Puts the demo bar above a tab's content (each tab: the tab view itself does
-/// not pass a top inset down to its pages).
-struct DemoBarInset: ViewModifier {
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .top, spacing: 0) {
-            if model.isDemo && !LaunchOptions.hideDemoBar { DemoBar() }
-        }
     }
 }

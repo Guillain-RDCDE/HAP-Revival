@@ -93,12 +93,17 @@ struct MainTabs: View {
 
     var body: some View {
         let wide = WideLayout.isWide(CGSize(width: width, height: 0))
-        HStack(spacing: 0) {
-            tabs(wide: wide)
-            if wide {
-                NowPlayingView(isPanel: true)
-                    .frame(width: WideLayout.panelWidth(for: width))
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+        VStack(spacing: 0) {
+            // Above the tab view, not inset into it: a navigation bar ignores such an
+            // inset, and the bar would cover the back and toolbar buttons.
+            if model.isDemo && !LaunchOptions.hideDemoBar { DemoBar() }
+            HStack(spacing: 0) {
+                tabs(wide: wide)
+                if wide {
+                    NowPlayingView(isPanel: true)
+                        .frame(width: WideLayout.panelWidth(for: width))
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
         }
         .environment(\.isWideLayout, wide)
@@ -113,8 +118,7 @@ struct MainTabs: View {
         return TabView(selection: $model.tab) {
             Tab(String(localized: "tab.home"), systemImage: "house.fill", value: AppTab.home) {
                 NavigationStack(path: $model.homePath) {
-                    // Home hides its navigation bar: the bar goes on the page itself.
-                    HomeView().modifier(DemoBarInset()).withRoutes()
+                    HomeView().withRoutes()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
             }
@@ -123,21 +127,18 @@ struct MainTabs: View {
                     SearchView().withRoutes()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
-                .modifier(DemoBarInset())
             }
             Tab(String(localized: "tab.library"), systemImage: "square.stack.fill", value: AppTab.library) {
                 NavigationStack(path: $model.libraryPath) {
                     LibraryView().withRoutes()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
-                .modifier(DemoBarInset())
             }
             Tab(String(localized: "tab.player"), systemImage: "hifispeaker.fill", value: AppTab.player) {
                 NavigationStack {
                     PlayerSettingsView()
                 }
                 .modifier(MiniPlayerInset(namespace: playerNamespace, isEnabled: !wide))
-                .modifier(DemoBarInset())
             }
         }
         .modifier(MiniPlayerAccessory(namespace: playerNamespace, isEnabled: !wide))

@@ -1529,6 +1529,14 @@ function browseTiles() {
   return '<div class="sec-head"><h2 class="sec">' + esc(t("web.search.browse")) + '</h2></div><div class="browse">' +
     tiles.map(([href, label, icon, color]) => '<a class="bt" href="' + href + '" style="background:' + color + '">' + esc(t(label)) + ic(icon) + "</a>").join("") + "</div>";
 }
+// The server's harvest progress is English ("tracks 100/200"): put it in the page's language.
+function harvestText(progress) {
+  const m = /^(artists|albums|tracks)(?: \(retry (\d+), (\d+)s\))? (\d+)\/(\d+)$/.exec(progress || "");
+  if (!m) return "";
+  const kind = t("list.kind." + m[1]);
+  return m[2] ? t("list.status.reading_retry", {kind: kind, attempt: m[2], seconds: m[3]})
+    : t("list.status.reading_kind", {kind: kind, seen: m[4], total: m[5]});
+}
 async function runSearch(token) {
   const box = $("sres");
   if (!box) return;
@@ -1541,7 +1549,7 @@ async function runSearch(token) {
   if (!live(token) || searchTerm.trim() !== me) return;
   if (!d.ready) {
     box.innerHTML = '<div class="msg"><h3>' + esc(t("web.search.not_ready")) + "</h3>" +
-      (d.harvesting ? esc(t("web.lib.indexing")) + "<br><br>" + esc(d.progress || "") :
+      (d.harvesting ? esc(t("web.lib.indexing")) + "<br><br>" + esc(harvestText(d.progress)) :
        esc(t("web.lib.no_index")) + '<br><button class="btn ghost" onclick="startHarvest()">' + esc(t("web.lib.build_index")) + "</button>") + "</div>";
     if (d.harvesting) setTimeout(() => { if (live(token)) runSearch(token); }, 3000);
     return;
@@ -1894,9 +1902,9 @@ async function panelKey(key) {
    open buttons only appear on the machine running this server. */
 async function viewFix(view, args, token) {
   view.innerHTML = topbar(t("web.fix.tab"), true) + '<div class="wrap" style="max-width:900px"><h1 class="big" style="margin:4px 0 8px">' + esc(t("web.fix.tab")) + '</h1><p class="note" id="fix-note" style="margin-bottom:16px">' + esc(t("web.lib.loading")) + '</p><div id="fix-list"></div></div>';
-  const d = await api("/api/fix?kind=cover");
+  const d = await api("/api/fix?kind=cover&lang=" + LANG);
   if (!live(token)) return;
-  if (!d.ready) { $("fix-note").textContent = t("web.fix.needs", {what: (d.needs || []).join(", ")}); return; }
+  if (!d.ready) { $("fix-note").textContent = t("web.fix.needs", {what: (d.needs || []).map(n => t(n === "library" ? "gui.fix.what.harvest" : "gui.fix.what.index")).join(LANG === "zh" || LANG === "ja" ? "、" : ", ")}); return; }
   $("fix-note").textContent = d.located + " / " + d.total + " " + t("web.fix.located") + (d.local ? " · " + t("web.fix.local_count", {n: d.local}) : "");
   if (!d.items.length) { $("fix-list").innerHTML = '<div class="msg">' + esc(t("web.lib.empty")) + "</div>"; return; }
   window._fix = d.items;

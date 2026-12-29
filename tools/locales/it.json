@@ -658,5 +658,12 @@
   "list.watching": "In attesa del file di Exportify in {folder}…",
   "list.watch_stopped": "La cartella Download non è più sorvegliata. Cliccate di nuovo sul pulsante Exportify.",
   "list.picked_up": "{name} preso dalla cartella Download. Cliccate su Analizza.",
-  "list.loaded": "Lista: {name}. Cliccate su Analizza."
+  "list.loaded": "Lista: {name}. Cliccate su Analizza.",
+  "list.kind.artists": "artisti",
+  "list.kind.albums": "album",
+  "list.kind.tracks": "brani",
+  "list.status.reading_retry": "Nuova lettura: {kind} (tentativo {attempt}, fino a {seconds} s)…",
+  "gui.source.cache": "cache del {when}",
+  "gui.source.live": "lettura diretta, {n} file",
+  "gui.source.unreadable": "{n} cartelle illeggibili"
 }

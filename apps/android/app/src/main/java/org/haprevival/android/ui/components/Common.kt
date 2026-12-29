@@ -154,7 +154,7 @@ fun EqualizerBars(playing: Boolean, modifier: Modifier = Modifier, color: Color 
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = SectionTitle, color = Hap.OnSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = SectionTitle, color = Hap.OnSurface, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (action != null && onAction != null) {
             Text(
                 action, style = MaterialTheme.typography.labelLarge, color = Hap.Muted,

@@ -77,7 +77,7 @@ struct PlayerSettingsView: View {
                     SettingRow(icon: "paintpalette", title: String(localized: "appearance.title")) { value(ThemeStore.shared.theme.title) }
                 }
                 SettingRow(icon: "list.bullet.below.rectangle", title: String(localized: "display.lists")) {
-                    ListDisplayPicker().labelsHidden().pickerStyle(.menu)
+                    ListDisplayPicker().labelsHidden().pickerStyle(.menu).fixedSize()
                 }
                 NavigationLink {
                     AppIconPicker()
@@ -222,11 +222,13 @@ struct SoundSettingRow: View {
             } else if let range = setting.range {
                 HStack(spacing: 6) {
                     Text(signed(setting.currentValue)).monospacedDigit().foregroundStyle(Theme.secondaryText)
+                        .fixedSize() // the stepper would clip it
                     Stepper("", value: Binding(
                         get: { Int(setting.currentValue) ?? 0 },
                         set: { player.setSound(setting.target, String($0)) }
                     ), in: range, step: setting.step)
                     .labelsHidden()
+                    .fixedSize()
                 }
             } else {
                 Picker("", selection: Binding(

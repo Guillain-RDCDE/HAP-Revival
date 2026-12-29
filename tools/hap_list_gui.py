@@ -179,6 +179,11 @@ def list_path_from_args(argv: list[str]) -> Path | None:
 # ---------- the tab ----------
 
 
+def wrap_to_width(label: ttk.Label) -> None:
+    """Wrap a sentence at the width it is given: translations differ in length."""
+    label.bind("<Configure>", lambda e: label.configure(wraplength=max(200, e.width - 4)), add="+")
+
+
 class SpotifyTab:
     """Everything on the Spotify tab. `parent` is the tab's frame in the window.
 
@@ -288,7 +293,8 @@ class SpotifyTab:
         help_lbl = self._reg(
             ttk.Label(f, foreground="#555", justify="left", wraplength=820), "list.exportify_help"
         )
-        help_lbl.pack(anchor="w", pady=(4, 0))
+        help_lbl.pack(fill="x", pady=(4, 0))
+        wrap_to_width(help_lbl)
         ttk.Label(f, textvariable=self.watch_var, foreground="#2a6f3a").pack(anchor="w")
 
         # 2. What to rebuild
@@ -300,7 +306,7 @@ class SpotifyTab:
         self._reg(
             ttk.Radiobutton(f, variable=self.mode_var, value="playlist"), "list.mode.playlist"
         ).pack(side="left", padx=(12, 4))
-        ttk.Entry(f, textvariable=self.name_var, width=24).pack(side="left")
+        ttk.Entry(f, textvariable=self.name_var, width=18).pack(side="left")
         self._reg(ttk.Checkbutton(f, variable=self.replace_var), "list.replace").pack(
             side="left", padx=8
         )
@@ -359,7 +365,7 @@ class SpotifyTab:
             "list.col.found",
         )
         self.tree = ttk.Treeview(body, columns=cols, show="headings", height=8)
-        for i, (col, width) in enumerate(zip(cols, (40, 90, 240, 180, 280), strict=True)):
+        for i, (col, width) in enumerate(zip(cols, (40, 90, 200, 150, 180), strict=True)):
             self.tree.column(col, width=width, anchor="w", stretch=col != "n")
             self.tree.heading(col, command=lambda c=i: self._sort_by(c))
         for verdict, colour in (("sure", "#e8f5e9"), ("likely", "#fff8e1"), ("missing", "#fdecea")):
@@ -445,6 +451,16 @@ class SpotifyTab:
 
     def _status(self, key: str, **kw) -> None:
         self._emit("status", key=key, kw=kw)
+
+    def _reading_status(self, kind: str, seen: int, total: int) -> None:
+        """The harvest names what it reads in English, sometimes with a retry note."""
+        word, _, note = kind.partition(" (retry ")
+        kw = {"kind": self._T(f"list.kind.{word}")}
+        if note:
+            attempt, _, seconds = note.rstrip("s)").partition(", ")
+            self._status("list.status.reading_retry", attempt=attempt, seconds=seconds, **kw)
+        else:
+            self._status("list.status.reading_kind", seen=seen, total=total, **kw)
 
     def _run(self, job) -> None:
         if self.busy:
@@ -574,7 +590,7 @@ class SpotifyTab:
             def progress(kind, seen, total):
                 if total:
                     self._emit("progress", done=seen, total=total)
-                self._status("list.status.reading_kind", kind=str(kind), seen=seen, total=total)
+                self._reading_status(str(kind), seen, total)
 
             hap_library.save_harvest(lib.harvest(progress=progress))
             self._emit("catalog")

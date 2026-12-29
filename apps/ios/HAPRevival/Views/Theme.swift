@@ -294,6 +294,7 @@ enum Format {
         guard let date else { return "—" }
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .full
+        f.dateTimeStyle = .named // "now", not "in 0 seconds"
         return f.localizedString(for: date, relativeTo: Date())
     }
 }

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-12-29, Russian and Chinese after a screen-by-screen pass)
+
+- **HAP Manager 1.3.1, Android 1.0.4 and iPhone 1.0.4.** Wrong or awkward Russian and Chinese
+  wording, English words left inside translated screens (reading status, logs, repair report),
+  and labels cut off or overlapping. Several of the layout fixes apply to every language.
+
 ### Added (2026-12-29, Russian and Simplified Chinese)
 
 - **HAP Manager 1.3.0, the web remote, the command-line tools, HAP Revival for iPhone 1.0.4 and for

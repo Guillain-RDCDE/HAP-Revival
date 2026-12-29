@@ -658,5 +658,12 @@
   "list.watching": "Warte in {folder} auf die Exportify-Datei…",
   "list.watch_stopped": "Der Download-Ordner wird nicht mehr beobachtet. Klicken Sie erneut auf die Exportify-Schaltfläche.",
   "list.picked_up": "{name} aus dem Download-Ordner übernommen. Klicken Sie auf Analysieren.",
-  "list.loaded": "Liste: {name}. Klicken Sie auf Analysieren."
+  "list.loaded": "Liste: {name}. Klicken Sie auf Analysieren.",
+  "list.kind.artists": "Interpreten",
+  "list.kind.albums": "Alben",
+  "list.kind.tracks": "Titel",
+  "list.status.reading_retry": "Neuer Leseversuch: {kind} (Versuch {attempt}, bis zu {seconds} s)…",
+  "gui.source.cache": "Cache vom {when}",
+  "gui.source.live": "direkt gelesen, {n} Dateien",
+  "gui.source.unreadable": "{n} Ordner nicht lesbar"
 }

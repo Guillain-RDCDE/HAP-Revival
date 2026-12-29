@@ -124,6 +124,7 @@ struct LanguagePicker: View {
         } label: {
             Label("language.title", systemImage: "globe")
         }
+        .fixedSize() // the choice on one line
         .onChange(of: choice) {
             if choice == "system" {
                 UserDefaults.standard.removeObject(forKey: "AppleLanguages")

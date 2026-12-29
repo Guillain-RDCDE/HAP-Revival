@@ -658,5 +658,12 @@
   "list.watching": "Surveillance de {folder} en attendant le fichier d'Exportify…",
   "list.watch_stopped": "Le dossier Téléchargements n'est plus surveillé. Cliquez sur le bouton Exportify pour réessayer.",
   "list.picked_up": "{name} récupéré dans vos Téléchargements. Cliquez sur Analyser.",
-  "list.loaded": "Liste : {name}. Cliquez sur Analyser."
+  "list.loaded": "Liste : {name}. Cliquez sur Analyser.",
+  "list.kind.artists": "artistes",
+  "list.kind.albums": "albums",
+  "list.kind.tracks": "titres",
+  "list.status.reading_retry": "Nouvelle lecture : {kind} (essai {attempt}, jusqu'à {seconds} s)…",
+  "gui.source.cache": "cache du {when}",
+  "gui.source.live": "lecture en direct, {n} fichiers",
+  "gui.source.unreadable": "{n} dossiers illisibles"
 }

@@ -18,8 +18,9 @@ struct SettingRow<Control: View>: View {
                     .foregroundStyle(Theme.ember)
                     .frame(width: 26)
                 Text(title)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 control
                 if let info, !info.isEmpty {
@@ -101,6 +102,7 @@ struct StorageSection: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
+                .fixedSize()
                 .onChange(of: capMB) { ArtworkStore.shared.setCap(megabytes: capMB) }
             }
             SettingRow(icon: "internaldrive", title: String(localized: "storage.used")) {

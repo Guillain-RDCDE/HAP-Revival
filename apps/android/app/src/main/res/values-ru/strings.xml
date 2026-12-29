@@ -12,7 +12,7 @@
     <string name="shelf_recently_added">Недавно добавленные</string>
     <string name="shelf_most_played">Самые прослушиваемые</string>
     <string name="shelf_favorites">Ваше избранное</string>
-    <string name="shelf_rediscover">Альбомы, чтобы послушать снова</string>
+    <string name="shelf_rediscover">Стоит переслушать</string>
     <string name="shelf_artists">Исполнители</string>
     <string name="shelf_playlists">Плейлисты</string>
     <string name="see_all">Показать все</string>
@@ -40,7 +40,7 @@
     <string name="playlist_name_hint">Название плейлиста</string>
     <string name="playlist_create">Создать</string>
     <string name="playlist_delete">Удалить плейлист</string>
-    <string name="playlist_delete_confirm">Удалить «%1$s» из плеера? Треки останутся на диске.</string>
+    <string name="playlist_delete_confirm">Удалить «%1$s» с плеера? Треки останутся на диске.</string>
     <string name="playlist_deleted">Плейлист удалён</string>
     <string name="playlist_created">Плейлист «%1$s» создан</string>
     <string name="playlist_add_to">Добавить в плейлист</string>
@@ -207,7 +207,7 @@
     <string name="vol_mute">Выключить звук</string>
     <string name="vol_amp">Громкость усилителя</string>
     <string name="vol_amp_note">Уровень выхода плеера остаётся фиксированным. Каждое нажатие отправляет на усилитель один шаг громкости или отключение звука через настройки управления усилителем на плеере.</string>
-    <string name="storage_cap">Лимит размера обложек</string>
+    <string name="storage_cap">Лимит места для обложек</string>
     <string name="storage_cap_note">Обложки сохраняются навсегда в полном качестве и повторно не запрашиваются. Если задан лимит, первыми удаляются те, что дольше всего не показывались.</string>
     <string name="storage_download_all">Загрузить все сейчас</string>
     <string name="storage_download_all_note">Загружает все обложки по одной, пока приложение открыто; управление воспроизведением всегда в приоритете.</string>
@@ -257,11 +257,11 @@
     <string name="library_new_albums">Новые альбомы на плеере: %d</string>
     <string name="covers_channel">Обложки</string>
     <string name="update_title">Обновления</string>
-    <string name="update_check">Проверить обновления</string>
+    <string name="update_check">Проверить</string>
     <string name="update_none">У вас установлена последняя версия.</string>
     <string name="update_downloading">Загрузка обновления…</string>
     <string name="update_ready">Обновление готово. Для завершения приложение перезапустится.</string>
-    <string name="update_unavailable">Только из Google Play.</string>
+    <string name="update_unavailable">Обновления приходят через Google Play. Установите приложение из Google Play, чтобы получать их здесь.</string>
     <string name="update_note">Новые версии устанавливаются из Google Play одним касанием; приложение перезапускается само.</string>
     <string name="demo_try">Попробовать демо</string>
     <string name="demo_note">Нет плеера под рукой? Изучите приложение с вымышленной медиатекой. Никакие данные не покидают этот телефон.</string>

@@ -658,5 +658,12 @@
   "list.watching": "{folder} で Exportify のファイルを待っています…",
   "list.watch_stopped": "ダウンロードフォルダーの監視を終了しました。もう一度 Exportify のボタンをクリックしてください。",
   "list.picked_up": "ダウンロードフォルダーから {name} を読み込みました。「分析」をクリックしてください。",
-  "list.loaded": "リスト: {name}。「分析」をクリックしてください。"
+  "list.loaded": "リスト: {name}。「分析」をクリックしてください。",
+  "list.kind.artists": "アーティスト",
+  "list.kind.albums": "アルバム",
+  "list.kind.tracks": "曲",
+  "list.status.reading_retry": "{kind}を再読み込み中（{attempt} 回目、最長 {seconds} 秒）…",
+  "gui.source.cache": "{when} のキャッシュ",
+  "gui.source.live": "直接読み取り、{n} ファイル",
+  "gui.source.unreadable": "読み取れないフォルダ {n} 件"
 }
