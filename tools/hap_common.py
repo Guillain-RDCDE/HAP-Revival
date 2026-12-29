@@ -14,6 +14,7 @@ Stdlib only, importable on every OS, and it never talks to a device by itself.
 from __future__ import annotations
 
 import contextlib
+import ipaddress
 import json
 import os
 import socket
@@ -24,7 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.error import URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 # ---------------------------------------------------------------- the device
 
@@ -155,9 +156,20 @@ def http_open(target: str | Request, timeout: float) -> Any:
     know — every caller already handles it.
     """
     url = target.full_url if isinstance(target, Request) else target
-    scheme = urlsplit(url).scheme.lower()
+    parsed = urlsplit(url)
+    scheme = parsed.scheme.lower()
     if scheme not in ("http", "https"):
         raise URLError(f"refusing to open a non-http(s) URL: {url}")
+    # Keep Sony LAN requests off system HTTP proxies, including on macOS.
+    # External services (updates, metadata, artwork) retain normal proxy handling.
+    if scheme == "http" and parsed.port in (API_PORT, UPNP_PORT):
+        try:
+            address = ipaddress.ip_address(parsed.hostname or "")
+        except ValueError:
+            pass
+        else:
+            if address.is_private or address.is_link_local:
+                return build_opener(ProxyHandler({})).open(target, timeout=timeout)
     return urlopen(target, timeout=timeout)  # noqa: S310 - scheme checked just above
 
 
