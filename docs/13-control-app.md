@@ -51,7 +51,7 @@ Rebuilt on 2026-12-03 on the model of the phone apps: same screens, same library
   [`12-music-sync.md`](12-music-sync.md#album-covers-musicbrainz).
 - **Keyboard on a computer**: Space play/pause, Shift+→ / Shift+← next / previous, `/` search,
   `L` favourite, `F` full screen.
-- Six languages, four backgrounds (cover ambience, cover colour, dark, your colour), remembered.
+- Seven languages including Simplified Chinese, four backgrounds (cover ambience, cover colour, dark, your colour), remembered.
 - **It tells you when a newer version exists**, in a banner at the top, with an *Update* button
   when you open it on the computer that runs it (the server updates itself and restarts). From a
   phone the banner links to the release; *Settings → About* checks on demand.
