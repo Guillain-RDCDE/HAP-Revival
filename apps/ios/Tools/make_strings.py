@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """Build the app's string catalogs (Localizable.xcstrings, InfoPlist.xcstrings).
 
-Six languages, like the rest of HAP-Revival: en, fr, de, es, it, ja. Where the
+The original six languages use the tables below. Simplified Chinese is kept
+in Tools/zh-Hans.json, keyed by catalog and string ID. Where the
 web remote already says the same thing (sound settings, their notes, the slow
 first listing…), the wording is taken from tools/locales so the two apps agree;
 everything else is in OWN below.
@@ -359,7 +361,21 @@ def unit(value):
     return {"stringUnit": {"state": "translated", "value": value}}
 
 
+def add_chinese(strings, translations):
+    """Require coverage when adding new strings. Chinese uses only the other plural form."""
+    missing = strings.keys() - translations.keys()
+    if missing:
+        raise ValueError(f"Missing zh-Hans translations: {sorted(missing)}")
+    for key, entry in strings.items():
+        locs = entry["localizations"]
+        value = unit(translations[key])
+        if "variations" in locs["en"]:
+            value = {"variations": {"plural": {"other": value}}}
+        locs["zh-Hans"] = value
+
+
 def main():
+    zh = json.loads((HERE / "zh-Hans.json").read_text(encoding="utf-8"))
     strings = {}
     for key, web_key in BORROWED.items():
         strings[key] = {"localizations": {l: unit(LOCALES[l][web_key]) for l in LANGS}}
@@ -375,20 +391,22 @@ def main():
                 variations["one"] = unit(one)
             locs[l] = {"variations": {"plural": variations}}
         strings[key] = {"localizations": locs}
+    add_chinese(strings, zh["Localizable"])
     # The web catalogue's {n}-style placeholders never reach here; guard anyway.
     for key, entry in strings.items():
         for l, loc in entry["localizations"].items():
             v = loc.get("stringUnit", {}).get("value", "")
             assert "{" not in v, (key, l, v)
     catalog = {"sourceLanguage": "en", "strings": dict(sorted(strings.items())), "version": "1.0"}
-    (RES / "Localizable.xcstrings").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     info = {
         "sourceLanguage": "en",
         "strings": {k: {"localizations": {l: unit(v) for l, v in zip(LANGS, vals)}} for k, vals in INFOPLIST.items()},
         "version": "1.0",
     }
+    add_chinese(info["strings"], zh["InfoPlist"])
+    (RES / "Localizable.xcstrings").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (RES / "InfoPlist.xcstrings").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"{len(strings)} strings × {len(LANGS)} languages")
+    print(f"{len(strings)} strings × {len(LANGS) + 1} languages")
 
 
 if __name__ == "__main__":
