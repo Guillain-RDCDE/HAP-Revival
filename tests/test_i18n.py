@@ -1,5 +1,5 @@
 """Tests for the i18n layer: detection precedence, graceful fallback, safe
-formatting, and catalog completeness across all six languages."""
+formatting, and catalog completeness across all supported languages."""
 
 import pytest
 
@@ -16,6 +16,8 @@ import i18n
         ("fr_FR", "fr"),
         ("fr-FR.UTF-8", "fr"),
         ("ja", "ja"),
+        ("zh-Hans", "zh"),
+        ("zh_CN.UTF-8", "zh"),
         ("de_DE", "de"),
         ("en-US", "en"),
         ("xx", None),
@@ -110,8 +112,8 @@ def test_t_falls_back_to_english_for_untranslated_key(monkeypatch):
 # ---------- catalogs ----------
 
 
-def test_six_languages():
-    assert set(i18n.CATALOGS) == {"en", "fr", "ja", "de", "es", "it"}
+def test_supported_languages():
+    assert set(i18n.CATALOGS) == {"en", "fr", "ja", "de", "es", "it", "zh"}
     assert i18n.DEFAULT_LANG == "en"
 
 

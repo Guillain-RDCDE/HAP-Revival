@@ -53,7 +53,7 @@ python tools/webui.py <hap-ip>        # then open http://localhost:8080
 ```
 
 The phone apps' screens in a browser: home shelves, search as you type, the library, albums,
-artists, playlists, a full-screen player, the sound settings, six languages. It downloads the
+artists, playlists, a full-screen player, the sound settings, seven languages. It downloads the
 player's own catalogue at start-up, as the apps do, so every screen answers at once; updates arrive
 the instant the music changes, because the player pushes them. On a computer, a sidebar and the
 player always open; on a phone, tabs and a mini player. Details: [`13-control-app.md`](13-control-app.md).

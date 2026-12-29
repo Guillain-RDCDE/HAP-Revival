@@ -423,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("ip", help="player address, e.g. 192.168.1.28")
     parser.add_argument(
         "--lang",
-        help="Output language: en, fr, ja, de, es, it (default: auto from OS locale / HAP_LANG).",
+        help="Output language: en, fr, ja, de, es, it, zh (default: HAP_LANG or OS locale).",
     )
     parser.add_argument("--api-port", type=int, default=DEFAULT_API_PORT, help="player API port")
     parser.add_argument(

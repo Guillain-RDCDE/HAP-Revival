@@ -169,7 +169,7 @@ def test_events_without_a_watcher_tells_the_browser_to_poll(monkeypatch):
 
 
 def test_footer_string_is_translated_in_every_language():
-    """The README says every interface speaks six languages. Hold it to that."""
+    """Check the web remote in every supported language."""
     import i18n
 
     for code, catalog in i18n.CATALOGS.items():

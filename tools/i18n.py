@@ -32,7 +32,7 @@ English (`locales/en.json`) is complete and authoritative; every other file is
 expected to mirror it, and any gap silently falls back to English. Adding a
 language is one new file plus one line in LANGUAGES below.
 
-Supported languages: en (source), fr, ja, de, es, it.
+Supported languages: en (source), fr, ja, de, es, it, zh.
 
 CLI smoke test:
     python tools/i18n.py            # list languages + a sample line in each
@@ -56,6 +56,7 @@ LANGUAGES: dict[str, str] = {
     "de": "Deutsch",
     "es": "Español",
     "it": "Italiano",
+    "zh": "简体中文",
 }
 
 DEFAULT_LANG = "en"
