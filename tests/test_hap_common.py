@@ -4,6 +4,9 @@ capture files. Each of these used to exist in two or three copies."""
 import json
 import socket
 import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.error import HTTPError
 
 import pytest
 
@@ -177,3 +180,55 @@ def test_threads_can_probe_concurrently():
     for t in threads:
         t.join()
     assert results == [False] * 8
+
+
+@pytest.mark.parametrize("port_name", ["API_PORT", "UPNP_PORT"])
+def test_local_player_avoids_a_failing_http_proxy(monkeypatch, port_name):
+    # One loopback server can stand in for both endpoints: a proxy receives
+    # an absolute URL, whereas the player receives only the request path.
+    path = "/hap.xml" if port_name == "UPNP_PORT" else "/sony/contentdb/v100/audio/tracks"
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == path else 502)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            monkeypatch.setattr(hap_common, port_name, server.server_port)
+            monkeypatch.setattr(urllib.request, "proxy_bypass", lambda host: False)
+            proxy = urllib.request.ProxyHandler({"http": url})
+            opener = urllib.request.build_opener(proxy)
+            monkeypatch.setattr(hap_common, "urlopen", opener.open)
+            with hap_common.http_open(urllib.request.Request(url + path), 2) as response:
+                assert response.status == 200
+            # A request to another port must still reach the configured proxy.
+            with pytest.raises(HTTPError) as error:
+                hap_common.http_open("http://127.0.0.1:80/other", 2)
+            assert error.value.code == 502
+            error.value.close()
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.org/",
+        "http://example.org:60200/",
+        "http://8.8.8.8:60200/",
+        "https://192.168.1.2:60200/",
+        "http://192.168.1.2:8080/",
+    ],
+)
+def test_non_player_requests_keep_the_default_opener(monkeypatch, url):
+    monkeypatch.setattr(hap_common, "urlopen", lambda target, timeout: (target, timeout))
+    monkeypatch.setattr(hap_common, "build_opener", lambda *_: pytest.fail("unexpected bypass"))
+    assert hap_common.http_open(url, 5) == (url, 5)
