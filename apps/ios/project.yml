@@ -48,7 +48,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, fr, de, es, it, ja]
+        CFBundleLocalizations: [en, fr, de, es, it, ja, zh-Hans]
         LSApplicationCategoryType: public.app-category.music
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen:

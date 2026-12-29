@@ -38,6 +38,12 @@
             "state": "translated",
             "value": "SonyのアプリなきあともSony HAP-Z1ES／HAP-S1を使い続けるためのオープンソースツール。Sonyとは無関係です。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在索尼官方应用退场之后，让 Sony HAP-Z1ES 与 HAP-S1 继续工作的开源工具。本项目与索尼公司无关。"
+          }
         }
       }
     },
@@ -77,6 +83,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHubのHAP-Revival"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP-Revival 的 GitHub 页面"
           }
         }
       }
@@ -118,6 +130,12 @@
             "state": "translated",
             "value": "情報"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于"
+          }
         }
       }
     },
@@ -157,6 +175,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "バージョン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本"
           }
         }
       }
@@ -198,6 +222,12 @@
             "state": "translated",
             "value": "このアプリ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本应用"
+          }
         }
       }
     },
@@ -237,6 +267,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アルバムカラーは、再生中のアルバムのジャケットから色を取ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“专辑取色”主题会从正在播放专辑的封面中提取色调。"
           }
         }
       }
@@ -278,6 +314,12 @@
             "state": "translated",
             "value": "ライト／ダークモードに合わせる"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随浅色/深色模式"
+          }
         }
       }
     },
@@ -317,6 +359,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhoneの切り替えに合わせ、昼はライトテーマ、夜は選んだダークテーマになります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白天用浅色主题，夜里用你的深色主题，随 iPhone 的切换而切换。"
           }
         }
       }
@@ -358,6 +406,12 @@
             "state": "translated",
             "value": "表示"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示"
+          }
         }
       }
     },
@@ -397,6 +451,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "外観"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外观"
           }
         }
       }
@@ -438,6 +498,12 @@
             "state": "translated",
             "value": "バーガンディ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "酒红"
+          }
         }
       }
     },
@@ -477,6 +543,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "シャンパンゴールド"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "香槟金"
           }
         }
       }
@@ -518,6 +590,12 @@
             "state": "translated",
             "value": "クリーム"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奶油白"
+          }
         }
       }
     },
@@ -557,6 +635,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "エンバー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "炭火"
           }
         }
       }
@@ -598,6 +682,12 @@
             "state": "translated",
             "value": "フォレスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "森林"
+          }
         }
       }
     },
@@ -637,6 +727,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "グラファイト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "石墨"
           }
         }
       }
@@ -678,6 +774,12 @@
             "state": "translated",
             "value": "ミッドナイトブルー"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "午夜蓝"
+          }
         }
       }
     },
@@ -717,6 +819,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ナイト（オリジナル）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深夜（原版）"
           }
         }
       }
@@ -758,6 +866,12 @@
             "state": "translated",
             "value": "ペトロール"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "墨青"
+          }
         }
       }
     },
@@ -797,6 +911,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アプリアイコン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 图标"
           }
         }
       }
@@ -838,6 +958,12 @@
             "state": "translated",
             "value": "ヴィンテージ・ハイファイ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复古音响"
+          }
         }
       }
     },
@@ -877,6 +1003,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ウォールナット"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胡桃木"
           }
         }
       }
@@ -918,6 +1050,12 @@
             "state": "translated",
             "value": "アルバム"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专辑"
+          }
         }
       }
     },
@@ -957,6 +1095,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "写真：%1$@（%2$@）· Wikimedia Commons"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摄影：%1$@（%2$@）· 维基共享资源"
           }
         }
       }
@@ -998,6 +1142,12 @@
             "state": "translated",
             "value": "あまり再生していない"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最少播放"
+          }
         }
       }
     },
@@ -1037,6 +1187,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "よく再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最多播放"
           }
         }
       }
@@ -1078,6 +1234,12 @@
             "state": "translated",
             "value": "新規追加"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新添加"
+          }
         }
       }
     },
@@ -1117,6 +1279,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近播放"
           }
         }
       }
@@ -1158,6 +1326,12 @@
             "state": "translated",
             "value": "プレーヤーの変更を確認中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查播放器上的变化…"
+          }
         }
       }
     },
@@ -1197,6 +1371,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ジャケット"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封面"
           }
         }
       }
@@ -1238,6 +1418,12 @@
             "state": "translated",
             "value": "%1$lld / %2$lld 準備済み"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已就绪 %1$lld / %2$lld"
+          }
         }
       }
     },
@@ -1277,6 +1463,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "未読込"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取失败"
           }
         }
       }
@@ -1318,6 +1510,12 @@
             "state": "translated",
             "value": "プレーヤーは全一覧の作成に1分以上かかるため、アプリはこの端末に控えを保存し、週に一度または指示があったときに再読込します。アルバム・プレイリスト・お気に入りの中身は常にその場で読み込みます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器每次完整列出目录都要花上一分钟甚至更久，所以应用会在本机保留一份副本，每周、或在你要求时再读取一次。专辑、歌单和收藏本身始终实时读取。"
+          }
         }
       }
     },
@@ -1357,6 +1555,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーのライブラリデータベースをこのiPhoneに保存し、最新の変更を反映しています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器自己的曲库数据库，保存在这台 iPhone 上，并同步它的最新变化。"
           }
         }
       }
@@ -1464,6 +1668,18 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 张新专辑"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1503,6 +1719,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "未索引"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未建索引"
           }
         }
       }
@@ -1544,6 +1766,12 @@
             "state": "translated",
             "value": "%2$lld件中%1$lld件を読込済み…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读取 %1$lld / %2$lld…"
+          }
         }
       }
     },
@@ -1583,6 +1811,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "読込日時"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取时间"
           }
         }
       }
@@ -1624,6 +1858,12 @@
             "state": "translated",
             "value": "ライブラリを読み込み中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取你的曲库…"
+          }
         }
       }
     },
@@ -1663,6 +1903,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アルバムを読み込み中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取你的专辑…"
           }
         }
       }
@@ -1704,6 +1950,12 @@
             "state": "translated",
             "value": "アーティストを読み込み中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取你的艺术家…"
+          }
         }
       }
     },
@@ -1743,6 +1995,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレイリストを読み込み中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取你的歌单…"
           }
         }
       }
@@ -1784,6 +2042,12 @@
             "state": "translated",
             "value": "読み込み中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取中…"
+          }
         }
       }
     },
@@ -1823,6 +2087,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "カタログを再読込"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取曲目目录"
           }
         }
       }
@@ -1864,6 +2134,12 @@
             "state": "translated",
             "value": "カタログを再読込中 — 数分かかります"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重新读取曲目目录——需要几分钟"
+          }
         }
       }
     },
@@ -1903,6 +2179,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーの応答待ち — %1$lld回目、最大%2$lld秒"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍在等待播放器——第 %1$lld 次尝试，预留 %2$lld 秒"
           }
         }
       }
@@ -1944,6 +2226,12 @@
             "state": "translated",
             "value": "最初の一覧は1分ほどかかります。プレーヤーが全カタログを数えてから応答するためです。次回以降は瞬時です。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次列目录最多要花一分钟——播放器要先把整个曲库数一遍才肯作答。之后就即刻完成。"
+          }
         }
       }
     },
@@ -1983,6 +2271,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "カタログ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目目录"
           }
         }
       }
@@ -2024,6 +2318,12 @@
             "state": "translated",
             "value": "キャンセル"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
         }
       }
     },
@@ -2063,6 +2363,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "閉じる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
           }
         }
       }
@@ -2104,6 +2410,12 @@
             "state": "translated",
             "value": "完了"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
         }
       }
     },
@@ -2143,6 +2455,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "詳しい説明"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多信息"
           }
         }
       }
@@ -2184,6 +2502,12 @@
             "state": "translated",
             "value": "その他"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多"
+          }
         }
       }
     },
@@ -2223,6 +2547,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
           }
         }
       }
@@ -2264,6 +2594,12 @@
             "state": "translated",
             "value": "すべて表示"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部"
+          }
         }
       }
     },
@@ -2303,6 +2639,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤー変更"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换播放器"
           }
         }
       }
@@ -2344,6 +2686,12 @@
             "state": "translated",
             "value": "%@に接続中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接 %@…"
+          }
         }
       }
     },
@@ -2383,6 +2731,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "このプレーヤーとの接続を解除して、別のプレーヤーを選びますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "断开与这台播放器的连接并另选一台？"
           }
         }
       }
@@ -2424,6 +2778,12 @@
             "state": "translated",
             "value": "リアルタイム更新"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时推送"
+          }
         }
       }
     },
@@ -2463,6 +2823,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再試行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
           }
         }
       }
@@ -2504,6 +2870,12 @@
             "state": "translated",
             "value": "%@ · スタンバイ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 待机中"
+          }
         }
       }
     },
@@ -2543,6 +2915,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "接続済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接"
           }
         }
       }
@@ -2584,6 +2962,12 @@
             "state": "translated",
             "value": "接続中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接中…"
+          }
         }
       }
     },
@@ -2623,6 +3007,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "接続済み · スタンバイ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接 · 待机中"
           }
         }
       }
@@ -2664,6 +3054,12 @@
             "state": "translated",
             "value": "切替"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换"
+          }
         }
       }
     },
@@ -2703,6 +3099,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@が応答しません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 没有回应"
           }
         }
       }
@@ -2744,6 +3146,12 @@
             "state": "translated",
             "value": "プレーヤーが応答しません"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器无响应"
+          }
         }
       }
     },
@@ -2783,6 +3191,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーに接続できません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到播放器"
           }
         }
       }
@@ -2824,6 +3238,12 @@
             "state": "translated",
             "value": "アドレス"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动输入地址"
+          }
         }
       }
     },
@@ -2864,6 +3284,12 @@
             "state": "translated",
             "value": "%@ でHAPが応答しませんでした。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上没有 HAP 应答。"
+          }
         }
       }
     },
@@ -2900,6 +3326,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "192.168.1.28"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "192.168.1.28"
@@ -2944,6 +3376,12 @@
             "state": "translated",
             "value": "その他のオプション"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他选项"
+          }
         }
       }
     },
@@ -2983,6 +3421,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーが見つかりません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到播放器。"
           }
         }
       }
@@ -3024,6 +3468,12 @@
             "state": "translated",
             "value": "電源が入っていて、同じWi-Fiに接続されていますか？"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它开机了吗？和手机在同一 Wi-Fi 里吗？"
+          }
         }
       }
     },
@@ -3063,6 +3513,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再検索"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新搜索"
           }
         }
       }
@@ -3104,6 +3560,12 @@
             "state": "translated",
             "value": "プレーヤーを検索中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在寻找你的播放器…"
+          }
         }
       }
     },
@@ -3144,6 +3606,12 @@
             "state": "translated",
             "value": "すべてのジャケットの準備ができました。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部封面都已就绪。"
+          }
         }
       }
     },
@@ -3180,6 +3648,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "HAP Revival"
@@ -3224,6 +3698,12 @@
             "state": "translated",
             "value": "デモモード — 模擬プレーヤー"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演示模式——模拟播放器"
+          }
         }
       }
     },
@@ -3263,6 +3743,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@・デモ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 演示"
           }
         }
       }
@@ -3304,6 +3790,12 @@
             "state": "translated",
             "value": "架空のライブラリを持つ模擬プレーヤーで、すべての機能を試せます。ネットワークには何も送信しません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一个用虚构曲库模拟的播放器会演示全部功能，不经过任何网络。"
+          }
         }
       }
     },
@@ -3343,6 +3835,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アプリ内で模擬したデモ用プレーヤー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演示播放器，在应用内模拟"
           }
         }
       }
@@ -3384,6 +3882,12 @@
             "state": "translated",
             "value": "デモを終了"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出演示"
+          }
         }
       }
     },
@@ -3423,6 +3927,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーがお手元にありませんか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手边没有播放器？"
           }
         }
       }
@@ -3464,6 +3974,12 @@
             "state": "translated",
             "value": "プレーヤーなしで試す（デモ）"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不连播放器先体验（演示）"
+          }
         }
       }
     },
@@ -3503,6 +4019,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーに接続中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接播放器…"
           }
         }
       }
@@ -3544,6 +4066,12 @@
             "state": "translated",
             "value": "%1$lldアルバム・%2$lldアーティスト・%3$lld曲"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 张专辑 · %2$lld 位艺术家 · %3$lld 首曲目"
+          }
         }
       }
     },
@@ -3583,6 +4111,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ライブラリを読み込めませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲库无法读取"
           }
         }
       }
@@ -3624,6 +4158,12 @@
             "state": "translated",
             "value": "準備中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备中…"
+          }
         }
       }
     },
@@ -3663,6 +4203,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ダウンロード中・%lld%%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载中 · %lld %%"
           }
         }
       }
@@ -3704,6 +4250,12 @@
             "state": "translated",
             "value": "プレーヤーがライブラリを準備しています…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器正在准备你的曲库…"
+          }
         }
       }
     },
@@ -3743,6 +4295,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "これからは、すべてがすぐに開きます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从现在起，一切都会即刻打开。"
           }
         }
       }
@@ -3784,6 +4342,12 @@
             "state": "translated",
             "value": "ライブラリを読み込んでいます"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在熟悉你的曲库"
+          }
         }
       }
     },
@@ -3823,6 +4387,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "その間も再生や閲覧ができます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这期间你照常可以播放和浏览。"
           }
         }
       }
@@ -3864,6 +4434,12 @@
             "state": "translated",
             "value": "アルバムごと"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按专辑"
+          }
         }
       }
     },
@@ -3903,6 +4479,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アルバムごと（曲も表示）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按专辑（含曲目）"
           }
         }
       }
@@ -3944,6 +4526,12 @@
             "state": "translated",
             "value": "曲ごと"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按曲目"
+          }
         }
       }
     },
@@ -3983,6 +4571,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "リストの表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表"
           }
         }
       }
@@ -4024,6 +4618,12 @@
             "state": "translated",
             "value": "プレーヤーが処理中です。数秒待ってからもう一度お試しください。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器正忙。等几秒再试。"
+          }
         }
       }
     },
@@ -4063,6 +4663,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーから読み込めませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法从播放器读取此项"
           }
         }
       }
@@ -4104,6 +4710,12 @@
             "state": "translated",
             "value": "詳細"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "详细信息"
+          }
         }
       }
     },
@@ -4143,6 +4755,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "HAP Revivalにローカルネットワークへのアクセスが許可されていません。設定 › プライバシーとセキュリティ › ローカルネットワーク でオンにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival 没有获得本地网络权限。请在“设置 › 隐私与安全性 › 本地网络”中打开。"
           }
         }
       }
@@ -4184,6 +4802,12 @@
             "state": "translated",
             "value": "この端末はWi-Fiに接続されていません。プレーヤーと同じWi-Fiに接続してください。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备没有连上 Wi-Fi。请加入与播放器相同的 Wi-Fi。"
+          }
         }
       }
     },
@@ -4223,6 +4847,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーにこの項目はもうありません。戻って一覧を更新してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器上已经没有这个内容。请返回并刷新列表。"
           }
         }
       }
@@ -4264,6 +4894,12 @@
             "state": "translated",
             "value": "プレーヤーが接続を拒否しました。起動中の可能性があります。1分ほど待ってからもう一度お試しください。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器拒绝了连接。它可能还在启动：等一分钟再试。"
+          }
         }
       }
     },
@@ -4303,6 +4939,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤー側でプレイリストが変わりました。読み込み直したので、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单在播放器上发生了变化。已重新载入，请再试一次。"
           }
         }
       }
@@ -4344,6 +4986,12 @@
             "state": "translated",
             "value": "プレーヤーが応答しません。電源と、同じWi-Fiに接続されているかを確認してください。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器没有回应。请确认它已开机，并与手机在同一 Wi-Fi。"
+          }
         }
       }
     },
@@ -4383,6 +5031,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーで問題が発生しました。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器出了点问题。请重试。"
           }
         }
       }
@@ -4424,6 +5078,12 @@
             "state": "translated",
             "value": "今日のアルバム"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日专辑"
+          }
         }
       }
     },
@@ -4463,6 +5123,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アーティスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "艺术家"
           }
         }
       }
@@ -4504,6 +5170,12 @@
             "state": "translated",
             "value": "お気に入り"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的收藏"
+          }
         }
       }
     },
@@ -4543,6 +5215,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "こんにちは"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下午好"
           }
         }
       }
@@ -4584,6 +5262,12 @@
             "state": "translated",
             "value": "こんばんは"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晚上好"
+          }
         }
       }
     },
@@ -4623,6 +5307,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "おはようございます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "早上好"
           }
         }
       }
@@ -4664,6 +5354,12 @@
             "state": "translated",
             "value": "よく再生した曲"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最多播放"
+          }
         }
       }
     },
@@ -4703,6 +5399,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレイリスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单"
           }
         }
       }
@@ -4744,6 +5446,12 @@
             "state": "translated",
             "value": "お気に入り"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏"
+          }
         }
       }
     },
@@ -4783,6 +5491,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近追加した項目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新添加"
           }
         }
       }
@@ -4824,6 +5538,12 @@
             "state": "translated",
             "value": "最近再生した項目"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接着听"
+          }
         }
       }
     },
@@ -4863,6 +5583,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "新しい言語は、次にHAP Revivalを開いたときに反映されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新语言将在下次打开 HAP Revival 时生效。"
           }
         }
       }
@@ -4904,6 +5630,12 @@
             "state": "translated",
             "value": "iPhoneの言語"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随系统语言"
+          }
         }
       }
     },
@@ -4943,6 +5675,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "言語"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言"
           }
         }
       }
@@ -4984,6 +5722,12 @@
             "state": "translated",
             "value": "アルバムをプレイリストに追加"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把专辑添加到歌单"
+          }
         }
       }
     },
@@ -5023,6 +5767,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレイリストに追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加到歌单"
           }
         }
       }
@@ -5064,6 +5814,12 @@
             "state": "translated",
             "value": "アルバム"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专辑"
+          }
         }
       }
     },
@@ -5103,6 +5859,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アルバム"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专辑"
           }
         }
       }
@@ -5144,6 +5906,12 @@
             "state": "translated",
             "value": "アーティスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "艺术家"
+          }
         }
       }
     },
@@ -5183,6 +5951,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アーティスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "艺术家"
           }
         }
       }
@@ -5224,6 +5998,12 @@
             "state": "translated",
             "value": "すべて表示"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示全部"
+          }
         }
       }
     },
@@ -5263,6 +6043,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "お気に入り"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏"
           }
         }
       }
@@ -5304,6 +6090,12 @@
             "state": "translated",
             "value": "グリッド／リスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格或列表"
+          }
         }
       }
     },
@@ -5343,6 +6135,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレイリスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单"
           }
         }
       }
@@ -5384,6 +6182,12 @@
             "state": "translated",
             "value": "プレイリスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单"
+          }
         }
       }
     },
@@ -5423,6 +6227,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "並べ替え"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序"
           }
         }
       }
@@ -5464,6 +6274,12 @@
             "state": "translated",
             "value": "アーティスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "艺术家"
+          }
         }
       }
     },
@@ -5504,6 +6320,12 @@
             "state": "translated",
             "value": "タイトル"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题"
+          }
         }
       }
     },
@@ -5543,6 +6365,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ライブラリ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的曲库"
           }
         }
       }
@@ -5650,6 +6478,18 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 首曲目"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5689,6 +6529,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべて再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放全部"
           }
         }
       }
@@ -5730,6 +6576,12 @@
             "state": "translated",
             "value": "リストを再生できませんでした。もう一度お試しください。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表没能开始播放。请重试。"
+          }
         }
       }
     },
@@ -5769,6 +6621,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ロック画面とコントロールセンターにHAPを表示します。そのためiOSでは無音のオーディオセッションを保持する必要があり、端末の他の音声は停止し、バッテリーを少し消費します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在锁定屏幕和控制中心显示 HAP 的播放界面。为此 iOS 需要应用占住一个无声音频会话，这会暂停本机上正在播放的其他音频，并稍耗一些电量。"
           }
         }
       }
@@ -5810,6 +6668,12 @@
             "state": "translated",
             "value": "ロック画面での操作"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁屏控制"
+          }
         }
       }
     },
@@ -5849,6 +6713,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "低評価にする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记为不喜欢"
           }
         }
       }
@@ -5890,6 +6760,12 @@
             "state": "translated",
             "value": "お気に入り"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏"
+          }
         }
       }
     },
@@ -5929,6 +6805,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アルバムへ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往专辑"
           }
         }
       }
@@ -5970,6 +6852,12 @@
             "state": "translated",
             "value": "ハイレゾ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高解析度"
+          }
         }
       }
     },
@@ -6009,6 +6897,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "最後に再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最后播放"
           }
         }
       }
@@ -6050,6 +6944,12 @@
             "state": "translated",
             "value": "次へ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一首"
+          }
         }
       }
     },
@@ -6089,6 +6989,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再生していません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在播放"
           }
         }
       }
@@ -6130,6 +7036,12 @@
             "state": "translated",
             "value": "再生中"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在播放"
+          }
         }
       }
     },
@@ -6169,6 +7081,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "一時停止"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停"
           }
         }
       }
@@ -6210,6 +7128,12 @@
             "state": "translated",
             "value": "一時停止中"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
+          }
         }
       }
     },
@@ -6249,6 +7173,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
           }
         }
       }
@@ -6290,6 +7220,12 @@
             "state": "translated",
             "value": "再生元"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放来源"
+          }
         }
       }
     },
@@ -6329,6 +7265,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再生位置"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进度"
           }
         }
       }
@@ -6370,6 +7312,12 @@
             "state": "translated",
             "value": "前へ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一首"
+          }
         }
       }
     },
@@ -6409,6 +7357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%2$lld曲中%1$lld曲目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld / %2$lld 首"
           }
         }
       }
@@ -6450,6 +7404,12 @@
             "state": "translated",
             "value": "ライブラリを読み込み中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取你的曲库…"
+          }
         }
       }
     },
@@ -6489,6 +7449,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "リピート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "循环"
           }
         }
       }
@@ -6530,6 +7496,12 @@
             "state": "translated",
             "value": "シャッフル"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机"
+          }
         }
       }
     },
@@ -6569,6 +7541,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "低評価を解除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消不喜欢标记"
           }
         }
       }
@@ -6610,6 +7588,12 @@
             "state": "translated",
             "value": "お気に入りから削除"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移出收藏"
+          }
         }
       }
     },
@@ -6650,6 +7634,12 @@
             "state": "translated",
             "value": "再生"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
+          }
         }
       }
     },
@@ -6689,6 +7679,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ファームウェア %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "固件 %@"
           }
         }
       }
@@ -6796,6 +7792,18 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已添加 %lld 首曲目"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -6835,6 +7843,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%2$lld曲中%1$lld曲を追加中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在添加第 %1$lld / %2$lld 首…"
           }
         }
       }
@@ -6876,6 +7890,12 @@
             "state": "translated",
             "value": "自動"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
         }
       }
     },
@@ -6915,6 +7935,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤー側でプレイリストが変わりました。読み込み直しました。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单在播放器上发生了变化，这是最新内容。请再试一次。"
           }
         }
       }
@@ -6956,6 +7982,12 @@
             "state": "translated",
             "value": "作成"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建"
+          }
         }
       }
     },
@@ -6995,6 +8027,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」を作成しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已创建“%@”"
           }
         }
       }
@@ -7036,6 +8074,12 @@
             "state": "translated",
             "value": "プレイリストを削除"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除歌单"
+          }
         }
       }
     },
@@ -7075,6 +8119,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」をプレーヤーから削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要从播放器上删除“%@”吗？"
           }
         }
       }
@@ -7116,6 +8166,12 @@
             "state": "translated",
             "value": "プレイリストを削除しました"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单已删除"
+          }
         }
       }
     },
@@ -7155,6 +8211,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "変更できませんでした。リストは元に戻りました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次更改没有生效，列表已恢复原样。"
           }
         }
       }
@@ -7196,6 +8258,12 @@
             "state": "translated",
             "value": "まだトラックがありません。アルバムやリストで長押しして追加できます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里还没有曲目。在任何专辑或列表上长按即可添加。"
+          }
         }
       }
     },
@@ -7235,6 +8303,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "あなたのプレイリスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的歌单"
           }
         }
       }
@@ -7276,6 +8350,12 @@
             "state": "translated",
             "value": "新規プレイリスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建歌单"
+          }
         }
       }
     },
@@ -7315,6 +8395,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤー本体に作成、本体からも再生できます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建立在播放器上，可从其前面板播放"
           }
         }
       }
@@ -7356,6 +8442,12 @@
             "state": "translated",
             "value": "プレイリスト名"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌单名称"
+          }
         }
       }
     },
@@ -7395,6 +8487,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "1曲ずつ間隔を空けて追加します。急ぐとプレーヤーが応答しなくなります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一次添加一首、每首之间稍作停顿：催得太急播放器会罢工时。"
           }
         }
       }
@@ -7436,6 +8534,12 @@
             "state": "translated",
             "value": "プレーヤーに保存しています。30秒ほどかかることがあります。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在保存到播放器，可能需要半分钟。"
+          }
         }
       }
     },
@@ -7475,6 +8579,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "スタンバイ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待机"
           }
         }
       }
@@ -7516,6 +8626,12 @@
             "state": "translated",
             "value": "HAPをスタンバイにしますか？"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 HAP 进入待机吗？"
+          }
         }
       }
     },
@@ -7555,6 +8671,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "電源を入れる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开机"
           }
         }
       }
@@ -7596,6 +8718,12 @@
             "state": "translated",
             "value": "ブラウズ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览"
+          }
         }
       }
     },
@@ -7635,6 +8763,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "検索インデックスを作成"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建搜索索引"
           }
         }
       }
@@ -7676,6 +8810,12 @@
             "state": "translated",
             "value": "検索インデックスを作成中 — 完了までプレーヤーは使用できません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在创建搜索索引——在它完成之前播放器都会很忙。"
+          }
         }
       }
     },
@@ -7715,6 +8855,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーには検索機能がないため、アプリが全トラックを一度読み込みます。大きなライブラリでは1時間以上かかり、その間プレーヤーの応答が遅くなります。アプリを開いたままにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器自身没有搜索功能，所以应用要把每一首曲目都读一遍。曲库很大时这会花上一个多小时，期间播放器应答也会变慢。请让应用保持打开。"
           }
         }
       }
@@ -7756,6 +8902,12 @@
             "state": "translated",
             "value": "検索にはカタログの控えが一度だけ必要です。作成に約90分かかり、その間プレーヤーは占有されます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索需要一次性复制你的曲目目录。创建大约需要一个半小时，期间播放器会被占用。"
+          }
         }
       }
     },
@@ -7795,6 +8947,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "索引を作成できませんでした。%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "索引未能创建。%@"
           }
         }
       }
@@ -7836,6 +8994,12 @@
             "state": "translated",
             "value": "%1$lld曲を索引済み（%2$@）。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已索引 %1$lld 首曲目，%2$@。"
+          }
         }
       }
     },
@@ -7875,6 +9039,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "再作成"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新创建"
           }
         }
       }
@@ -7916,6 +9086,12 @@
             "state": "translated",
             "value": "今すぐ作成"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在创建"
+          }
         }
       }
     },
@@ -7955,6 +9131,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "完全な検索索引"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整搜索索引"
           }
         }
       }
@@ -7996,6 +9178,12 @@
             "state": "translated",
             "value": "「%@」は見つかりませんでした"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到与“%@”匹配的内容"
+          }
         }
       }
     },
@@ -8035,6 +9223,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "綴りを確認するか、語数を減らしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查一下拼写，或少输几个词。"
           }
         }
       }
@@ -8076,6 +9270,12 @@
             "state": "translated",
             "value": "アーティストとアルバムは検索できます。トラックは完全な索引の作成後に検索できます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "艺术家和专辑现在就能搜；完整索引建好后曲目也可搜。"
+          }
         }
       }
     },
@@ -8115,6 +9315,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "完全な索引を作成するまで、トラックはお気に入りと新規追加からのみ検索されます（検索タブ、ブラウズの下）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在完整索引建好之前，曲目结果来自你的收藏和最新添加（在“搜索”标签页、“浏览”下方）。"
           }
         }
       }
@@ -8156,6 +9362,12 @@
             "state": "translated",
             "value": "アーティスト、アルバム、トラック"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "艺术家、专辑、曲目"
+          }
         }
       }
     },
@@ -8195,6 +9407,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "トップ結果"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最佳结果"
           }
         }
       }
@@ -8236,6 +9454,12 @@
             "state": "translated",
             "value": "トラック"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目"
+          }
         }
       }
     },
@@ -8275,6 +9499,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld分"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分钟"
           }
         }
       }
@@ -8316,6 +9546,12 @@
             "state": "translated",
             "value": "オフ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
         }
       }
     },
@@ -8356,6 +9592,12 @@
             "state": "translated",
             "value": "スリープタイマー"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "睡眠定时"
+          }
         }
       }
     },
@@ -8392,6 +9634,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低音"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "低音"
@@ -8436,6 +9684,12 @@
             "state": "translated",
             "value": "低音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［オン］のときは設定できません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将低音电平在 −10 到 +10 之间调节；频点固定。开启“音调控制直通”时不可用。"
+          }
         }
       }
     },
@@ -8475,6 +9729,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "DSDリマスタリング"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DSD 重制"
           }
         }
       }
@@ -8516,6 +9776,12 @@
             "state": "translated",
             "value": "再生信号をDSD信号に変換して再生します。［オフ］にすると、DSD信号に変換せずに再生します。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把播放信号转换为 DSD。设为“关”则按原始信号播放，不转换为 DSD。"
+          }
         }
       }
     },
@@ -8552,6 +9818,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DSEE"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "DSEE"
@@ -8596,6 +9868,12 @@
             "state": "translated",
             "value": "圧縮音源で失われがちな高音域と消え際の微小な音を再現します。可逆圧縮を含むPCM音源では微小な音の再現のみが有効です。DSDファイルには適用されません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还原被压缩丢失的高频和细微衰减尾音。对无损 PCM，只还原细微细节。不适用于 DSD 文件。"
+          }
         }
       }
     },
@@ -8632,6 +9910,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DSEE HX"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "DSEE HX"
@@ -8676,6 +9960,12 @@
             "state": "translated",
             "value": "圧縮音源と44.1/48 kHzの可逆圧縮PCM音源を、最大96 kHz/32 bit相当まで拡張します。DSDには適用されません。DSEEと同時に［Auto］にはできません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把压缩文件和 44.1/48 kHz 无损 PCM 提升至相当于最高 96 kHz/32-bit。不适用于 DSD。与 DSEE 一同开启时不能设为“自动”。"
+          }
         }
       }
     },
@@ -8715,6 +10005,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "これらはプレーヤー本体の設定です。本体での操作による再生を含め、すべての再生に適用されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些设置保存在播放器里，对它播放的一切内容都生效，包括从前面板发起的播放。"
           }
         }
       }
@@ -8756,6 +10052,12 @@
             "state": "translated",
             "value": "ギャップレス再生"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无缝播放"
+          }
         }
       }
     },
@@ -8795,6 +10097,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "曲間を空けずに再生します。ライブ録音のアルバムに適しています。DSD、WAV、AIFF、FLAC、ALAC、WMA Losslessで、アルバムを元の曲順で再生したときに有効です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连续曲目之间不留静音，适合现场专辑。当专辑按原始顺序播放时，适用于 DSD、WAV、AIFF、FLAC、ALAC 和 WMA Lossless。"
           }
         }
       }
@@ -8836,6 +10144,12 @@
             "state": "translated",
             "value": "設定を読み込み中…"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取播放器设置…"
+          }
         }
       }
     },
@@ -8875,6 +10189,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "オーバーサンプリング"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过采样"
           }
         }
       }
@@ -8916,6 +10236,12 @@
             "state": "translated",
             "value": "8倍オーバーサンプリングデジタルフィルターの設定です。プレシジョンは高精度演算を行い、DSEE動作時はビット拡張処理も最適化します。DSDファイルには適用されません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 8× 过采样数字滤波器。“高精度”采用高精度运算，并在 DSEE 开启时进行优化的位扩展。不适用于 DSD 文件。"
+          }
         }
       }
     },
@@ -8955,6 +10281,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "オーディオ設定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频设置"
           }
         }
       }
@@ -8996,6 +10328,12 @@
             "state": "translated",
             "value": "トーンコントロールバイパス"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音调控制直通"
+          }
         }
       }
     },
@@ -9036,6 +10374,12 @@
             "state": "translated",
             "value": "［オン］にするとトーンコントロールを使わず、原音そのままを再生します。［オフ］のときは、低音と高音の設定が適用されます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启时禁用音调控制，原样再现声音；关闭时低音和高音设置生效。"
+          }
         }
       }
     },
@@ -9072,6 +10416,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高音"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "高音"
@@ -9116,6 +10466,12 @@
             "state": "translated",
             "value": "高音のレベルを−10～+10で調節します。周波数は固定です。トーンコントロールバイパスが［オン］のときは設定できません。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将高音电平在 −10 到 +10 之间调节；频点固定。开启“音调控制直通”时不可用。"
+          }
         }
       }
     },
@@ -9155,6 +10511,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "オート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
           }
         }
       }
@@ -9196,6 +10558,12 @@
             "state": "translated",
             "value": "ノーマル"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标准"
+          }
         }
       }
     },
@@ -9235,6 +10603,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "オフ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关"
           }
         }
       }
@@ -9276,6 +10650,12 @@
             "state": "translated",
             "value": "オン"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开"
+          }
         }
       }
     },
@@ -9315,6 +10695,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレシジョン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高精度"
           }
         }
       }
@@ -9356,6 +10742,12 @@
             "state": "translated",
             "value": "ボリュームノーマライズ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量标准化"
+          }
         }
       }
     },
@@ -9395,6 +10787,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "登録時の解析結果をもとに、曲やアルバムごとの音量差を軽減します。シャッフル再生に便利です。DSDファイルは調節されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依据入库时的分析结果，抹平曲目与专辑之间的响度差异，随机播放时尤其有用。DSD 文件不做调整。"
           }
         }
       }
@@ -9436,6 +10834,12 @@
             "state": "translated",
             "value": "内蔵ドライブ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置硬盘"
+          }
         }
       }
     },
@@ -9475,6 +10879,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "USBドライブ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB 硬盘"
           }
         }
       }
@@ -9516,6 +10926,12 @@
             "state": "translated",
             "value": "電源を入れると、再生や設定の変更ができます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开机后即可播放并修改设置。"
+          }
         }
       }
     },
@@ -9555,6 +10971,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーはスタンバイ中です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器处于待机状态"
           }
         }
       }
@@ -9596,6 +11018,12 @@
             "state": "translated",
             "value": "ジャケットの上限"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封面占用上限"
+          }
         }
       }
     },
@@ -9635,6 +11063,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ジャケットは高解像度のまま保存され、再取得されることはありません。上限を設定すると、表示が古いものから削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封面会被全尺寸永久保存、不再重复请求。设了上限后，最不常浏览的会先被移除。"
           }
         }
       }
@@ -9676,6 +11110,12 @@
             "state": "translated",
             "value": "今すぐすべてダウンロード"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即下载全部"
+          }
         }
       }
     },
@@ -9715,6 +11155,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アプリを開いている間、ジャケットを1枚ずつすべて取得します。再生操作は常に優先されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在应用保持打开期间逐张取回所有封面；播放控制始终优先。"
           }
         }
       }
@@ -9756,6 +11202,12 @@
             "state": "translated",
             "value": "アプリを閉じても、ダウンロードは続きます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以离开应用：下载会继续。"
+          }
         }
       }
     },
@@ -9795,6 +11247,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーはスタンバイ中です。電源が入るとダウンロードを再開します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器在待机——它开机后下载会自动继续。"
           }
         }
       }
@@ -9836,6 +11294,12 @@
             "state": "translated",
             "value": "プレーヤーに接続できません。応答があればダウンロードを再開します。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器失联——它恢复应答后下载会自动继续。"
+          }
         }
       }
     },
@@ -9872,6 +11336,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "停止"
@@ -9916,6 +11386,12 @@
             "state": "translated",
             "value": "ストレージ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储"
+          }
         }
       }
     },
@@ -9955,6 +11431,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "無制限"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不限"
           }
         }
       }
@@ -9996,6 +11478,12 @@
             "state": "translated",
             "value": "使用容量"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用空间"
+          }
         }
       }
     },
@@ -10035,6 +11523,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ホーム"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首页"
           }
         }
       }
@@ -10076,6 +11570,12 @@
             "state": "translated",
             "value": "ライブラリ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲库"
+          }
         }
       }
     },
@@ -10115,6 +11615,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器"
           }
         }
       }
@@ -10156,6 +11662,12 @@
             "state": "translated",
             "value": "検索"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索"
+          }
         }
       }
     },
@@ -10195,6 +11707,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アルバムカラー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专辑取色"
           }
         }
       }
@@ -10236,6 +11754,12 @@
             "state": "translated",
             "value": "バーガンディ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "酒红"
+          }
         }
       }
     },
@@ -10275,6 +11799,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "シャンパンゴールド"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "香槟金"
           }
         }
       }
@@ -10316,6 +11846,12 @@
             "state": "translated",
             "value": "ハイコントラスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高对比度"
+          }
         }
       }
     },
@@ -10355,6 +11891,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "デイライト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日光"
           }
         }
       }
@@ -10396,6 +11938,12 @@
             "state": "translated",
             "value": "ディープブラック"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纯黑"
+          }
         }
       }
     },
@@ -10435,6 +11983,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "エンバー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "炭火"
           }
         }
       }
@@ -10476,6 +12030,12 @@
             "state": "translated",
             "value": "フォレスト"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "森林"
+          }
         }
       }
     },
@@ -10515,6 +12075,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "グラファイト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "石墨"
           }
         }
       }
@@ -10556,6 +12122,12 @@
             "state": "translated",
             "value": "ミッドナイトブルー"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "午夜蓝"
+          }
         }
       }
     },
@@ -10595,6 +12167,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ペーパー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纸白"
           }
         }
       }
@@ -10636,6 +12214,12 @@
             "state": "translated",
             "value": "ヴィンテージ・ハイファイ"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复古音响"
+          }
         }
       }
     },
@@ -10675,6 +12259,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "ウォールナット"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胡桃木"
           }
         }
       }
@@ -10716,6 +12306,12 @@
             "state": "translated",
             "value": "アップデートがあります"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有可用更新"
+          }
         }
       }
     },
@@ -10755,6 +12351,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アップデートを確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
           }
         }
       }
@@ -10796,6 +12398,12 @@
             "state": "translated",
             "value": "確認できませんでした"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法完成检查"
+          }
         }
       }
     },
@@ -10835,6 +12443,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "インストール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装"
           }
         }
       }
@@ -10876,6 +12490,12 @@
             "state": "translated",
             "value": "インストール済みのバージョン"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装版本"
+          }
         }
       }
     },
@@ -10915,6 +12535,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "まだApp Storeにありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未发布到 App Store"
           }
         }
       }
@@ -10956,6 +12582,12 @@
             "state": "translated",
             "value": "HAP Revivalは1日に1回、新しいバージョンがあるかをApp Storeに問い合わせます。送るのはアプリの識別子と国コードだけです。iOSではアプリが自分自身をアップデートすることはできません。「インストール」でApp Storeのページが開き、あとはiOSの自動アップデートが行います。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP Revival 每天向 App Store 询问一次是否有新版本，只发送应用标识和国家/地区代码。iOS 上的应用无法自我更新：点“安装”会打开 App Store 页面，剩下的交给 iOS 的自动更新。"
+          }
         }
       }
     },
@@ -10995,6 +12627,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
           }
         }
       }
@@ -11036,6 +12674,12 @@
             "state": "translated",
             "value": "アップデート"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
         }
       }
     },
@@ -11075,6 +12719,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "TestFlightでアップデート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 TestFlight 更新"
           }
         }
       }
@@ -11116,6 +12766,12 @@
             "state": "translated",
             "value": "このアプリはTestFlightから入手したものです。新しいビルドはTestFlightアプリに届きます。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份应用来自 TestFlight：新构建会出现在 TestFlight 应用里。"
+          }
         }
       }
     },
@@ -11155,6 +12811,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "最新です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已是最新"
           }
         }
       }
@@ -11196,6 +12858,12 @@
             "state": "translated",
             "value": "App Storeにバージョン%@があります"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store 上的版本：%@"
+          }
         }
       }
     },
@@ -11235,6 +12903,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "アンプの音量"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功放音量"
           }
         }
       }
@@ -11276,6 +12950,12 @@
             "state": "translated",
             "value": "プレーヤーの出力は固定です。タップするたびに、プレーヤーのアンプコントロール設定を通じて1段階の音量変更または消音をアンプに送ります。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器保持固定输出。每点一次，都会通过播放器的“功放控制设置”向你的功放发送一档音量指令或静音。"
+          }
         }
       }
     },
@@ -11315,6 +12995,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "音量を下げる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量减"
           }
         }
       }
@@ -11356,6 +13042,12 @@
             "state": "translated",
             "value": "HAP-Z1ESに内蔵アンプはありません。音量は固定です（外部アンプ／プリアンプを使用）。"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HAP-Z1ES 没有内置功放——输出音量固定（请用外部功放/前级）。"
+          }
         }
       }
     },
@@ -11395,6 +13087,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "固定 — アンプで調整"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "固定输出——请在功放上调节"
           }
         }
       }
@@ -11436,6 +13134,12 @@
             "state": "translated",
             "value": "消音"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静音"
+          }
         }
       }
     },
@@ -11472,6 +13176,12 @@
           }
         },
         "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量"
+          }
+        },
+        "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "音量"
@@ -11515,6 +13225,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "音量を上げる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量加"
           }
         }
       }

@@ -179,7 +179,7 @@ struct AppTests {
 
 @Suite("Localisation")
 struct LocalisationTests {
-    static let languages = ["en", "fr", "de", "es", "it", "ja"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
 
     private func bundle(_ lang: String) -> Bundle? {
         let main = Bundle(for: BundleToken.self).bundleURL.deletingLastPathComponent().deletingLastPathComponent()
@@ -196,6 +196,14 @@ struct LocalisationTests {
             let value = b.localizedString(forKey: key, value: "§", table: nil)
             #expect(value != "§" && value != key, "\(lang): \(key)")
         }
+    }
+
+    @MainActor
+    @Test func languagePickerRestoresScriptAndRegionTags() {
+        #expect(LanguagePicker.selection(for: "zh-Hans") == "zh-Hans")
+        #expect(LanguagePicker.selection(for: "zh-Hans-CN") == "zh-Hans")
+        #expect(LanguagePicker.selection(for: "fr_CA") == "fr")
+        #expect(LanguagePicker.selection(for: "zh-Hant") == "system")
     }
 
     @Test func frenchIsFrench() throws {

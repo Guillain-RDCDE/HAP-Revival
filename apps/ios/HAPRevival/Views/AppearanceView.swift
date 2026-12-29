@@ -100,21 +100,26 @@ struct ThemePreviewCard: View {
 
 /// The app follows the system language; this overrides it for HAP Revival only.
 struct LanguagePicker: View {
-    static let languages = ["en", "fr", "de", "es", "it", "ja"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
     @State private var choice: String = LanguagePicker.current
     @State private var changed = false
 
     static var current: String {
         (UserDefaults.standard.array(forKey: "AppleLanguages") as? [String])
             .flatMap { list in UserDefaults.standard.bool(forKey: "language.override") ? list.first : nil }
-            .map { String($0.prefix(2)) } ?? "system"
+            .map { selection(for: $0) } ?? "system"
+    }
+
+    static func selection(for identifier: String) -> String {
+        let tag = identifier.replacingOccurrences(of: "_", with: "-")
+        return languages.first { tag == $0 || tag.hasPrefix($0 + "-") } ?? "system"
     }
 
     var body: some View {
         Picker(selection: $choice) {
             Text("language.system").tag("system")
             ForEach(Self.languages, id: \.self) { code in
-                Text(verbatim: Locale(identifier: code).localizedString(forLanguageCode: code)?.capitalized ?? code).tag(code)
+                Text(verbatim: Locale(identifier: code).localizedString(forIdentifier: code)?.capitalized ?? code).tag(code)
             }
         } label: {
             Label("language.title", systemImage: "globe")

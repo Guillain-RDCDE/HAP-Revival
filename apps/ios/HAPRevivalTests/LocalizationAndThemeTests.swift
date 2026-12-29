@@ -8,7 +8,7 @@ private let appRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
 
 @Suite("Every string in every language")
 struct LocalizationTests {
-    static let languages = ["en", "fr", "de", "es", "it", "ja"]
+    static let languages = ["en", "fr", "de", "es", "it", "ja", "zh-Hans"]
     /// Words that stay the same in every language: names and technical terms.
     static let sameEverywhere: Set<String> = [
         "DSEE", "DSEE HX", "HAP Revival", "%lld min", "Graphite", "Champagne", "Normal", "Bordeaux", "Petrol",
