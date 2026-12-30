@@ -392,6 +392,7 @@
   "web.fav.removed": "お気に入りから削除しました",
   "web.power.wake": "起動",
   "web.power.waking": "プレーヤーを起動しています…",
+  "web.power.unconfirmed": "電源状態の変更を確認できません。機器と接続を確認してください。",
   "web.standby.title": "プレーヤーはスタンバイ中です",
   "web.standby.note": "起動すると再生できます。その間もライブラリは閲覧できます。",
   "web.toast.playing": "{name} を再生中",

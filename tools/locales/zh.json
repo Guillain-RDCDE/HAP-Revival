@@ -392,6 +392,7 @@
   "web.fav.removed": "已取消收藏",
   "web.power.wake": "唤醒",
   "web.power.waking": "正在唤醒播放器…",
+  "web.power.unconfirmed": "未确认电源状态变化，请检查播放器及网络连接。",
   "web.standby.title": "播放器已待机",
   "web.standby.note": "要播放音乐请先唤醒播放器，期间曲库仍可浏览。",
   "web.toast.playing": "正在播放 {name}",

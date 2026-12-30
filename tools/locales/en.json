@@ -392,6 +392,7 @@
   "web.fav.removed": "Removed from your favourites",
   "web.power.wake": "Wake up",
   "web.power.waking": "Waking the player…",
+  "web.power.unconfirmed": "Power change not confirmed. Check the player and its connection.",
   "web.standby.title": "The player is asleep",
   "web.standby.note": "Wake it to play music. Your library stays browsable meanwhile.",
   "web.toast.playing": "Playing {name}",

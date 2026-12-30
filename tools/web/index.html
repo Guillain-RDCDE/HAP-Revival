@@ -943,8 +943,8 @@ const S = {
 let lastUri = "";
 let localPosition = 0, localDuration = 0, localPlaying = false, localStamp = 0, seeking = false;
 
-async function api(path) {
-  const r = await fetch(path, {cache: "no-store"});
+async function api(path, signal) {
+  const r = await fetch(path, {cache: "no-store", signal});
   if (!r.ok) {
     let msg = "HTTP " + r.status;
     try { const d = await r.json(); if (d.error) msg = d.error; } catch (e) { /* not json */ }
@@ -977,18 +977,28 @@ function toast(text, err) {
 }
 
 /* ===== player state ===== */
+let powerWatch = null, stateRequest = 0;
 async function refresh() {
+  if (powerWatch?.pending) return;
+  const request = ++stateRequest;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const d = await api("/api/state");
+    const d = await api("/api/state", controller.signal);
+    if (request !== stateRequest) return;
     S.reachable = true;
     apply(d);
   } catch (e) {
+    if (request !== stateRequest) return;
     S.reachable = false;
     $("dev-dot").className = "dot lost";
     $("device-info").textContent = t("web.err.unreachable", {msg: e.message});
+  } finally {
+    clearTimeout(timer);
   }
 }
 function powerLabel(p) {
+  if (p === "unconfirmed") return t("web.power.unconfirmed");
   if (p === "active") return t("web.power.active");
   if (p === "standby" || p === "off") return t("web.power.standby");
   return p || "";
@@ -1010,13 +1020,14 @@ function apply(d) {
   S.state = d;
   const np = d.now_playing || {}, sys = d.system || {};
   const powerWas = S.power;
-  S.np = np; S.sys = sys; S.power = sys.power || "";
+  S.np = np; S.sys = sys;
+  if (sys.power && !powerWatch?.pending) S.power = sys.power;
   const asleep = S.power === "standby" || S.power === "off";
   // device card
   $("dev-model").textContent = sys.model || "HAP";
   $("device-info").textContent = [sys.version ? t("web.firmware") + " " + sys.version : "", powerLabel(S.power)].filter(Boolean).join(" · ");
   $("dev-dot").className = "dot" + (asleep ? " off" : "");
-  $("dev-power").title = asleep ? t("web.power.wake") : t("web.ctrl.standby");
+  $("dev-power").title = asleep || S.power === "unconfirmed" ? t("web.power.wake") : t("web.ctrl.standby");
 
   const playing = np.state === "PLAYING";
   const has = !!(np.title);
@@ -1099,7 +1110,8 @@ function apply(d) {
   } else {
     markPlaying(true);
   }
-  if (powerWas !== S.power && CURRENT.name === "home") route();
+  if (powerWatch?.pending) paintPowerPending();
+  if (powerWas !== S.power && ["home", "settings"].includes(CURRENT.name) && !$("full").classList.contains("open")) route();
   renderRail();
   if (sheetOpen === "sound") renderSound();
   if (sheetOpen === "sleep") renderSleep();
@@ -1177,9 +1189,57 @@ async function toggleFavorite() {
   if (await hapCall("set-favorite", {value: fav ? "normal" : "favorite"})) toast(t(fav ? "web.fav.removed" : "web.fav.added"));
 }
 function powerToggle() {
-  const asleep = S.power === "standby" || S.power === "off";
-  if (asleep) { hapCall("wake"); toast(t("web.power.waking")); return; }
-  if (confirm(t("web.confirm_standby"))) hapCall("standby");
+  if (powerWatch?.pending) return;
+  const wake = S.power === "standby" || S.power === "off" || S.power === "unconfirmed";
+  if (!wake && !confirm(t("web.confirm_standby"))) return;
+  const watch = {wake, pending: true, start: Date.now()};
+  powerWatch = watch;
+  stateRequest++; // ignore a state read that began before the click
+  paintPowerPending();
+  if (wake) toast(t("web.power.waking"));
+  // The connection can drop during standby. Only a power reading confirms it.
+  void hapCall(wake ? "wake" : "standby", {}, true);
+  setTimeout(() => probePower(watch), 400);
+}
+function paintPowerPending() {
+  const pending = !!powerWatch?.pending;
+  for (const b of document.querySelectorAll("#dev-power, [data-power]")) b.disabled = pending;
+  if (pending) $("device-info").textContent = powerWatch.wake ? t("web.power.waking") : t("web.power.standby") + "…";
+}
+async function probePower(watch) {
+  if (powerWatch !== watch) return;
+  if (Date.now() - watch.start >= 300000 && !watch.pending) {
+    powerWatch = null;
+    return;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  let power;
+  try { power = (await api("/api/power", controller.signal)).power; }
+  catch { /* the network interface can be asleep */ }
+  finally { clearTimeout(timer); }
+  if (powerWatch !== watch) return;
+  const elapsed = Date.now() - watch.start;
+  const confirmed = watch.wake ? power === "active" : power === "standby" || power === "off";
+  if (confirmed || elapsed >= 300000) powerWatch = null;
+  if (confirmed || (watch.pending && elapsed >= (watch.wake ? 30000 : 8000))) {
+    watch.pending = false;
+    stateRequest++;
+    paintPowerPending();
+    if (confirmed && S.state) {
+      apply({...S.state, system: {...S.sys, power}});
+    } else if (!confirmed) {
+      // When standby drops the connection, leave a way to wake the player.
+      if (!watch.wake && !power && S.state) apply({...S.state, system: {...S.sys, power: "unconfirmed"}});
+      $("device-info").textContent = t("web.power.unconfirmed");
+      toast(t("web.power.unconfirmed"), true);
+    }
+    refresh();
+  }
+  if (powerWatch === watch) {
+    const delay = elapsed < 10000 ? 1000 : elapsed < 60000 ? 3000 : 10000;
+    setTimeout(() => probePower(watch), Math.min(delay, 300000 - elapsed));
+  }
 }
 
 /* play an album, a playlist, or a track's album from that track */
@@ -1441,7 +1501,7 @@ async function viewHome(view, args, token) {
     '<div class="hello"><h1 class="big">' + esc(greeting()) + '</h1><a class="round" href="#/settings" style="background:transparent">' + ic("settings") + "</a></div>" +
     '<div class="chips" style="margin-top:14px"><a class="chip" href="#/settings"><i class="dot' + (asleep ? " off" : "") + '"></i>' + esc(model) + (S.sys && S.sys.version ? " · " + esc(S.sys.version) : "") + "</a>" +
     (S.lib.counts ? '<a class="chip" href="#/library">' + esc(plural(S.lib.counts.albums, "web.count.album", "web.count.albums")) + "</a>" : "") + "</div>" +
-    (asleep ? '<div class="sleeping">' + ic("moon") + '<div class="tx"><b>' + esc(t("web.standby.title")) + '</b><span class="note">' + esc(t("web.standby.note")) + '</span></div><button class="btn orange" onclick="hapCall(\'wake\');toast(t(\'web.power.waking\'))">' + esc(t("web.power.wake")) + "</button></div>" : "") +
+    (asleep ? '<div class="sleeping">' + ic("moon") + '<div class="tx"><b>' + esc(t("web.standby.title")) + '</b><span class="note">' + esc(t("web.standby.note")) + '</span></div><button class="btn orange" data-power onclick="powerToggle()"' + (powerWatch?.pending ? " disabled" : "") + '>' + esc(t("web.power.wake")) + "</button></div>" : "") +
     '<div class="quick" id="quick">' + Array.from({length: 6}, () => '<div class="sk" style="height:64px"></div>').join("") + "</div>" +
     HOME_SECTIONS.map(([key, label]) => '<div id="sec-' + key + '"><div class="sec-head"><h2 class="sec">' + esc(t(label)) + '</h2><a href="#/list/' + key + '">' + esc(t("web.home.see_all")) + "</a></div>" + skeletonTiles(6) + "</div>").join("") +
     '<div id="sec-playlists"></div></div>';
@@ -1780,7 +1840,7 @@ async function viewList(view, args, token) {
 /* ===== Settings ===== */
 async function viewSettings(view, args, token) {
   const sys = S.sys || {};
-  const asleep = S.power === "standby" || S.power === "off";
+  const asleep = S.power === "standby" || S.power === "off" || S.power === "unconfirmed";
   const theme = localStorage.getItem(THEME_KEY) || "ambient";
   const lib = S.lib;
   const vol = (S.state && S.state.volume) || {};
@@ -1799,7 +1859,7 @@ async function viewSettings(view, args, token) {
     '<div class="wrap" style="max-width:820px">' +
     '<div class="set-card"><h3>' + esc(t("web.set.player")) + "</h3>" +
       '<div class="set-row"><div class="tx"><b>' + esc(sys.model || "HAP") + "</b><span>" + esc([sys.version ? t("web.firmware") + " " + sys.version : "", powerLabel(S.power)].filter(Boolean).join(" · ")) + "</span></div>" +
-      '<button class="btn ' + (asleep ? "orange" : "ghost") + '" onclick="powerToggle()">' + ic("power") + esc(asleep ? t("web.power.wake") : t("web.ctrl.standby")) + "</button></div>" +
+      '<button class="btn ' + (asleep ? "orange" : "ghost") + '" data-power onclick="powerToggle()"' + (powerWatch?.pending ? " disabled" : "") + '>' + ic("power") + esc(asleep ? t("web.power.wake") : t("web.ctrl.standby")) + "</button></div>" +
       '<a class="set-row" href="#/panel"><div class="tx"><b>' + esc(t("web.panel.title")) + "</b><span>" + esc(t("web.panel.note")) + "</span></div>" + ic("panel") + "</a>" +
     "</div>" +
     '<div class="set-card"><h3>' + esc(t("web.sound.title")) + "</h3>" + soundRows() + "</div>" +
