@@ -251,6 +251,7 @@
   "gui.msg.config_save_failed": "Could not save: {err}",
   "gui.status.stop_requested": "Stop requested — finishing the current file…",
   "gui.log.wol_sent": "Wake-on-LAN magic packet sent to {mac}.",
+  "gui.log.wake_unconfirmed": "Wake not confirmed. Check network standby and the player’s connection.",
   "gui.log.net.no_interface": "No local network interface found.",
   "gui.log.net.scanning": "Scanning {subnets} for a HAP on port {port}…",
   "gui.log.net.no_answer": "No device answered on port {port}. Make sure the HAP is on and on the same network (click Wake if it's asleep), then retry.",

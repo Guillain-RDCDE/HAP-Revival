@@ -251,6 +251,7 @@
   "gui.msg.config_save_failed": "Impossibile salvare: {err}",
   "gui.status.stop_requested": "Arresto richiesto — completamento del file in corso…",
   "gui.log.wol_sent": "Pacchetto magico Wake-on-LAN inviato a {mac}.",
+  "gui.log.wake_unconfirmed": "Accensione non confermata. Controlla lo standby di rete e la connessione del lettore.",
   "gui.log.net.no_interface": "Nessuna interfaccia di rete locale trovata.",
   "gui.log.net.scanning": "Ricerca di un HAP su {subnets}, porta {port}…",
   "gui.log.net.no_answer": "Nessun dispositivo ha risposto sulla porta {port}. Verifica che il HAP sia acceso e sulla stessa rete (premi Sveglia se è in standby), poi riprova.",
