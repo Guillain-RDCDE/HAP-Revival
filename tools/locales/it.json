@@ -392,6 +392,7 @@
   "web.fav.removed": "Rimosso dai preferiti",
   "web.power.wake": "Riattiva",
   "web.power.waking": "Riattivazione del lettore…",
+  "web.power.unconfirmed": "Cambio di stato non confermato. Controlla il lettore e la connessione.",
   "web.standby.title": "Il lettore è in standby",
   "web.standby.note": "Riattivalo per ascoltare musica. Intanto la libreria resta consultabile.",
   "web.toast.playing": "In riproduzione: {name}",

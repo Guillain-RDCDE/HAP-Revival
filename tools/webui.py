@@ -57,6 +57,7 @@ import argparse
 import base64
 import binascii
 import contextlib
+import copy
 import gzip
 import json
 import socket
@@ -737,6 +738,17 @@ class HAPHandler(BaseHTTPRequestHandler):
             200, "image/png", target.read_bytes(), {"Cache-Control": "public, max-age=86400"}
         )
 
+    def _serve_power(self, query: str) -> None:
+        # Power confirmation must not wait for sound, volume or track queries.
+        probe = copy.copy(self.hap)
+        probe.timeout = 2
+        try:
+            power = probe.power_status()
+        except HAPError:
+            self._send_json(503, {"error": "Power unconfirmed"})
+            return
+        self._send_json(200, {"power": power})
+
     def _serve_state(self, query: str) -> None:
         state = build_state(self.hap, self.state_cache)
         self._note_play(state.get("now_playing", {}))
@@ -1104,6 +1116,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/index.html": _serve_index,
         "/manifest.webmanifest": _serve_manifest,
         "/sw.js": _serve_service_worker,
+        "/api/power": _serve_power,
         "/api/state": _serve_state,
         "/api/update": _serve_update,
         "/api/events": _serve_events,

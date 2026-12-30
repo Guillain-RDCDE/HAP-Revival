@@ -204,6 +204,22 @@ def test_bad_bodies_are_400(ui):
     assert status == 400
 
 
+def test_power_confirmation_reads_the_player_without_a_full_refresh(ui):
+    timeout = HAPHandler.hap.timeout
+    for action, expected in [("standby", "standby"), ("wake", "active")]:
+        assert post(ui, "/api/" + action)[0] == 200
+        assert json.loads(get(ui, "/api/power")[2]) == {"power": expected}
+    assert HAPHandler.hap.timeout == timeout
+
+
+def test_unreachable_power_is_not_standby(ui, monkeypatch):
+    def offline(self):
+        raise hap_client.HAPError("Timeout")
+
+    monkeypatch.setattr(hap_client.HAP, "power_status", offline)
+    assert get(ui, "/api/power")[0] == 503
+
+
 def test_a_device_error_is_500(ui):
     HAPHandler.hap = hap_client.HAP("127.0.0.1", port=1, timeout=1)
     status, payload = post(ui, "/api/pause")

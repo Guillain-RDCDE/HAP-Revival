@@ -392,6 +392,7 @@
   "web.fav.removed": "Aus deinen Favoriten entfernt",
   "web.power.wake": "Aufwecken",
   "web.power.waking": "Player wird geweckt…",
+  "web.power.unconfirmed": "Statusänderung nicht bestätigt. Player und Verbindung prüfen.",
   "web.standby.title": "Der Player ist im Standby",
   "web.standby.note": "Wecke ihn, um Musik zu hören. Die Bibliothek bleibt solange durchsuchbar.",
   "web.toast.playing": "{name} wird abgespielt",
