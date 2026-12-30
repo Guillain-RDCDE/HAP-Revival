@@ -87,6 +87,47 @@ def test_language_switch_retranslates_live_widgets(app):
     assert app.status_var.get() == "Ready."
 
 
+def test_first_language_choice_is_remembered(app, tmp_path, monkeypatch):
+    import hap_gui
+
+    import hap_settings
+
+    config = tmp_path / "hap_sync.json"
+    monkeypatch.setattr(hap_gui, "CONFIG_PATH", config)
+    monkeypatch.delenv("HAP_LANG", raising=False)
+    hap_settings.save_section(config, "gui", {"other": 10})
+    options = []
+
+    def select():
+        for dialog in app.root.winfo_children():
+            if isinstance(dialog, tk.Toplevel):
+                for frame in dialog.winfo_children():
+                    for button in frame.winfo_children():
+                        if isinstance(button, hap_gui.ttk.Button):
+                            options.append(button)
+                for button in options:
+                    if button.cget("text") == "简体中文":
+                        button.invoke()
+                        return
+                dialog.destroy()
+
+    app.root.after(80, select)
+    app._choose_initial_language()
+    assert len(options) == len(hap_gui.i18n.LANGUAGES)
+    assert app.lang == "zh" and hap_settings.load(config)["gui"] == {"lang": "zh", "other": 10}
+    monkeypatch.setattr(tk, "Toplevel", lambda *_: pytest.fail("unexpected second prompt"))
+    app._choose_initial_language()
+
+
+def test_language_environment_skips_prompt(app, tmp_path, monkeypatch):
+    import hap_gui
+
+    monkeypatch.setattr(hap_gui, "CONFIG_PATH", tmp_path / "empty.json")
+    monkeypatch.setenv("HAP_LANG", "ru")
+    monkeypatch.setattr(tk, "Toplevel", lambda *_: pytest.fail("unexpected prompt"))
+    app._choose_initial_language()
+
+
 def test_dispatch_updates_widgets_from_worker_events(app):
     app._active_log = app.transfer_log
     app._dispatch("log", {"line": "hello"})

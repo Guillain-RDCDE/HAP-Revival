@@ -101,6 +101,15 @@ def test_index_is_rendered_from_the_template_with_the_cover_accent(ui):
     assert "/sw.js" in text and "/manifest.webmanifest" in text
 
 
+def test_local_browser_inherits_desktop_language(ui, monkeypatch):
+    monkeypatch.setattr(ThreadingHTTPServer, "desktop_lang", "zh", raising=False)
+    headers = {"Accept-Language": "en"}
+    assert '<html lang="zh">' in get(ui, "/", headers)[2].decode()
+    assert '<html lang="de">' in get(ui, "/?lang=de", headers)[2].decode()
+    monkeypatch.setattr(webui, "is_local_client", lambda addr: False)
+    assert '<html lang="en">' in get(ui, "/", headers)[2].decode()
+
+
 def test_index_language_query_wins_over_the_header(ui):
     _, _, body = get(ui, "/index.html?lang=de", {"Accept-Language": "fr"})
     assert '<html lang="de">' in body.decode("utf-8")
