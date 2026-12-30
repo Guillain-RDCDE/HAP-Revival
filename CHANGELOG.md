@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added and fixed (2026-12-30, web remote and HAP Manager, six pull requests by @chenZ4)
 
+- **HAP Manager 1.4.0** carries all of the following.
 - **Favourites play in the order shown.** Starting a favourite, or Play all, queued that track's
   album, so the next favourite could be skipped. The queue is now the list on screen
   ([#29](https://github.com/Guillain-RDCDE/HAP-Revival/pull/29)).
