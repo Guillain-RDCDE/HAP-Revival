@@ -502,6 +502,19 @@ def _opt_int(params: dict, key: str) -> int | None:
     return None if value is None else int(value)
 
 
+def _play_tracks(hap: HAP, params: dict) -> None:
+    """Queue the exact list shown by the browser, starting at the selected row."""
+    ids = params.get("track_ids")
+    start = params.get("start_index", 0)
+    if not isinstance(ids, list) or not 1 <= len(ids) <= hap_library.MAX_LIMIT:
+        raise BadRequest(f"expected 1 to {hap_library.MAX_LIMIT} track ids")
+    if any(type(track_id) is not int or track_id <= 0 for track_id in ids):
+        raise BadRequest("track ids must be positive integers")
+    if type(start) is not int or not 0 <= start < len(ids):
+        raise BadRequest("start_index outside the list")
+    hap.play_tracks(ids, start)
+
+
 #: POST actions that take their parameters from the JSON body and answer `{ok: true}`.
 SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
     # The reliable play/pause control. Sony's pausePlayingContent is a toggle,
@@ -515,6 +528,7 @@ SIMPLE_ACTIONS: dict[str, Callable[[HAP, dict], None]] = {
     "/api/wake": lambda hap, p: hap.wake(),
     "/api/seek": lambda hap, p: hap.seek_seconds(float(p.get("position_sec", 0))),
     "/api/play-track": lambda hap, p: hap.play_track(int(p["track_id"])),
+    "/api/play-tracks": _play_tracks,
     # A whole album or playlist as the queue, from its first track or `track_id`.
     "/api/play-album": lambda hap, p: hap.play_album(int(p["album_id"]), _opt_int(p, "track_id")),
     "/api/play-playlist": lambda hap, p: hap.play_playlist(
