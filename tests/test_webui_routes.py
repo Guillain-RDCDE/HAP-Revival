@@ -236,6 +236,15 @@ def test_favorite_follows_the_current_hdd_track(ui):
     assert status == 400 and "HDD" in payload["error"]
 
 
+def test_favorite_rejects_a_click_from_the_previous_track(ui):
+    first, second = mock_hap.DEMO_TRACKS[:2]
+    mock_hap.STATE.skip(1)
+    assert post(ui, "/api/set-favorite", {"trackid": first.id, "value": "favorite"})[0] == 400
+    assert first.favorite_type == second.favorite_type == "normal"
+    assert post(ui, "/api/set-favorite", {"trackid": second.id, "value": "favorite"})[0] == 200
+    assert second.favorite_type == "favorite"
+
+
 def test_panel_screen_and_keys_go_through_the_proxy(ui):
     status, headers, body = get(ui, "/api/panel/screen")
     assert status == 200 and headers["Content-Type"] == "image/png"
