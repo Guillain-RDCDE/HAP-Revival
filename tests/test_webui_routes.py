@@ -254,6 +254,25 @@ def test_panel_screen_and_keys_go_through_the_proxy(ui):
     assert status == 400 and payload["error"] == "unknown key"
 
 
+def test_modes_without_a_queue_and_stale_changes(ui):
+    mock_hap.STATE.queue = []
+    assert json.loads(get(ui, "/api/playback-modes")[2]) == {"shuffle": "off", "repeat": "off"}
+    path = "/api/playback-mode"
+    change = {"field": "shuffle", "previous": "off", "mode": "album"}
+    assert post(ui, path, change)[0] == 200
+    assert post(ui, path, {**change, "mode": "folder"})[0] == 400
+    assert post(ui, path, {"field": "repeat", "previous": "off", "mode": "one"})[0] == 200
+    assert post(ui, path, {"field": "repeat", "previous": "one", "mode": "folder"})[0] == 400
+    assert json.loads(get(ui, "/api/playback-modes")[2]) == {"shuffle": "album", "repeat": "one"}
+    assert not mock_hap.STATE.queue
+
+
+def test_mode_write_needs_device_confirmation(ui, monkeypatch):
+    monkeypatch.setattr(HAPHandler.hap, "set_shuffle", lambda mode: None)
+    change = {"field": "shuffle", "previous": "off", "mode": "track"}
+    assert post(ui, "/api/playback-mode", change)[0] == 500
+
+
 def test_panel_screen_reports_an_unreachable_player(ui):
     HAPHandler.hap = hap_client.HAP("127.0.0.1", port=1, timeout=1)
     status, _, body = get(ui, "/api/panel/screen")

@@ -616,6 +616,7 @@ kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 4px; backgrou
       <div class="seekrow"><span id="t-position">0:00</span><input type="range" id="seek-bar" class="seek" min="0" max="1000" value="0" data-i18n-title="web.seek_hint" title="Seek"><span id="t-duration">0:00</span></div>
     </div>
     <div class="bar-right">
+      <button class="icon-btn" onclick="openSheet('modes')" data-i18n-title="web.queue.mode" title="Playback order"><span data-ico="order"></span></button>
       <span id="bar-q"></span>
       <span id="bar-vol" style="display:none;align-items:center;gap:4px"><button class="icon-btn" onclick="hapCall('mute-toggle')"><span data-ico="vol"></span></button><input type="range" class="vol" id="bar-vol-r" min="0" max="74" value="0"></span>
       <button class="icon-btn" onclick="openFull()" data-i18n-title="web.np.full" title="Full screen"><span data-ico="expand"></span></button>
@@ -662,13 +663,18 @@ kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 4px; backgrou
         <button class="icon-btn" onclick="hapCall('next')" data-i18n-title="web.ctrl.next" title="Next"><span data-ico="next"></span></button>
         <button class="icon-btn small" onclick="openSheet('sound')" data-i18n-title="web.sound.title" title="Sound"><span data-ico="tune"></span></button>
       </div>
-      <div class="facts"><span id="full-q"></span><span id="full-src"></span><span class="grow"></span><span id="full-pos-in"></span></div>
+      <div class="facts"><span id="full-q"></span><span id="full-src"></span><span class="grow"></span><button class="icon-btn" onclick="openSheet('modes')" data-i18n-title="web.queue.mode" title="Playback order"><span data-ico="order"></span></button><span id="full-pos-in"></span></div>
       <div class="volrow" id="full-vol" style="display:none"><button class="icon-btn" onclick="hapCall('mute-toggle')"><span data-ico="vol"></span></button><input type="range" class="always" id="full-vol-r" min="0" max="74" value="0"></div>
     </div>
   </div>
 </section>
 
 <div id="scrim" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet-modes">
+  <div class="grab"></div>
+  <h3 data-i18n="web.queue.mode">Playback order</h3>
+  <div id="mode-opts" aria-live="polite"></div>
+</div>
 <div class="sheet" id="sheet-sleep">
   <div class="grab"></div>
   <h3 data-i18n="web.playback.sleep">Sleep timer</h3>
@@ -751,6 +757,7 @@ const ICONS = {
   history: "M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.06 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
   trend: "M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z",
   add: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  order: "M3 5h10v2H3zm0 6h10v2H3zm0 6h7v2H3zm14-12h2v11l2-2 1.4 1.4L18 20l-4.4-4.6L15 14l2 2z",
   queue: "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18a3 3 0 1 0 3 3V8h3V6h-5z",
   wrench: "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z",
   image: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
@@ -1358,7 +1365,10 @@ let sheetOpen = null;
 function openSheet(name) {
   closeSheet();
   sheetOpen = name;
-  if (name === "sound") renderSound(); else if (name === "covwhere") renderCovWhere(); else renderSleep();
+  if (name === "modes") loadModes();
+  else if (name === "sound") renderSound();
+  else if (name === "covwhere") renderCovWhere();
+  else renderSleep();
   $("scrim").classList.add("open");
   $("sheet-" + name).classList.add("open");
 }
@@ -1387,6 +1397,55 @@ function renderSound() { $("sound-opts").innerHTML = soundRows(); }
 async function setSound(target, value, btn) {
   if (btn) { btn.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn)); }
   await hapCall("set-sound", {target: target, value: value});
+}
+function modeButton() {
+  return '<button class="btn ghost" onclick="openSheet(\'modes\')">' + ic("order") + esc(t("web.queue.mode")) + "</button>";
+}
+const MODES = {
+  shuffle: {off: "ordered", track: "shuffle_type", album: "albums", folder: "folders"},
+  repeat: {off: "no_repeat", one: "one", all: "all"}
+};
+let modeRead = 0, modeBusy = false;
+async function loadModes() {
+  const request = ++modeRead;
+  const box = $("mode-opts");
+  box.textContent = "…";
+  if (modeBusy) return;
+  try {
+    const modes = await api("/api/playback-modes");
+    if (request !== modeRead || sheetOpen !== "modes") return;
+    box.textContent = "";
+    for (const [field, options] of Object.entries(MODES)) {
+      if (field === "repeat") {
+        const title = document.createElement("h3");
+        title.textContent = t("web.queue.repeat_type");
+        box.append(title);
+      }
+      for (const [mode, label] of Object.entries(options)) {
+        const button = document.createElement("button");
+        const selected = modes[field] === mode;
+        button.className = selected ? "opt on" : "opt";
+        button.setAttribute("aria-pressed", String(selected));
+        button.textContent = t("web.queue." + label);
+        if (selected) button.insertAdjacentHTML("beforeend", ic("star"));
+        button.onclick = () => changeMode(field, modes[field], mode);
+        box.append(button);
+      }
+    }
+  } catch (e) {
+    if (request === modeRead) box.textContent = t("web.err.action", {msg: e.message});
+  }
+}
+async function changeMode(field, previous, mode) {
+  if (modeBusy || previous === mode) return;
+  modeBusy = true;
+  document.querySelectorAll("#mode-opts button").forEach(b => { b.disabled = true; });
+  try {
+    await hapCall("playback-mode", {field, previous, mode});
+  } finally {
+    modeBusy = false;
+    if (sheetOpen === "modes") loadModes();
+  }
 }
 function renderSleep() {
   const tm = (S.state && S.state.sleep_timer) || {};
@@ -1871,7 +1930,7 @@ async function viewList(view, args, token) {
   const key = LISTS[args[0]] ? args[0] : "recent";
   const [label, icon, color] = LISTS[key];
   view.style.setProperty("--hero", color);
-  view.innerHTML = topbar(t(label), true) + '<div class="hero"><div class="cv" style="--g:linear-gradient(135deg,' + color + ',#111);display:grid;place-items:center">' + ic(icon).replace("<svg", '<svg style="width:96px;height:96px"') +
+  view.innerHTML = topbar(t(label), true, modeButton()) + '<div class="hero"><div class="cv" style="--g:linear-gradient(135deg,' + color + ',#111);display:grid;place-items:center">' + ic(icon).replace("<svg", '<svg style="width:96px;height:96px"') +
     '</div><div class="meta"><div class="kind">' + esc(t("web.kind.playlist")) + "</div><h1>" + esc(t(label)) + '</h1><div class="by"><span id="list-meta"></span></div></div></div>' +
     '<div class="actions" id="list-actions"></div><div class="tracks" id="list-tracks">' + skeletonRows(10) + "</div>";
   let items;
@@ -1914,6 +1973,7 @@ async function viewSettings(view, args, token) {
     "</div>" +
     '<div class="set-card"><h3>' + esc(t("web.sound.title")) + "</h3>" + soundRows() + "</div>" +
     '<div class="set-card"><h3>' + esc(t("web.playback.title")) + "</h3>" +
+      '<div class="set-row">' + modeButton() + "</div>" +
       '<div class="set-row"><div class="tx"><b>' + esc(t("web.playback.sleep")) + "</b><span>" + esc(t("web.playback.sleep_note")) + '</span></div><select class="sel" onchange="setSleep(this.value)">' +
       sleepOpts.map(([v, l]) => '<option value="' + v + '"' + (v === sleepCur ? " selected" : "") + ">" + esc(l) + "</option>").join("") + "</select></div>" +
       '<div class="set-row"><div class="tx"><b>' + esc(t("web.playback.volume")) + "</b><span>" + esc(vol.maxVolume > 0 ? t("web.vol.amp", {step: vol.step || 1}) : t("web.vol.no_amp")) + "</span></div>" +
