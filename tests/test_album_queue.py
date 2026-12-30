@@ -319,3 +319,45 @@ def test_web_ui_edits_a_playlist(ui, hap, playlist):
     stale = {"playlist_id": playlist, "position": 0, "track_id": MAHLER.id}
     status, reply = _post(ui, "/api/playlist/remove", stale)
     assert status == 400 and "changed" in reply["error"]
+
+
+@pytest.mark.parametrize("start", [0, 1])
+def test_web_favorites_queue_keeps_display_order_across_albums(ui, hap, device, start):
+    ids = [164120, MAHLER.id, 163902]
+    mock_hap.STATE.repeat["track"] = "all"
+    params = {"track_ids": ids, "start_index": start}
+    assert _post(ui, "/api/play-tracks", params) == (200, {"ok": True})
+    assert _queue(device) == ids
+    assert hap.now_playing().list_index == start
+    assert hap.now_playing().uri == f"audio:track?id={ids[start]}"
+    hap.next_track()
+    assert hap.now_playing().uri == f"audio:track?id={ids[start + 1]}"
+    assert mock_hap.STATE.repeat["track"] == "all"
+
+
+def test_web_queue_preserves_shuffle_and_the_selected_occurrence(ui, hap, monkeypatch):
+    calls = []
+    monkeypatch.setattr(hap, "play_tracks", lambda ids, start: calls.append((ids, start)))
+    mock_hap.STATE.shuffle["track"] = "on"
+    ids = [MAHLER.id, 163902, MAHLER.id]
+    assert _post(ui, "/api/play-tracks", {"track_ids": ids, "start_index": 2})[0] == 200
+    assert calls == [(ids, 2)]
+    assert mock_hap.STATE.shuffle["track"] == "on"
+
+
+def test_web_queue_rejects_invalid_selection_before_playback(ui, device):
+    original = _queue(device)
+    for ids, start in [
+        ([], 0),
+        ("123", 0),
+        ([True], 0),
+        ([1.5], 0),
+        ([0], 0),
+        ([MAHLER.id, None], 0),
+        ([MAHLER.id], -1),
+        ([MAHLER.id], True),
+        ([MAHLER.id], 1),
+        ([MAHLER.id] * (hap_library.MAX_LIMIT + 1), 0),
+    ]:
+        assert _post(ui, "/api/play-tracks", {"track_ids": ids, "start_index": start})[0] == 400
+    assert _queue(device) == original

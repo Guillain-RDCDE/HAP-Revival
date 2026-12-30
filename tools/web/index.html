@@ -1416,8 +1416,9 @@ function trackRow(tr, i, ctx) {
 /* the view's current track list and how to play from a row */
 let LIST = {tracks: [], play: null};
 function rowPlay(row) {
-  const tr = LIST.tracks[+row.getAttribute("data-i")];
-  if (tr && LIST.play) LIST.play(tr);
+  const index = +row.getAttribute("data-i");
+  const tr = LIST.tracks[index];
+  if (tr && LIST.play) LIST.play(tr, index);
 }
 function skeletonTiles(n) { return '<div class="shelf">' + Array.from({length: n}, () => '<div><div class="sk" style="aspect-ratio:1"></div><div class="sk" style="height:14px;margin-top:12px;width:80%"></div></div>').join("") + "</div>"; }
 function skeletonRows(n) { return Array.from({length: n}, () => '<div style="display:flex;gap:14px;padding:10px 12px"><div class="sk" style="width:44px;height:44px"></div><div style="flex:1"><div class="sk" style="height:14px;width:50%"></div><div class="sk" style="height:12px;width:30%;margin-top:8px"></div></div></div>').join(""); }
@@ -1758,6 +1759,25 @@ async function plEdit(action, index, trackId, to) {
 /* ===== Lists: recent, added, most played, favourites, hi-res ===== */
 const LISTS = {recent: ["web.home.recent", "history", "#5b4bd6"], added: ["web.home.added", "add", "#1f8a70"], favorites: ["web.home.favorites", "heartf", "#c2185b"],
                most: ["web.home.most", "trend", "#d9822b"], hires: ["web.home.hires", "sparkle", "#b8860b"]};
+/* Starting a queue takes two device writes. Keep only the last tap while one is in flight. */
+function favoritesPlayer(items, token) {
+  const ids = items.map(tr => Number(tr.trackid));
+  let busy = false, pending = null;
+  return async (_, index) => {
+    pending = index;
+    if (busy) return;
+    busy = true;
+    try {
+      while (pending !== null && live(token)) {
+        const start = pending;
+        pending = null;
+        const ok = await hapCall("play-tracks", {track_ids: ids, start_index: start});
+        if (ok && pending === null && live(token)) toast(t("web.toast.playing", {name: items[start].name || ""}));
+      }
+    } finally { busy = false; }
+  };
+}
+
 async function viewList(view, args, token) {
   const key = LISTS[args[0]] ? args[0] : "recent";
   const [label, icon, color] = LISTS[key];
@@ -1771,10 +1791,11 @@ async function viewList(view, args, token) {
   if (!live(token)) return;
   $("list-meta").textContent = plural(items.length, "web.count.track", "web.count.tracks") + " · " + fmtLong(items.reduce((s, x) => s + (x.duration || 0), 0));
   $("list-actions").innerHTML = items.length ? '<button class="pbtn xl" id="list-play">' + ic("play") + "</button>" : "";
-  if (items.length) $("list-play").onclick = () => playAlbum(items[0].album.albumid, items[0].trackid, items[0].name);
+  const play = key === "favorites" ? favoritesPlayer(items, token) : tr => playAlbum(tr.album.albumid, tr.trackid, tr.name);
+  if (items.length) $("list-play").onclick = () => play(items[0], 0);
   $("list-tracks").innerHTML = items.length ? items.map((tr, i) => trackRow(tr, i, {cover: true})).join("") :
     '<div class="msg">' + esc(t(key === "hires" && S.lib.source !== "database" ? "web.list.needs_copy" : "web.lib.empty")) + "</div>";
-  LIST = {tracks: items, play: tr => playAlbum(tr.album.albumid, tr.trackid, tr.name)};
+  LIST = {tracks: items, play};
 }
 
 /* ===== Settings ===== */
