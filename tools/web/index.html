@@ -1060,12 +1060,12 @@ function apply(d) {
   $("btn-play").innerHTML = pi; $("mini-play").innerHTML = pi; $("full-play").innerHTML = pi;
   $("full").classList.toggle("paused", !playing && has);
   // favourite
-  const fav = np.favorite_type === "favorite";
+  const fav = favoriteFor(npTrackId(np), np.favorite_type) === "favorite";
   for (const id of ["bar-fav", "mini-fav", "full-fav"]) {
     const b = $(id);
     b.innerHTML = ic(fav ? "heartf" : "heart");
     b.classList.toggle("on", fav);
-    b.disabled = !isHdd(np);
+    b.disabled = !isHdd(np) || favoriteWrites.has(npTrackId(np));
     b.title = isHdd(np) ? t(fav ? "web.fav.title.clear" : "web.fav.title.favorite") : t("web.fav.nonhdd", {src: np.storage_uri || "external"});
   }
   // sleep
@@ -1168,14 +1168,42 @@ function togglePlay() {
   $("btn-play").innerHTML = pi; $("mini-play").innerHTML = pi; $("full-play").innerHTML = pi;
   hapCall("toggle-playback");
 }
-async function toggleFavorite() {
-  if (!isHdd(S.np)) return;
-  const fav = S.np.favorite_type === "favorite";
-  S.np.favorite_type = fav ? "normal" : "favorite";
-  delete S.home.favorites;
-  apply(S.state);
-  if (await hapCall("set-favorite", {value: fav ? "normal" : "favorite"})) toast(t(fav ? "web.fav.removed" : "web.fav.added"));
+// Keep an in-flight click attached to its track, even if playback advances.
+const favoriteWrites = new Map();
+const favoriteChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("hap-favorites") : null;
+function favoriteFor(id, fallback) {
+  return favoriteWrites.get(id) ?? fallback;
 }
+function favoriteChanged(id, value) {
+  if (npTrackId(S.np) === id) S.np.favorite_type = value;
+  if (S.trackInfo[id]) S.trackInfo[id].favorite_type = value;
+  delete S.home.favorites;
+  S.albumTracks = {};
+  if (S.state) apply(S.state);
+  if (["home", "album", "playlist", "list", "search", "artist"].includes(CURRENT.name)) route(false, true);
+}
+if (favoriteChannel) favoriteChannel.onmessage = ({data}) => {
+  if (!favoriteWrites.has(data.id)) favoriteChanged(data.id, data.value);
+};
+async function toggleFavorite() {
+  const id = npTrackId(S.np);
+  if (id == null || favoriteWrites.has(id)) return;
+  const fav = S.np.favorite_type === "favorite";
+  const value = fav ? "normal" : "favorite";
+  favoriteWrites.set(id, value);
+  apply(S.state);
+  const ok = await hapCall("set-favorite", {trackid: id, value});
+  favoriteWrites.delete(id);
+  if (!ok) {
+    apply(S.state);
+    refresh();
+    return;
+  }
+  favoriteChanged(id, value);
+  favoriteChannel?.postMessage({id, value});
+  toast(t(fav ? "web.fav.removed" : "web.fav.added"));
+}
+
 function powerToggle() {
   const asleep = S.power === "standby" || S.power === "off";
   if (asleep) { hapCall("wake"); toast(t("web.power.waking")); return; }
@@ -1196,9 +1224,10 @@ async function playPlaylist(pid, trackId, name) {
 
 /* ===== the rail and the full player ===== */
 async function albumTracks(albumId) {
+  const cache = S.albumTracks;
   if (S.albumTracks[albumId]) return S.albumTracks[albumId];
   const d = await api("/api/library/albums/" + albumId + "/tracks?limit=500");
-  S.albumTracks[albumId] = d.items;
+  if (cache === S.albumTracks) cache[albumId] = d.items;
   return d.items;
 }
 let railFor = null;
@@ -1207,7 +1236,7 @@ async function renderRail() {
   if (getComputedStyle(rail).display === "none") return;
   const np = S.np || {};
   const info = S.trackInfo[npTrackId(np)];
-  const key = (np.uri || "") + "|" + (np.favorite_type || "") + "|" + np.state + "|" + LANG + "|" + (info ? 1 : 0) + "|" + np.list_index + "/" + np.list_count;
+  const key = (np.uri || "") + "|" + favoriteFor(npTrackId(np), np.favorite_type) + "|" + np.state + "|" + LANG + "|" + (info ? 1 : 0) + "|" + np.list_index + "/" + np.list_count;
   if (railFor === key) return;
   railFor = key;
   if (!np.title) {
@@ -1218,7 +1247,7 @@ async function renderRail() {
   const albumHref = albumId != null ? "#/album/" + albumId : "#/home";
   const cover = np.cover_art_url ? "/api/cover?u=" + encodeURIComponent(np.cover_art_url) : "";
   const q = quality(np);
-  const fav = np.favorite_type === "favorite";
+  const fav = favoriteFor(npTrackId(np), np.favorite_type) === "favorite";
   let html = '<div class="from">' + esc(t("web.np.from")) + '<a href="' + albumHref + '">' + esc(np.album || np.storage_uri || "—") + "</a></div>" +
     '<div class="cv" onclick="openFull()" style="--g:' + grad("a" + (np.album || "")) + '">' + (cover ? '<img alt="" src="' + esc(cover) + '" onload="this.classList.add(\'ok\')" onerror="this.remove()">' : "") + "</div>" +
     '<div class="ti"><div class="tx"><b>' + esc(np.title) + "</b><span>" +
@@ -1323,13 +1352,13 @@ const scrollMemo = {};
 let navToken = 0;
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 window.addEventListener("hashchange", () => route(true));
-function route(fromNav) {
+function route(fromNav, keepFull = false) {
   const h = location.hash || "#/home";
   const parts = h.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const name = parts[0] || "home";
   if (CURRENT.hash) scrollMemo[CURRENT.hash] = $("scroller").scrollTop;
   CURRENT = {name: name, parts: parts, hash: h};
-  $("full").classList.remove("open");
+  if (!keepFull) $("full").classList.remove("open");
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("data-nav") === name));
   document.querySelectorAll("#side-lists a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === h));
   const view = $("view");
@@ -1393,7 +1422,7 @@ function trackRow(tr, i, ctx) {
   const n = tr.track_number || i + 1;
   const q = quality(tr.codec);
   const showQ = q && !ctx.compact && (!ctx.albumQ || ctx.albumQ.label !== q.label);
-  const fav = tr.favorite_type === "favorite";
+  const fav = favoriteFor(tr.trackid, tr.favorite_type) === "favorite";
   const artist = artistName(tr.artist);
   const showArtist = ctx.cover || !ctx.albumArtist || ctx.albumArtist !== artist;
   const sub = [];
@@ -1448,7 +1477,7 @@ async function viewHome(view, args, token) {
   const tasks = HOME_SECTIONS.map(async ([key]) => {
     let items = S.home[key];
     if (!items) {
-      try { items = (await api("/api/library/home/" + key + "?limit=60")).items; S.home[key] = items; }
+      try { items = (await api("/api/library/home/" + key + "?limit=60")).items; if (live(token)) S.home[key] = items; }
       catch (e) { items = []; }
     }
     if (!live(token)) return;

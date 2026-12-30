@@ -1267,6 +1267,8 @@ class HAPHandler(BaseHTTPRequestHandler):
         if not (np.uri and np.uri.startswith("audio:track?id=")):
             raise BadRequest("favorite only works on HDD tracks")
         track_id = int(np.uri.split("=", 1)[1])
+        if "trackid" in params and params["trackid"] != track_id:
+            raise BadRequest("Track changed before favourite could be saved")
         value = str(params.get("value", "favorite"))
         self.hap.set_favorite(track_id, value)
         if self.copy is not None:
