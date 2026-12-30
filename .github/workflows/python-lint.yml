@@ -84,6 +84,18 @@ jobs:
         # The tkinter GUI tests skip themselves here; the job below runs them.
         run: python -m pytest tests/ --cov=tools --cov-report=term-missing:skip-covered
 
+  web-tests:
+    name: web remote (node --test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Run the browser-side tests of the web remote
+        run: node --test "tests/*.test.mjs"
+
   tests-windows:
     name: pytest (Windows)
     # HAPManager.exe ships for Windows: the suite runs where the users are,

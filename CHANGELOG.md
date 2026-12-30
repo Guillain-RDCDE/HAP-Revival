@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added and fixed (2026-12-30, web remote and HAP Manager, six pull requests by @chenZ4)
+
+- **Favourites play in the order shown.** Starting a favourite, or Play all, queued that track's
+  album, so the next favourite could be skipped. The queue is now the list on screen
+  ([#29](https://github.com/Guillain-RDCDE/HAP-Revival/pull/29)).
+- **Standby and wake are confirmed by a power reading**, in the web remote
+  ([#30](https://github.com/Guillain-RDCDE/HAP-Revival/pull/30)) and in HAP Manager, which now wakes
+  the player by its IP address and falls back to Wake-on-LAN
+  ([#31](https://github.com/Guillain-RDCDE/HAP-Revival/pull/31)).
+- **A favourite click stays with its track** when playback moves on before the player answers
+  ([#32](https://github.com/Guillain-RDCDE/HAP-Revival/pull/32)).
+- **Playback order in the web remote**: in order, shuffle by track, album or folder, and repeat off,
+  one or all ([#33](https://github.com/Guillain-RDCDE/HAP-Revival/pull/33)).
+- **HAP Manager remembers its language**, offers the choice on first launch on macOS, and the web
+  remote opened on the same computer starts in that language
+  ([#34](https://github.com/Guillain-RDCDE/HAP-Revival/pull/34)).
+- The browser-side tests that came with these changes now run in CI.
+
 ### Fixed (2026-12-29, Russian and Chinese after a screen-by-screen pass)
 
 - **HAP Manager 1.3.1, Android 1.0.4 and iPhone 1.0.4.** Wrong or awkward Russian and Chinese
