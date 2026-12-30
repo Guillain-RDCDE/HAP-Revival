@@ -260,6 +260,7 @@
   "gui.msg.config_save_failed": "Impossible d'enregistrer : {err}",
   "gui.status.stop_requested": "Arrêt demandé — fin du fichier en cours…",
   "gui.log.wol_sent": "Paquet magique Wake-on-LAN envoyé à {mac}.",
+  "gui.log.wake_unconfirmed": "Réveil non confirmé. Vérifiez la veille réseau et la connexion du lecteur.",
   "gui.log.net.no_interface": "Aucune interface réseau locale trouvée.",
   "gui.log.net.scanning": "Recherche d'un HAP sur {subnets}, port {port}…",
   "gui.log.net.no_answer": "Aucun appareil n'a répondu sur le port {port}. Vérifiez que le HAP est allumé et sur le même réseau (cliquez sur Réveiller s'il dort), puis réessayez.",

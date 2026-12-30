@@ -48,6 +48,7 @@ import queue
 import re
 import sys
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from pathlib import Path
@@ -59,6 +60,7 @@ import hap_sidenav
 import hap_update
 
 import discover
+import hap_client
 import hap_common
 import hap_companion as comp
 import hap_covers
@@ -1123,6 +1125,18 @@ class App:
             self.progress.configure(mode="determinate", value=0, maximum=max(1, d["total"]))
         elif tag == "progress":
             self.progress.configure(value=d["value"])
+        elif tag == "wake_result":
+            if self.host_var.get().strip() != d["ip"] or self.stop_event.is_set():
+                return
+            key = "web.power.active" if d["active"] else "gui.log.wake_unconfirmed"
+            self.status_var.set(self._T(key))
+            self._log(self.player_log, self._T(key))
+            if d["active"]:
+                self.conn_dot.configure(foreground="#3c3")
+                if d["mac"] and not self.mac_var.get().strip():
+                    self.mac_var.set(d["mac"])
+                    with contextlib.suppress(OSError):
+                        hap_settings.remember_player(CONFIG_PATH, d["ip"], d["mac"])
         elif tag == "conn":
             self.conn_dot.configure(foreground="#3c3" if d["ok"] else "#c33")
         elif tag == "fixstate":
@@ -1384,14 +1398,49 @@ class App:
         self._run_async(job, self.player_log)
 
     def on_wake(self) -> None:
+        ip = self.host_var.get().strip()
         mac = self.mac_var.get().strip()
+        if not ip and not mac:
+            self._warn("gui.warn.enter_ip")
+            return
 
-        def job():
+        def send_packet() -> None:
+            hap_common.send_wol(mac)
+            self._log_t("gui.log.wol_sent", mac=mac)
+
+        def job() -> None:
+            if not ip:
+                send_packet()
+                return
+            player = hap_client.HAP(ip, timeout=5)
+            self._status_t("web.power.waking")
             try:
-                hap_common.send_wol(mac)
-                self._log_t("gui.log.wol_sent", mac=mac)
-            except ValueError as e:
-                self._emit("error", msg=str(e))
+                player.wake()
+            except hap_client.HAPError as exc:
+                # Network standby may leave only the Ethernet adapter listening.
+                self._log_t("web.err.action", msg=str(exc))
+                if mac:
+                    send_packet()
+
+            # A successful write is not a power reading. Allow for startup timeouts.
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not self.stop_event.is_set():
+                try:
+                    active = player.power_status() == "active"
+                except hap_client.HAPError:
+                    active = False
+                if active:
+                    learned = ""
+                    if not mac:
+                        with contextlib.suppress(hap_client.HAPError, ValueError):
+                            address = player.system_info().mac or ""
+                            hap_common.mac_to_bytes(address)
+                            learned = address
+                    self._emit("wake_result", ip=ip, active=True, mac=learned)
+                    return
+                self.stop_event.wait(1)
+            if not self.stop_event.is_set():
+                self._emit("wake_result", ip=ip, active=False, mac="")
 
         self._run_async(job, self.player_log)
 

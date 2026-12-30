@@ -432,6 +432,63 @@ def test_wake_sends_or_explains(app, monkeypatch):
     assert "12 hex digits" in log_text(app.player_log)
 
 
+@pytest.mark.parametrize("fallback", [False, True])
+def test_wake_by_ip_confirms_after_timeout(app, monkeypatch, fallback):
+    from types import SimpleNamespace
+
+    import hap_client
+    import hap_common
+
+    mac = "02:00:00:00:00:01"
+    app.host_var.set("192.0.2.1")
+    app.mac_var.set(mac if fallback else "")
+    events = []
+
+    class Player:
+        def wake(self):
+            events.append("wake")
+            if fallback:
+                raise hap_client.HAPError("offline")
+
+        def power_status(self):
+            if "timeout" not in events:
+                events.append("timeout")
+                raise hap_client.HAPError("Timeout")
+            return "active"
+
+        def system_info(self):
+            return SimpleNamespace(mac=mac)
+
+    monkeypatch.setattr(hap_client, "HAP", lambda ip, timeout: Player())
+    monkeypatch.setattr(hap_common, "send_wol", events.append)
+    app.on_wake()
+    drain(app)
+    assert events == (["wake", mac, "timeout"] if fallback else ["wake", "timeout"])
+    assert app.mac_var.get() == mac
+    assert app.status_var.get() == app._T("web.power.active")
+
+
+def test_late_wake_cannot_change_another_player(app):
+    app.host_var.set("192.0.2.2")
+    app.stop_event.clear()
+    app._dispatch("wake_result", {"ip": "192.0.2.1", "active": True, "mac": "02:00:00:00:00:01"})
+    assert not app.mac_var.get()
+
+
+def test_unconfirmed_wake_does_not_claim_success(app, monkeypatch):
+    from types import SimpleNamespace
+
+    import hap_gui
+
+    app.host_var.set("192.0.2.1")
+    clock = iter([0, 31])
+    monkeypatch.setattr(hap_gui, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    monkeypatch.setattr(hap_gui.hap_client.HAP, "wake", lambda self: None)
+    app.on_wake()
+    drain(app)
+    assert app.status_var.get() == app._T("gui.log.wake_unconfirmed")
+
+
 def test_stop_sets_the_flag(app):
     app.stop_event.clear()
     app.on_stop()

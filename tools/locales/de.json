@@ -260,6 +260,7 @@
   "gui.msg.config_save_failed": "Speichern fehlgeschlagen: {err}",
   "gui.status.stop_requested": "Stopp angefordert — aktuelle Datei wird beendet…",
   "gui.log.wol_sent": "Wake-on-LAN-Magic-Packet an {mac} gesendet.",
+  "gui.log.wake_unconfirmed": "Aufwecken nicht bestätigt. Netzwerk-Standby und Verbindung prüfen.",
   "gui.log.net.no_interface": "Keine lokale Netzwerkschnittstelle gefunden.",
   "gui.log.net.scanning": "Suche in {subnets} nach einem HAP auf Port {port}…",
   "gui.log.net.no_answer": "Kein Gerät hat auf Port {port} geantwortet. Prüfen Sie, ob der HAP eingeschaltet und im selben Netz ist (Aufwecken, falls er schläft), und versuchen Sie es erneut.",

@@ -260,6 +260,7 @@
   "gui.msg.config_save_failed": "保存失败：{err}",
   "gui.status.stop_requested": "已请求停止——正在完成当前文件…",
   "gui.log.wol_sent": "已向 {mac} 发送 Wake-on-LAN 魔术数据包。",
+  "gui.log.wake_unconfirmed": "未能确认开机。请检查播放器的网络待机设置和网络连接。",
   "gui.log.net.no_interface": "未找到本地网络接口。",
   "gui.log.net.scanning": "正在扫描 {subnets}，查找端口 {port} 上的 HAP…",
   "gui.log.net.no_answer": "端口 {port} 无设备应答。请确认 HAP 已开机并与电脑在同一网络（若在待机请点击唤醒），然后重试。",

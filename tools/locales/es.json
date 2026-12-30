@@ -260,6 +260,7 @@
   "gui.msg.config_save_failed": "No se pudo guardar: {err}",
   "gui.status.stop_requested": "Parada solicitada — terminando el archivo actual…",
   "gui.log.wol_sent": "Paquete mágico Wake-on-LAN enviado a {mac}.",
+  "gui.log.wake_unconfirmed": "Encendido sin confirmar. Comprueba la espera en red y la conexión del reproductor.",
   "gui.log.net.no_interface": "No se encontró ninguna interfaz de red local.",
   "gui.log.net.scanning": "Buscando un HAP en {subnets}, puerto {port}…",
   "gui.log.net.no_answer": "Ningún dispositivo respondió en el puerto {port}. Comprueba que el HAP está encendido y en la misma red (pulsa Despertar si está dormido) y reintenta.",

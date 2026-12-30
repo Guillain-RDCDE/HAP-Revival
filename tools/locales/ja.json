@@ -260,6 +260,7 @@
   "gui.msg.config_save_failed": "保存できませんでした: {err}",
   "gui.status.stop_requested": "停止を要求しました — 現在のファイルを完了しています…",
   "gui.log.wol_sent": "Wake-on-LAN マジックパケットを {mac} に送信しました。",
+  "gui.log.wake_unconfirmed": "起動を確認できません。ネットワークスタンバイと接続を確認してください。",
   "gui.log.net.no_interface": "ローカルネットワークインターフェースが見つかりません。",
   "gui.log.net.scanning": "{subnets} でポート {port} の HAP を検索中…",
   "gui.log.net.no_answer": "ポート {port} で応答した機器はありません。HAP の電源が入り同じネットワークにあることを確認し（スリープ中なら「起動」を押す）、再試行してください。",
