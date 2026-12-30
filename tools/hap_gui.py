@@ -140,9 +140,9 @@ class Tip:
 class App:
     def __init__(self, root: tk.Tk | None = None, tab: str | None = None) -> None:
         self.root = root or tk.Tk()
-        # Resolve the UI language once (OS locale / HAP_LANG); the Language menu
-        # below lets the user override it live.
-        self.lang = i18n.detect_lang()
+        saved = hap_settings.load(CONFIG_PATH).get("gui")
+        lang = saved.get("lang") if isinstance(saved, dict) else None
+        self.lang = i18n.detect_lang(override=lang if isinstance(lang, str) else None)
         self._i18n: list = []  # (apply_fn, key) pairs retranslated on language change
         self.root.title(self._T("gui.window_title"))
         _set_window_icon(self.root)
@@ -252,8 +252,52 @@ class App:
         if code not in i18n.CATALOGS:
             return
         self.lang = code
+        if self._remote:
+            self._remote[0].desktop_lang = code
         self.lang_var.set(code)
         self._retranslate()
+        try:  # a remembered choice beats HAP_LANG and the OS locale next start
+            gui = hap_settings.load(CONFIG_PATH).get("gui")
+            if not isinstance(gui, dict):
+                gui = {}
+            gui["lang"] = code
+            hap_settings.save_section(CONFIG_PATH, "gui", gui)
+        except OSError:
+            pass
+
+    def _choose_initial_language(self) -> None:
+        saved = hap_settings.load(CONFIG_PATH).get("gui") or {}
+        if i18n.normalize_lang(os.getenv("HAP_LANG")):
+            return
+        if (
+            isinstance(saved, dict)
+            and isinstance(saved.get("lang"), str)
+            and saved["lang"] in i18n.LANGUAGES
+        ):
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self._T("gui.menu.language"))
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=22)
+        frame.pack()
+        ttk.Label(frame, text="HAP Manager", font="TkHeadingFont").pack(pady=(0, 10))
+
+        def choose(code):
+            self._set_language(code)
+            dialog.destroy()
+
+        for code, name in i18n.LANGUAGES.items():
+            button = ttk.Button(frame, text=name, width=24, command=lambda c=code: choose(c))
+            button.pack(fill="x", pady=2)
+            if code == self.lang:
+                button.focus_set()
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        dialog.update_idletasks()
+        x = (dialog.winfo_screenwidth() - dialog.winfo_reqwidth()) // 2
+        y = (dialog.winfo_screenheight() - dialog.winfo_reqheight()) // 2
+        dialog.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+        dialog.grab_set()
+        self.root.wait_window(dialog)
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
@@ -1523,6 +1567,7 @@ class App:
         except OSError as e:
             messagebox.showerror(self._T("gui.app_title"), self._T("gui.remote.failed", err=e))
             return
+        server.desktop_lang = self.lang
         self._remote = (server, thread)
         here, phone = self._remote_urls(server.server_address[1])
         self.remote_var.set(self._T("gui.remote.running", here=here, phone=phone))
@@ -2285,6 +2330,10 @@ class App:
             self._emit("log", line="  " + self._T("gui.log.more", n=len(items) - limit))
 
     def run(self) -> None:
+        if sys.platform == "darwin":
+            self.root.withdraw()
+            self._choose_initial_language()
+            self.root.deiconify()
         self.root.mainloop()
 
 

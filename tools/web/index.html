@@ -701,7 +701,8 @@ const I18N = __I18N_JSON__;
 const LANGS = __LANGS_JSON__;
 const LANG_KEY = "hap-revival.lang";
 const APP_VERSION = "__VERSION__";
-let LANG = localStorage.getItem(LANG_KEY) || "__DEFAULT_LANG__";
+const requestedLang = new URLSearchParams(location.search).get("lang");
+let LANG = requestedLang ? "__DEFAULT_LANG__" : localStorage.getItem(LANG_KEY) || "__DEFAULT_LANG__";
 if (!I18N[LANG]) LANG = "en";
 
 function t(key, params) {
