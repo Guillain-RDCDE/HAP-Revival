@@ -633,6 +633,7 @@ class HAPHandler(BaseHTTPRequestHandler):
     # None, or not ready yet, means the REST API answers, as before.
     copy: hap_weblib.LibraryCopy | None = None
     covers = hap_weblib.CoverCache()
+    mode_lock = threading.Lock()
     state_cache = StateCache()
     # The cover editor's session (hap_coverdesk), on HAP Manager's settings file.
     desk: hap_coverdesk.CoverDesk | None = None
@@ -752,6 +753,40 @@ class HAPHandler(BaseHTTPRequestHandler):
         force = "force" in urllib.parse.parse_qs(query)
         status = hap_update.check(force=force)
         self._send_json(200, update_payload(status, local=is_local_client(self.client_address[0])))
+
+    def _playback_modes(self) -> dict:
+        # Read the HDD/USB settings even when there is no current queue.
+        return {
+            "shuffle": self.hap.shuffle_type()["type"],
+            "repeat": self.hap.repeat_type()["type"],
+        }
+
+    def _serve_modes(self, query: str) -> None:
+        try:
+            with self.mode_lock:
+                modes = self._playback_modes()
+        except (HAPError, KeyError) as exc:
+            self._send_json(502, {"error": str(exc)})
+            return
+        self._send_json(200, modes)
+
+    def _post_mode(self, params: dict) -> dict:
+        field, mode = params["field"], params["mode"]
+        if field == "shuffle" and mode in ("off", "track", "album", "folder"):
+            setter = self.hap.set_shuffle
+        elif field == "repeat" and mode in ("off", "one", "all"):
+            setter = self.hap.set_repeat
+        else:
+            raise BadRequest("Invalid playback mode")
+        # Compare and update under one lock across browser tabs.
+        with self.mode_lock:
+            if self._playback_modes()[field] != params["previous"]:
+                raise BadRequest("Playback mode changed")
+            setter(mode=mode)
+            if self._playback_modes()[field] != mode:
+                raise HAPError("Playback mode not confirmed")
+        self.state_cache.invalidate("now_playing")
+        return {"ok": True}
 
     def _serve_events(self, query: str) -> None:
         # Long-poll. Returns as soon as the player pushes a notification, or
@@ -1092,6 +1127,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/sw.js": _serve_service_worker,
         "/api/state": _serve_state,
         "/api/update": _serve_update,
+        "/api/playback-modes": _serve_modes,
         "/api/events": _serve_events,
         "/api/library/search": _serve_search,
         "/api/panel/screen": _serve_panel_screen,
@@ -1287,6 +1323,7 @@ class HAPHandler(BaseHTTPRequestHandler):
         "/api/covers/apply": _post_covers_apply,
         "/api/covers/where": _post_covers_where,
         "/api/set-favorite": _post_set_favorite,
+        "/api/playback-mode": _post_mode,
         "/api/playlist/remove": _post_playlist_remove,
         "/api/playlist/move": _post_playlist_move,
     }
